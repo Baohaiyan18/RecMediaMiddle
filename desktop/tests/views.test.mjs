@@ -6,6 +6,7 @@ import { createServer } from 'node:http'
 
 test('HTTP 4/9 sources, isolated recovery, UI-05 labels and OSD pixels', async t => {
   const {page,context} = await openDesktop(t)
+  await page.locator('.camera').first().waitFor()
   const levels = [250,4,32,60,90,120,150,180,210]
   const images = await page.evaluate(values => values.map(y => {
     const c=document.createElement('canvas')
@@ -30,7 +31,6 @@ test('HTTP 4/9 sources, isolated recovery, UI-05 labels and OSD pixels', async t
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
   t.after(()=>{server.closeAllConnections();server.close()})
   const click=name=>page.getByRole('button',{name,exact:true}).click()
-  await page.locator('.camera').first().waitFor()
   await page.evaluate(async port=>{
     for(let id=1;id<=9;id++){
       const send=action=>window.__TAURI_INTERNALS__.invoke('lab_action',{id,session:1,action})

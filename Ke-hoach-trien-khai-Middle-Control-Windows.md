@@ -193,12 +193,21 @@ Trên bản `5d840c7`, WebView2 thiếu công tắc đồng bộ REC và không 
 - [x] **WF-P08, UI-04 và UI-05 · phạm vi ghi nhóm.** [Test WebView2](./desktop/tests/pro.test.mjs) kiểm cả bốn tổ hợp công tắc. Tắt UI → ATEM Master, UI chỉ ghi HyperDeck A đã arm. Khi bật ATEM Master → nhóm, Start từ Master gồm cả hai máy. Kiểm mô tả khi focus, khóa Start nếu không có đích, khóa lệnh nhóm từ Master khi tắt chiều này và Stop từ UI theo danh sách đã chốt dù đổi arm hoặc đồng bộ. Khi hết đích, focus trở về thông báo hướng dẫn.
 - [x] **P08 · lưu tùy chọn mô phỏng.** [Test Rust](./desktop/src-tauri/src/studio/recorder.rs) kiểm cấu hình cũ thiếu hai trường vẫn bật cả hai chiều và lõi chặn lệnh sai phạm vi. Đóng ứng dụng khi đang ghi rồi mở lại với cùng thư mục cấu hình, kiểm cả hai công tắc vẫn tắt, HyperDeck A còn arm và không tự ghi lại.
 
+### WF-P04 và UI-05 · lỗi lưu cue và thông báo bước chạy · 12/12/2026
+
+Đã tái hiện ba lỗi trong [test WebView2](./desktop/tests/pro.test.mjs). Trên EXE debug x64 mô phỏng có SHA-256 `3167800B1D79CD5CA8894566C31A41B1F31EAC35923ED718A988EE3828188764`, đạt 17/17 test Rust và 1/1 [Windows UI Automation](./desktop/tests/windows-uia.test.mjs) với 138 nút. GNU ld vẫn cảnh báo trùng manifest.
+
+- [x] **WF-P04 · kiểm tra trước khi lưu.** Kiểm slot trống trong danh sách, sai miền, số lẻ, quá 64 bước, thời gian, tốc độ, biên độ và Shake thiếu trục. Khi focus Lưu cue, đọc được CAM, bank và lý do. Enter không thay bank cũ. Sau khi chọn Tilt và sửa biên độ về 100, lưu và đọc lại đúng trục.
+- [x] **WF-P04 · chờ phản hồi WB.** Với độ trễ mô phỏng 5 giây, Start cue mô tả CAM và mã thao tác đang chờ. Enter không chạy Zoom Loop khi còn chờ. Sau phản hồi, Enter chạy được và Stop dừng đúng CAM.
+- [x] **UI-05 · thông báo bước chạy trên WebView2.** Vùng trạng thái chỉ chứa CAM, loại cue, bank, bước và slot. Đồng hồ đếm ngược nằm ngoài vùng này. Khi chọn CAM 2 vẫn theo dõi được bước 2 của CAM 1. Windows UI Automation đọc được nội dung lỗi slot và bước 1/2. Còn kiểm nghe thực tế.
+- [x] **UI-05 · hồi quy Multi View.** Lượt desktop đạt 49/50. [Ca HTTP 4/9](./desktop/tests/views.test.mjs) tạo ảnh khi WebView2 đang chuyển trang nên mất ngữ cảnh. Đã chờ camera đầu tiên hiển thị trước khi tạo ảnh và chạy lại riêng ca này đạt 2/2 lần trên cùng EXE.
+
 ### Các ca còn chờ
 
 - [ ] **F09 và nghiệm thu P01/P05.** Còn profile camera thật, đối chiếu OSD với thiết bị, 4/9 feed lab và chuyển động thật.
 - [ ] **P03, P07, P09 và UI-06.** Còn endpoint giao thức thật, discovery, ONVIF, RC-IP300/1000, đối chiếu HDMI, SDI UltraStudio và thử RTSP trên OBS/panel qua LAN với hình chuyển động, đo trễ và ngắt đầu nhận thật.
 - [ ] **P02, P04, P06, P08 và UI-03 đến UI-04 trên thiết bị.** Còn adapter và readback thật, log chuyển động, profile/hiệu chuẩn, dung lượng và clip ghi. Các ca AT-P vẫn mở.
-- [ ] **UI-05 · chờ nghe bằng trình đọc màn hình.** Windows đã nhận tai nghe TWS. Cần nghe lý do khóa Start cue (gồm slot trống và Iris Auto), bước đang chạy, tên hai công tắc REC, phạm vi Start và Stop nhóm, tên panel và CAM khi mất kết nối, tên từng HyperDeck khi cả hai báo đầy, lý do lỗi và giá trị đọc lại sau khi thử lại từng trường.
+- [ ] **UI-05 · chờ nghe bằng trình đọc màn hình.** Windows đã nhận tai nghe TWS. Cần nghe lỗi Lưu cue, lý do khóa Start cue (slot trống, Iris Auto và chờ WB), bước đang chạy mà không lặp theo đồng hồ, tên hai công tắc REC, phạm vi Start và Stop nhóm, tên panel và CAM khi mất kết nối, tên từng HyperDeck khi cả hai báo đầy, lý do lỗi và giá trị đọc lại sau khi thử lại từng trường.
 - [ ] **UI-05 · chờ màn hình thật.** Kiểm focus và Stop với video sáng/tối ở Windows scale 100%, 150%, 200% và khi di chuyển giữa hai màn hình khác DPI.
 - [ ] **Đợt 6 · chờ mẫu 4.2.0.** Xác minh định dạng, xây đường nhập và thử nhập lại, xử lý trùng, lỗi giữa chừng và kiểm cấu hình sau nâng cấp theo mục 8.
 - [ ] **Đợt 6 · chờ thiết bị.** Diễn tập thiết bị và clip, hồi quy F01–F09 khi tắt Pro (gồm F06).

@@ -10,7 +10,17 @@ export default function Automations({camera,studio,act}) {
   const [bank,select]=useState(1)
   const saved=i=>studio.lab.settings.cues[camera.id+'/'+i]??defaults.sequence
   const [cue,set]=useState(()=>saved(1))
-  const field=(key,label,min,max)=><label>{label}<input type="number" min={min} max={max} value={cue[key]} onChange={e=>set({...cue,[key]:+e.target.value})}/></label>
+  const errors=[]
+  const invalidSlots=cue.kind==='sequence' && (cue.slots.length>64 || cue.slots.some(n=>!Number.isInteger(n)||n<1||n>8))
+  if(invalidSlots) errors.push('Thứ tự preset cần 1–64 bước, mỗi slot là số nguyên 1–8')
+  if(cue.kind==='shake' && !cue.axes.some(Boolean)) errors.push('Chọn ít nhất một trục')
+  function field(key,label,min,max){
+    const invalid=!Number.isInteger(cue[key]) || cue[key]<min || cue[key]>max
+    if(invalid) errors.push(label+' cần số nguyên '+min+'–'+max)
+    return <label>{label}<input type="number" min={min} max={max} value={cue[key]}
+      aria-invalid={invalid} aria-describedby={invalid?'cue-errors':undefined}
+      onChange={e=>set({...cue,[key]:e.target.value===''?'':+e.target.value})}/></label>
+  }
   const run=camera.cue
   const stop=useRef(null)
   const stored=studio.lab.settings.cues[camera.id+'/'+bank]
@@ -24,6 +34,7 @@ export default function Automations({camera,studio,act}) {
     }
   }
   if(!camera.online) missing.push('Mất kết nối')
+  if(savedCue && !run && camera.pending!=null) missing.push('Chờ phản hồi #'+camera.pending)
   if(cue.kind!=='zoom'){
     if(!camera.apcr_lan) missing.push('Cần kết nối LAN APC-R')
     if(!camera.gimbal) missing.push('Cần gimbal')
@@ -42,7 +53,8 @@ export default function Automations({camera,studio,act}) {
     </select></label>
     {field('speed','Tốc độ cue (%)',1,100)}
     {cue.kind==='sequence' && <>
-      <label>Thứ tự preset<input value={cue.slots.map(n=>n||'').join(',')} onChange={e=>set({...cue,slots:e.target.value.split(',').map(Number)})}/></label>
+      <label>Thứ tự preset<input aria-invalid={invalidSlots} aria-describedby={invalidSlots?'cue-errors':undefined}
+        value={cue.slots.map(n=>n||'').join(',')} onChange={e=>set({...cue,slots:e.target.value.split(',').map(Number)})}/></label>
       {field('hold','Giữ (s)',0,60)}
       {cue.slots.length>1 && cue.slots.length<=64 && <table>
         <caption>Thứ tự trong bank {bank}</caption>
@@ -59,7 +71,9 @@ export default function Automations({camera,studio,act}) {
     {cue.kind==='shake' && <>{field('amplitude','Biên độ (0,1° / 0,1%)',1,100)}
       {['Pan','Tilt','Roll','Zoom'].map((axis,i)=><label key={axis}><input type="checkbox" checked={cue.axes[i]} onChange={()=>set({...cue,axes:cue.axes.map((v,j)=>i===j?!v:v)})}/>{axis}</label>)}</>}
     <button onClick={()=>act('motor',{online:!camera.motor})}>{camera.motor?'Tháo':'Gắn'} zoom motor</button>
-    <button onClick={()=>act('save_cue',{cue,bank})}>Lưu cue</button>
+    {!!errors.length&&<span id="cue-errors" role="alert">CAM {camera.id} · bank {bank} · {errors.join(' · ')}</span>}
+    <button aria-disabled={!!errors.length} aria-describedby={errors.length?'cue-errors':undefined}
+      onClick={()=>{if(!errors.length) act('save_cue',{cue,bank})}}>Lưu cue</button>
     <button disabled={!!run || !savedCue}
       aria-disabled={missing.length?true:undefined} aria-describedby={missing.length?'cue-requirements':undefined}
       onBlur={e=>{if(e.currentTarget.disabled) stop.current.focus()}} onClick={()=>{if(!missing.length) act('start_cue',{bank})}}>Start cue</button>
@@ -67,6 +81,9 @@ export default function Automations({camera,studio,act}) {
     <button ref={stop} onClick={()=>act('stop_cue')}>Stop cue CAM {camera.id}</button>
     {studio.cameras.filter(c=>c.cue && c.id!==camera.id).map(c=>
       <button key={c.id} onClick={()=>{stop.current.focus();act('stop_cue',{},c)}}>Stop cue CAM {c.id}</button>)}
-    {studio.cameras.filter(c=>c.cue).map(({id,cue:r})=><p key={id}>CAM {id} · {r.cue.kind} · bank {r.bank} · bước {r.step}{r.cue.slots && '/'+r.cue.slots.length+' · slot '+r.cue.slots[r.step-1]} · {r.resting?'nghỉ':'chạy'} {(r.remaining_ms/1000).toFixed(1)} s · giữ {r.cue.kind==='sequence'?'pan, tilt, roll':r.cue.kind==='zoom'?'zoom':['pan','tilt','roll','zoom'].filter((_,i)=>r.cue.axes[i]).join(', ')}</p>)}
+    <div>{studio.cameras.map(({id,cue:r})=><div key={id}>
+      <span role="status" aria-atomic="true">{r&&<>CAM {id} · {r.cue.kind} · bank {r.bank} · bước {r.step}{r.cue.slots && '/'+r.cue.slots.length+' · slot '+r.cue.slots[r.step-1]}</>}</span>
+      {r&&<> · {r.resting?'nghỉ':'chạy'} {(r.remaining_ms/1000).toFixed(1)} s · giữ {r.cue.kind==='sequence'?'pan, tilt, roll':r.cue.kind==='zoom'?'zoom':['pan','tilt','roll','zoom'].filter((_,i)=>r.cue.axes[i]).join(', ')}</>}
+    </div>)}</div>
   </fieldset>
 }

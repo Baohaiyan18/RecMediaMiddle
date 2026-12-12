@@ -51,4 +51,16 @@ test('UI-05 Windows UI Automation exposes panel, preset and Stop buttons',async 
   const messages=readNames('Text')
   for(const panel of ['VISCA','Canon XC']) assert.ok(messages.includes(panel+' · Đã ngắt · CAM 1'))
   assert.equal(messages.filter(text=>text==='Media đầy').length,2)
+  const slots=page.getByLabel('Thứ tự preset')
+  await slots.fill('1,9')
+  await page.getByRole('button',{name:'Lưu cue',exact:true}).focus()
+  assert.match(readNames('Text').join(''),/CAM 1 · bank 1 · Thứ tự preset cần 1–64 bước, mỗi slot là số nguyên 1–8/)
+  await slots.fill('1,1')
+  await page.getByLabel('Giữ (s)').fill('60')
+  for(const name of ['Lưu slot 1','Lưu cue','Start cue']){
+    await page.getByRole('button',{name,exact:true}).click()
+  }
+  await page.getByText(/CAM 1 · sequence · bank 1/).waitFor()
+  assert.match(readNames('Text').join(''),/CAM 1 · sequence · bank 1 · bước 1\/2 · slot 1/)
+  await page.getByRole('button',{name:'Stop cue CAM 1'}).press('Enter')
 })
