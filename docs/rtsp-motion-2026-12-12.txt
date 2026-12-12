@@ -1,0 +1,80 @@
+Windows x64 · 12/12/2026 · bản debug dựa trên 98ae896
+Node 24.22.1, Rust GNU x64 1.100.1, GCC 16.2.0, FFmpeg 9.1 essentials, MediaMTX v1.22.1.
+Từ desktop/ với công cụ trong PATH, RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnu.
+cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+cargo test --manifest-path src-tauri/Cargo.toml --locked
+npm run tauri build -- --debug --bundles nsis
+GNU ld vẫn cảnh báo .rsrc merge failure: multiple non-default manifests.
+So SHA-256 của EXE và DLL chạy test desktop với hai tệp trích bằng 7-Zip từ NSIS, cả hai khớp.
+Middle-Control-QA-20261212.zip (lưu cục bộ) SHA-256 9A3798C5D0B9B4E290C1895572F7CDBB247A351D61DFC9925F73474B7580489E
+Đã giải nén ZIP và kiểm 7 tệp theo SHA256SUMS.txt
+F56376F3455EEA582C14835C2F2BDE4E6FB6AF3005835FAB944ECE74F4086521  .\mediamtx-local.yml
+8BF865469C6BD068861ED397664D7B7D0617E24EFC814585FB2B3DDD94F8E3F2  .\windows-qa-2026-12-12.md
+6EBE38B3985E6EE896DB3062D3365E1CBF1B58654A8214EE46AA89D8730AD5E6  .\current\middle-control.exe
+86545B66CDB0603BC26B626FB9AD610CB6E71F28D468F5EA66DF23B03DDA96D5  .\current\WebView2Loader.dll
+26FDD0CAECC37C70D665F72B241DADC4EE7DFE8978DCC59C01FE73DD8CA90897  .\installer\Middle Control_0.1.0_x64-setup.exe
+374ED244125FE8B988A09A0A2AF48516AECF5C771EC60FB1A915A549151FDCB5  .\previous\middle-control.exe
+86545B66CDB0603BC26B626FB9AD610CB6E71F28D468F5EA66DF23B03DDA96D5  .\previous\WebView2Loader.dll
+test studio::cue::tests::shake_requires_apcr_and_releases_on_takeover ... ok
+test studio::lab::tests::mapping_disconnect_and_usb_paths ... ok
+test studio::lab::tests::recall_groups_stop_and_target_isolation ... ok
+test studio::lab::tests::master_and_fixed_ownership ... ok
+test studio::cue::tests::sequence_stops_mid_transition_while_zoom_continues ... ok
+test studio::lab::tests::swap_invalidates_both_sessions_and_follows_physical_switcher ... ok
+test studio::lab::tests::switcher_loss_invalidates_inflight_commands_for_atem_only ... ok
+test studio::shading::tests::link_drops_stale_panel_reply_and_tally_is_independent ... ok
+test studio::tests::invalid_commands_leave_state_unchanged ... ok
+test studio::shading::tests::retry_only_failed_field_and_check_rounding ... ok
+test studio::lab::tests::unrelated_feeds_survive_pair_swap ... ok
+test studio::tests::replies_in_reverse_order_keep_their_targets ... ok
+test studio::tests::stale_and_duplicate_replies_cannot_clear_new_work ... ok
+test studio::video::restrict_sources ... ok
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+npm run test:desktop với MIDDLE_CONTROL_EXE trỏ tới EXE mới
+✔ Master, Fixed ID, reconnect and explicit takeover (3387.8416ms)
+✔ camera pairing, tally, controllers, persistent presets and TCP feedback · Pro true (6690.9489ms)
+✔ camera pairing, tally, controllers, persistent presets and TCP feedback · Pro false (6587.9005ms)
+✔ Companion cue start/stop, saved banks and arm without automatic restart (2969.603ms)
+✔ Pro off blocks privileged routes and preserves saved Pro settings (4694.5506ms)
+✔ Overview routes delayed replies, recovers after reload and rejects a stale session (14721.7522ms)
+✔ UI-03 independent cues, conflict and keyboard Stop (2234.8252ms)
+✔ Link readback and copy preview reject stale source, skip auto iris (3172.9294ms)
+✔ Record Center preserves membership across reload and queries lost reply (1973.6277ms)
+✔ UI-06 panel details track the assigned CAM and restore keyboard focus (2000.8496ms)
+✔ Output follows active CAM, locks and recovers after video loss (5289.0442ms)
+✔ Panel retarget stops old CAM and keeps independent feedback (1927.2985ms)
+✔ JPEG polling receives, disconnects and recovers on HTTP (5420.8319ms)
+✔ MJPEG receives, disconnects and recovers on HTTP (5401.1627ms)
+✔ Narrow layout keeps controls and Stop within viewport at three scales (2044.9359ms)
+✔ UI-04 retry after reconnect is restricted to one field (1784.878ms)
+✔ HTTP 4/9 sources, isolated recovery, UI-05 labels and OSD pixels (6794.3069ms)
+✔ Pro off · Live View, OSD, tally and recovery (5817.4161ms)
+✔ Live View, tile routing, independent video loss and UI-02 (27603.9627ms)
+✔ UI-05 · named camera groups, quiet frame counters and keyboard recovery (2362.8876ms)
+ℹ pass 20
+ℹ fail 0
+Đặt MIDDLE_CONTROL_EXE và MIDDLE_CONTROL_PREVIOUS_EXE theo current và previous trong ZIP đã giải nén.
+node --test --test-concurrency=1 tests/rollback.mjs tests/rtsp-output.mjs tests/rtsp-motion.mjs
+✔ Back up simulation-v1, change a preset on the new build and restore the previous build (8076.5422ms)
+✔ P07 · moving 4:3 sources through a continuous RTSP receiver (10465.8244ms)
+✔ Pro off rejects RTSP publishing (1417.2602ms)
+✔ RTSP follows Live View, holds a lock, blacks out on loss and isolates disconnections (21093.3915ms)
+ℹ pass 4
+ℹ fail 0
+Trước sửa nhịp phát, EXE D05F834CF909E448E4DD96C2BDDA95109E47BDA8A8922FB4F2A2AD892A5C6989
+ℹ {"mode":"follow-1","camera":1,"p50":145,"p95":162,"repeated":0,"skipped":0,"samples":[{"n":53,"sentMs":2125,"ms":140},{"n":54,"sentMs":2173,"ms":136},{"n":55,"sentMs":2203,"ms":148},{"n":56,"sentMs":2244,"ms":142},{"n":57,"sentMs":2290,"ms":137},{"n":58,"sentMs":2333,"ms":132},{"n":59,"sentMs":2363,"ms":142},{"n":60,"sentMs":2408,"ms":146},{"n":61,"sentMs":2454,"ms":145},{"n":62,"sentMs":2485,"ms":144},{"n":63,"sentMs":2531,"ms":145},{"n":64,"sentMs":2562,"ms":151},{"n":65,"sentMs":2599,"ms":149},{"n":66,"sentMs":2653,"ms":136},{"n":67,"sentMs":2683,"ms":149},{"n":68,"sentMs":2728,"ms":144},{"n":69,"sentMs":2759,"ms":146},{"n":70,"sentMs":2803,"ms":145},{"n":71,"sentMs":2853,"ms":137},{"n":72,"sentMs":2884,"ms":142},{"n":73,"sentMs":2930,"ms":141},{"n":74,"sentMs":2960,"ms":169},{"n":75,"sentMs":3005,"ms":147},{"n":76,"sentMs":3049,"ms":136},{"n":77,"sentMs":3081,"ms":162},{"n":78,"sentMs":3124,"ms":153},{"n":79,"sentMs":3161,"ms":145},{"n":80,"sentMs":3206,"ms":139},{"n":81,"sentMs":3240,"ms":154},{"n":82,"sentMs":3284,"ms":145},{"n":83,"sentMs":3326,"ms":141},{"n":84,"sentMs":3374,"ms":137},{"n":85,"sentMs":3405,"ms":140},{"n":86,"sentMs":3444,"ms":144},{"n":87,"sentMs":3490,"ms":147}]}
+ℹ {"mode":"follow-2","camera":2,"p50":143,"p95":180,"repeated":13,"skipped":12,"samples":[{"n":92,"sentMs":3682,"ms":180},{"n":93,"sentMs":3725,"ms":173},{"n":95,"sentMs":3801,"ms":142},{"n":96,"sentMs":3842,"ms":138},{"n":96,"sentMs":3842,"ms":178},{"n":98,"sentMs":3923,"ms":135},{"n":98,"sentMs":3923,"ms":180},{"n":100,"sentMs":4002,"ms":135},{"n":100,"sentMs":4002,"ms":174},{"n":102,"sentMs":4081,"ms":135},{"n":102,"sentMs":4081,"ms":176},{"n":104,"sentMs":4164,"ms":136},{"n":104,"sentMs":4164,"ms":171},{"n":106,"sentMs":4244,"ms":134},{"n":106,"sentMs":4244,"ms":179},{"n":108,"sentMs":4323,"ms":138},{"n":108,"sentMs":4323,"ms":173},{"n":110,"sentMs":4401,"ms":138},{"n":110,"sentMs":4401,"ms":180},{"n":112,"sentMs":4483,"ms":135},{"n":112,"sentMs":4483,"ms":178},{"n":114,"sentMs":4562,"ms":138},{"n":114,"sentMs":4562,"ms":177},{"n":115,"sentMs":4609,"ms":165},{"n":117,"sentMs":4683,"ms":137},{"n":117,"sentMs":4683,"ms":181},{"n":119,"sentMs":4762,"ms":136},{"n":119,"sentMs":4762,"ms":178},{"n":121,"sentMs":4841,"ms":143},{"n":121,"sentMs":4841,"ms":174},{"n":122,"sentMs":4888,"ms":172},{"n":124,"sentMs":4961,"ms":136},{"n":125,"sentMs":5005,"ms":134},{"n":126,"sentMs":5043,"ms":134},{"n":126,"sentMs":5043,"ms":173}]}
+ℹ {"mode":"lock-1","camera":1,"p50":141,"p95":182,"repeated":9,"skipped":8,"samples":[{"n":131,"sentMs":5245,"ms":174},{"n":133,"sentMs":5323,"ms":139},{"n":134,"sentMs":5363,"ms":136},{"n":134,"sentMs":5363,"ms":181},{"n":136,"sentMs":5441,"ms":138},{"n":137,"sentMs":5487,"ms":133},{"n":137,"sentMs":5487,"ms":170},{"n":139,"sentMs":5567,"ms":134},{"n":139,"sentMs":5567,"ms":176},{"n":141,"sentMs":5641,"ms":146},{"n":142,"sentMs":5687,"ms":139},{"n":143,"sentMs":5719,"ms":151},{"n":144,"sentMs":5764,"ms":136},{"n":145,"sentMs":5804,"ms":141},{"n":146,"sentMs":5849,"ms":140},{"n":147,"sentMs":5879,"ms":147},{"n":148,"sentMs":5923,"ms":137},{"n":149,"sentMs":5969,"ms":137},{"n":150,"sentMs":6005,"ms":135},{"n":150,"sentMs":6005,"ms":182},{"n":152,"sentMs":6084,"ms":138},{"n":152,"sentMs":6084,"ms":182},{"n":154,"sentMs":6166,"ms":133},{"n":154,"sentMs":6166,"ms":177},{"n":156,"sentMs":6244,"ms":140},{"n":156,"sentMs":6244,"ms":175},{"n":157,"sentMs":6290,"ms":173},{"n":159,"sentMs":6364,"ms":137},{"n":159,"sentMs":6364,"ms":179},{"n":161,"sentMs":6440,"ms":146},{"n":162,"sentMs":6487,"ms":132},{"n":162,"sentMs":6487,"ms":174},{"n":164,"sentMs":6564,"ms":135},{"n":164,"sentMs":6564,"ms":179},{"n":165,"sentMs":6610,"ms":178}]}
+Sau sửa, chạy riêng node --test tests/rtsp-motion.mjs sau khi chặn timeout âm của nguồn thử. n là thứ tự khung, sentMs tính từ khi khởi động nguồn, ms là trễ tới đầu nhận. Bỏ 5 mẫu đầu mỗi chế độ.
+✔ P07 · moving 4:3 sources through a continuous RTSP receiver (9648.6386ms)
+ℹ {"mode":"follow-1","camera":1,"p50":152,"p95":163,"repeated":0,"skipped":0,"samples":[{"n":53,"sentMs":2120,"ms":155},{"n":54,"sentMs":2163,"ms":153},{"n":55,"sentMs":2200,"ms":164},{"n":56,"sentMs":2245,"ms":157},{"n":57,"sentMs":2292,"ms":140},{"n":58,"sentMs":2324,"ms":154},{"n":59,"sentMs":2361,"ms":147},{"n":60,"sentMs":2400,"ms":153},{"n":61,"sentMs":2441,"ms":163},{"n":62,"sentMs":2487,"ms":148},{"n":63,"sentMs":2534,"ms":148},{"n":64,"sentMs":2566,"ms":153},{"n":65,"sentMs":2602,"ms":150},{"n":66,"sentMs":2645,"ms":154},{"n":67,"sentMs":2679,"ms":151},{"n":68,"sentMs":2718,"ms":160},{"n":69,"sentMs":2761,"ms":161},{"n":70,"sentMs":2799,"ms":155},{"n":71,"sentMs":2855,"ms":147},{"n":72,"sentMs":2886,"ms":147},{"n":73,"sentMs":2920,"ms":160},{"n":74,"sentMs":2963,"ms":157},{"n":75,"sentMs":2999,"ms":152},{"n":76,"sentMs":3041,"ms":153},{"n":77,"sentMs":3079,"ms":151},{"n":78,"sentMs":3120,"ms":158},{"n":79,"sentMs":3161,"ms":147},{"n":80,"sentMs":3208,"ms":144},{"n":81,"sentMs":3240,"ms":153},{"n":82,"sentMs":3286,"ms":146},{"n":83,"sentMs":3332,"ms":139},{"n":84,"sentMs":3363,"ms":176},{"n":85,"sentMs":3409,"ms":145},{"n":86,"sentMs":3440,"ms":161},{"n":87,"sentMs":3487,"ms":146}]}
+ℹ {"mode":"follow-2","camera":2,"p50":149,"p95":165,"repeated":0,"skipped":0,"samples":[{"n":93,"sentMs":3723,"ms":151},{"n":94,"sentMs":3769,"ms":139},{"n":95,"sentMs":3801,"ms":150},{"n":96,"sentMs":3839,"ms":159},{"n":97,"sentMs":3882,"ms":148},{"n":98,"sentMs":3928,"ms":145},{"n":99,"sentMs":3959,"ms":162},{"n":100,"sentMs":4005,"ms":162},{"n":101,"sentMs":4051,"ms":146},{"n":102,"sentMs":4082,"ms":147},{"n":103,"sentMs":4119,"ms":156},{"n":104,"sentMs":4164,"ms":158},{"n":105,"sentMs":4198,"ms":156},{"n":106,"sentMs":4253,"ms":135},{"n":107,"sentMs":4284,"ms":153},{"n":108,"sentMs":4320,"ms":149},{"n":109,"sentMs":4370,"ms":145},{"n":110,"sentMs":4401,"ms":145},{"n":111,"sentMs":4446,"ms":142},{"n":112,"sentMs":4493,"ms":144},{"n":113,"sentMs":4524,"ms":160},{"n":114,"sentMs":4571,"ms":137},{"n":115,"sentMs":4614,"ms":135},{"n":116,"sentMs":4644,"ms":156},{"n":117,"sentMs":4680,"ms":151},{"n":118,"sentMs":4731,"ms":158},{"n":119,"sentMs":4762,"ms":158},{"n":120,"sentMs":4799,"ms":173},{"n":121,"sentMs":4840,"ms":150},{"n":122,"sentMs":4882,"ms":153},{"n":123,"sentMs":4919,"ms":148},{"n":124,"sentMs":4967,"ms":148},{"n":125,"sentMs":4998,"ms":165},{"n":126,"sentMs":5044,"ms":148},{"n":127,"sentMs":5092,"ms":135}]}
+ℹ {"mode":"lock-1","camera":1,"p50":137,"p95":147,"repeated":0,"skipped":0,"samples":[{"n":132,"sentMs":5285,"ms":178},{"n":134,"sentMs":5366,"ms":145},{"n":135,"sentMs":5413,"ms":132},{"n":136,"sentMs":5444,"ms":136},{"n":137,"sentMs":5491,"ms":136},{"n":138,"sentMs":5522,"ms":147},{"n":139,"sentMs":5568,"ms":131},{"n":140,"sentMs":5615,"ms":123},{"n":141,"sentMs":5647,"ms":143},{"n":142,"sentMs":5679,"ms":145},{"n":143,"sentMs":5726,"ms":136},{"n":144,"sentMs":5771,"ms":129},{"n":145,"sentMs":5803,"ms":139},{"n":146,"sentMs":5849,"ms":136},{"n":147,"sentMs":5889,"ms":135},{"n":148,"sentMs":5920,"ms":141},{"n":149,"sentMs":5967,"ms":138},{"n":150,"sentMs":6013,"ms":125},{"n":151,"sentMs":6043,"ms":135},{"n":152,"sentMs":6095,"ms":128},{"n":153,"sentMs":6126,"ms":139},{"n":154,"sentMs":6166,"ms":137},{"n":155,"sentMs":6212,"ms":133},{"n":156,"sentMs":6243,"ms":138},{"n":157,"sentMs":6281,"ms":147},{"n":158,"sentMs":6323,"ms":135},{"n":159,"sentMs":6363,"ms":136},{"n":160,"sentMs":6398,"ms":148},{"n":161,"sentMs":6439,"ms":141},{"n":162,"sentMs":6482,"ms":140},{"n":163,"sentMs":6521,"ms":142},{"n":164,"sentMs":6562,"ms":139},{"n":165,"sentMs":6609,"ms":132},{"n":166,"sentMs":6640,"ms":141},{"n":167,"sentMs":6687,"ms":131}]}
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10016.646

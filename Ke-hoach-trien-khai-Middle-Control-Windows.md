@@ -87,6 +87,14 @@ NSIS debug x64 trên máy phát triển. Đạt 13 test Rust, 19 ca desktop, 5 c
 - [x] **Mục 7 · đo bộ nhớ GPU và p95 WB trên mô phỏng.** Lưới 4/9 với một cửa sổ xuất Windows, mỗi lượt 40 xác nhận CAM 2, không timeout. P95 gồm 50 ms trễ mô phỏng lần lượt là 66,556 và 65,335 ms. Bộ nhớ GPU riêng cao nhất theo tiến trình là 134,82 và 153,14 MiB, bộ nhớ dùng chung cao nhất 34,21 MiB cả hai lượt. [Mẫu thô](./docs/load-wb-2026-12-12.jsonl) · [Bản dựng và cách đo](./docs/rtsp-output-2026-12-12.txt). Chờ PO duyệt ngưỡng và đo trên thiết bị thật.
 - [x] **Mục 8.6 · phục hồi cấu hình mô phỏng với bản trước f2c1d5e.** Đã đọc slot iris 7 ở bản mới, lưu 9, phục hồi đúng từng byte và đọc lại 7 bằng EXE cũ. Chưa thử hạ phiên bản bằng bộ cài.
 
+### Hình chuyển động, truy cập bằng bàn phím và gói QA · 12/12/2026
+
+Windows x64 debug, 14/14 test Rust, 20/20 ca desktop và 4/4 ca RTSP và phục hồi. [Kết quả, SHA-256 và mẫu đo trước/sau sửa](./docs/rtsp-motion-2026-12-12.txt).
+
+- [x] **UI-05 · tên truy cập và bàn phím trên WebView2.** [Test](./desktop/tests/views.test.mjs) không tìm được nhóm camera trên bản 98ae896. Đã đặt tên nhóm, từng ô và hình, tắt thông báo tự động cho bộ đếm frame và ghi CAM trong cảnh báo mất hình. Kiểm cả 9 ô, chọn CAM 9, ngắt và nối hình bằng Enter, kiểm focus và cảnh báo ở 480 × 560 với DPR giả lập 1 / 1,5 / 2. Chưa nghe bằng trình đọc màn hình.
+- [x] **P07 và mục 7 · đo RTSP/TCP với hình chuyển động trên loopback.** [Đầu nhận FFmpeg](./desktop/tests/rtsp-motion.mjs) giữ kết nối khi theo CAM 1, theo CAM 2 rồi khóa CAM 1. Kiểm mã khung, thanh di chuyển, mức xám và hai biên đen khi đưa nguồn 4:3 lên 640 × 360. Trước sửa có 0 / 13 / 9 khung lặp trên 30 mẫu mỗi bước. Sau khi cho phép chờ khung mới tối đa 20 ms, lượt đo lại không thấy lặp hoặc bỏ số trong 90 mẫu. P95 từ lúc gửi MJPEG đến lúc nhận đủ pixel giải mã là 163 / 165 / 147 ms. Chờ PO duyệt ngưỡng và kiểm LAN.
+- [x] **Mục 8.6 · gói thử cục bộ và phục hồi bằng EXE.** Đã giải nén Middle-Control-QA-20261212.zip và kiểm 7 tệp theo SHA-256, gồm NSIS mới, hai cặp EXE/DLL, cấu hình relay và [hướng dẫn](./docs/windows-qa-2026-12-12.md). Dùng EXE 98ae896 lưu iris 7, bản mới đọc 7 rồi lưu 9, phục hồi file khớp từng byte và bản cũ recall được 7. Chưa chạy hạ phiên bản bằng NSIS.
+
 ### Các ca còn chờ
 
 - [ ] **F09 và nghiệm thu P01/P05.** Còn profile camera thật, đối chiếu OSD với thiết bị, 4/9 feed lab và chuyển động thật.

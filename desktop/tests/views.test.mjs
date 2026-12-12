@@ -210,3 +210,35 @@ for (const pro of [false,true]) test(pro ? 'Live View, tile routing, independent
   await live(9)
   assert.match(await tile(9).locator('.source').innerText(),/Bàn thử/)
 })
+
+test('UI-05 · named camera groups, quiet frame counters and keyboard recovery', async t => {
+  const {page,context}=await openDesktop(t)
+  const session=await context.newCDPSession(page)
+  await page.getByText('Multi View · 9',{exact:true}).click()
+  const rack=page.getByRole('group',{name:'Danh sách camera'})
+  await rack.getByRole('button',{name:/CAM 9 ·/}).focus({timeout:2500})
+  await page.keyboard.press('Enter')
+  await rack.locator('[aria-pressed=true]').filter({hasText:'CAM 9'}).waitFor()
+  for(const scale of [1,1.5,2]){
+    await session.send('Emulation.setDeviceMetricsOverride',{width:480,height:560,deviceScaleFactor:scale,mobile:false})
+    for(let id=1;id<=9;id++){
+      const tile=page.getByRole('article',{name:new RegExp('^CAM '+id+' ·')})
+      await tile.locator('output[data-frame][aria-live=off]').waitFor()
+      await tile.getByRole('img',{name:'Hình CAM '+id,exact:true}).waitFor()
+    }
+    const last=page.getByRole('article',{name:/^CAM 9 ·/})
+    const toggle=last.getByRole('button',{name:'Ngắt hình'})
+    await toggle.focus()
+    await page.keyboard.press('Enter')
+    await last.getByRole('alert').filter({hasText:'CAM 9 · Mất hình'}).waitFor()
+    assert.equal(await page.getByRole('alert').filter({hasText:/Mất hình/}).count(),1)
+    assert.ok(await last.getByRole('button',{name:'Nối hình'}).evaluate(el=>{
+      const rect=el.getBoundingClientRect()
+      return document.activeElement===el && rect.top>=0 && rect.bottom<=innerHeight
+    }))
+    await page.keyboard.press('Enter')
+    await last.getByRole('img',{name:'Hình CAM 9'}).waitFor()
+    await last.locator('output[data-frame]').waitFor()
+    assert.equal(await last.getByRole('alert').count(),0)
+  }
+})

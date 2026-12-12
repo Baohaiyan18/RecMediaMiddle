@@ -52,6 +52,8 @@ Nút **Mở TCP mô phỏng** hiển thị cổng loopback được cấp cho ph
 2. Trong **Video Output**, chọn **Theo Live View** hoặc **Khóa CAM**, bấm **Phát RTSP**. Mở `rtsp://127.0.0.1:8554/live` qua RTSP/TCP ở đầu nhận cùng máy. Đầu ra dùng chung lựa chọn nguồn với cửa sổ toàn màn hình, phát H.264 640 × 360 với mục tiêu 25 FPS, không âm thanh và không có lớp OSD. Nguồn chậm có thể lặp khung. Khi ứng dụng báo mất hình, đầu ra chuyển sang đen.
 3. Bấm **Dừng RTSP** để ngừng phát. Nếu mất MediaMTX, chạy lại dịch vụ rồi bấm **Phát RTSP**. Để kiểm tự động, dừng dịch vụ trước rồi chạy `node --test tests/rtsp-output.mjs`. Bài thử tự mở MediaMTX, dùng FFmpeg đọc lại màu từng nguồn và kiểm Live View sau khi ngắt. Chưa kiểm OBS hoặc panel qua LAN.
 
+Để đo hình chuyển động, dừng relay rồi chạy `node --test tests/rtsp-motion.mjs` từ `desktop/`. Bài thử tự mở MediaMTX và giữ một đầu nhận FFmpeg qua ba bước theo CAM 1, theo CAM 2 và khóa CAM 1. Mỗi ảnh MJPEG 4:3 mang mã CAM, số thứ tự và một thanh di chuyển. Đầu nhận kiểm viền đen hai bên, mức xám, vị trí thanh và thứ tự ảnh. Mỗi bước bỏ 5 mẫu đầu rồi tính p50/p95 trên 30 khung từ lúc nguồn gửi đến lúc Node nhận đủ pixel giải mã. Các trường `repeated` và `skipped` lần lượt đếm khung lặp và số thứ tự bị bỏ qua. Phép đo bao gồm xử lý của đầu nhận trên cùng máy.
+
 ### Kiểm tra khi tắt Pro
 
 Trong PowerShell, đặt `$env:MIDDLE_CONTROL_PRO='0'` trước khi mở EXE. Đóng ứng dụng, chạy `Remove-Item Env:MIDDLE_CONTROL_PRO` rồi mở lại để trở về mặc định bật Pro. Đây là cờ QA cho từng tiến trình. Khi tắt, mỗi controller dùng CAM đã gán, kể cả mapping Master đã lưu. Nhả cần trước khi chuyển sang controller khác. Gán lại sẽ lưu mapping Fixed ID của thiết bị đó. Các bài `npm run test:desktop` tự chọn chế độ cho từng tiến trình.

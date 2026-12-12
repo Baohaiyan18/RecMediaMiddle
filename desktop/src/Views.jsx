@@ -52,15 +52,19 @@ function Feed({ camera, profile, effects, refresh, playout, rtsp }) {
   const feed=camera.feed?encodeURIComponent(JSON.stringify(camera.feed)):''
   const status=!video || failed ? 'Mất hình' : stats ? 'Đang hiển thị' : 'Đang nhận hình'
   const ready=!!stats && video && !failed
+  const onPaint=useRef(null)
   useEffect(()=>{
     if(!rtsp)return
     const black=document.createElement('canvas')
     black.width=640
     black.height=360
     black.getContext('2d').fillRect(0,0,640,360)
-    let active=true, busy=false
-    const timer=setInterval(()=>{
+    let active=true, busy=false, fresh=true, retry
+    function publish(){
+      clearTimeout(retry)
+      retry=undefined
       if(busy)return
+      fresh=false
       busy=true
       const frame=ready?canvas.current:black
       frame.toBlob(async blob=>{
@@ -71,8 +75,17 @@ function Feed({ camera, profile, effects, refresh, playout, rtsp }) {
           if(active)rtsp(String(e))
         } finally { busy=false }
       },'image/jpeg',0.9)
+    }
+    // Give a late frame half a period before repeating the previous picture.
+    onPaint.current=()=>{
+      fresh=true
+      if(retry!==undefined)publish()
+    }
+    const timer=setInterval(()=>{
+      if(!ready || fresh)publish()
+      else retry=setTimeout(publish,20)
     },40)
-    return ()=>{active=false;clearInterval(timer)}
+    return ()=>{active=false;onPaint.current=null;clearInterval(timer);clearTimeout(retry)}
   },[rtsp,ready])
   useEffect(()=>{
     if(!playout) return
@@ -149,6 +162,7 @@ function Feed({ camera, profile, effects, refresh, playout, rtsp }) {
       try {
         ctx.drawImage(bitmap, 0, 0)
         overlay(ctx, bitmap.width, bitmap.height, options.current)
+        onPaint.current?.()
         last = performance.now()
         count++
         if (last-start >= 1000) {
@@ -178,11 +192,11 @@ function Feed({ camera, profile, effects, refresh, playout, rtsp }) {
   </>
   return <>
     <div className="picture">
-      {video && <canvas ref={canvas} width={profile*16/9} height={profile} hidden={failed}/>}
-      {(!video || failed) && <strong>Mất hình</strong>}
+      {video && <canvas ref={canvas} role="img" aria-label={'Hình CAM '+id} width={profile*16/9} height={profile} hidden={failed}/>}
+      {(!video || failed) && <strong role="alert">CAM {id} · Mất hình</strong>}
     </div>
     {error && <p role="alert">{error}</p>}
-    <output data-frame={stats?.number}>{stats
+    <output aria-live="off" data-frame={stats?.number}>{stats
       ? `#${stats.number} · ${new Date(stats.timestamp).toISOString().slice(11,23)} UTC · ${video && !failed ? stats.fps : 0} FPS · Rơi ${stats.dropped}`
       : video && !failed ? 'Đang nhận hình…' : 'Chưa có frame'}</output>
   </>
@@ -205,7 +219,7 @@ function Tile({ studio, camera, active, select, assign }) {
     try { await invoke('lab_action', { id, session, action }) }
     catch (e) { setError(String(e)) }
   }
-  return <article data-cam={id} className={'tile ' + (!switcher ? '' : pgm===id ? 'pgm' : pvw===id ? 'pvw' : '')}>
+  return <article aria-label={'CAM '+id+' · '+(label || name)} data-cam={id} className={'tile ' + (!switcher ? '' : pgm===id ? 'pgm' : pvw===id ? 'pvw' : '')}>
     <button className="source secondary" aria-pressed={active} onClick={() => select(id)}>
       CAM {id} · {label || name} {active && '◇ ACTIVE'}
     </button>

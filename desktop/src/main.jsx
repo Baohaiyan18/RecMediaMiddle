@@ -59,7 +59,7 @@ function Overview() {
     <h1>Overview</h1>
     {error && <p role="alert">{error}</p>}
     {!studio && !error && <p>Đang đọc trạng thái trạm…</p>}
-    {studio && <><Views studio={studio} selected={selected} select={select}/><div className="workspace"><div className="rack" aria-label="Danh sách camera">
+    {studio && <><Views studio={studio} selected={selected} select={select}/><div className="workspace"><div className="rack" role="group" aria-label="Danh sách camera">
       {studio.cameras.map(c => <button className="camera" key={c.id} aria-pressed={c.id === selected} onClick={() => select(c.id)}>
         <span className="camname">CAM {c.id} · {c.name}</span>
         <span><span className="glyph" aria-hidden="true">&#xE722;</span> {c.model}</span>
