@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 236" role="img" aria-labelledby="title desc">
+  <title id="title">Đường đi của lệnh và phản hồi trong thiết kế Windows</title>
+  <desc id="desc">React gửi lệnh qua Tauri đến Rust. Adapter gửi lệnh đến thiết bị. Phản hồi đi theo chiều ngược lại.</desc>
+  <defs>
+    <marker id="cmd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#57dfce"/></marker>
+    <marker id="ack" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#ffbc77"/></marker>
+    <style>
+      text{font-family:Segoe UI,Arial,sans-serif;fill:#f3f6fa}.sub{fill:#b9c7d5;font-size:14px}.node{fill:#182a39;stroke:#446077}.cmd,.ack{fill:none;stroke-width:3;stroke-dasharray:7 5;animation:flow 1s linear infinite}.cmd{stroke:#57dfce;marker-end:url(#cmd)}.ack{stroke:#ffbc77;marker-end:url(#ack)}@keyframes flow{to{stroke-dashoffset:-24}}@media(prefers-reduced-motion:reduce){.cmd,.ack{animation:none}}
+    </style>
+  </defs>
+  <rect width="940" height="236" rx="16" fill="#0e1c29"/>
+  <text x="28" y="37" font-size="22" font-weight="600">Điều khiển một camera</text>
+  <g class="node"><rect x="28" y="68" width="165" height="90" rx="10"/><rect x="257" y="68" width="165" height="90" rx="10"/><rect x="486" y="68" width="165" height="90" rx="10"/><rect x="715" y="68" width="197" height="90" rx="10"/></g>
+  <g text-anchor="middle" font-size="21" font-weight="600"><text x="110" y="108">React</text><text x="339" y="108">Tauri</text><text x="568" y="108">Rust</text><text x="813" y="108">Thiết bị</text></g>
+  <g text-anchor="middle" class="sub"><text x="110" y="135">Chọn ID và thao tác</text><text x="339" y="135">Lệnh và sự kiện</text><text x="568" y="135">Định tuyến, adapter</text><text x="813" y="135">Camera / ATEM / deck</text></g>
+  <g class="cmd"><path d="M196 99h56"/><path d="M425 99h56"/><path d="M654 99h56"/></g>
+  <g class="ack"><path d="M254 128h-57"/><path d="M483 128h-57"/><path d="M712 128h-57"/></g>
+  <path class="cmd" d="M30 199h45"/><text x="87" y="205" font-size="16">Lệnh tới ID đã chọn</text><path class="ack" d="M382 199h-45"/><text x="394" y="205" font-size="16">Phản hồi và giá trị đọc lại theo từng đích</text>
+</svg>

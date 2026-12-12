@@ -1,0 +1,113 @@
+# RecMediaMiddle
+
+RecMediaMiddle mô phỏng cách vận hành một giàn camera nhiều máy trên Windows, từ gán bàn điều khiển và cân hình đến xuất chương trình và kiểm tra từng recorder đã ghi hay chưa.
+
+**Có thể chạy ngay** bản demo HTML với chín màn hình Pro và thiết bị mô phỏng. Kho cũng chứa đặc tả 18 nhóm tính năng và thiết kế xây dựng ứng dụng desktop bằng React, Tauri và Rust. Windows 4.2.0 Beta 6 là bản tham chiếu cho chín tính năng nền. Bản desktop mới đang ở giai đoạn thiết kế.
+
+## Mở demo trên Windows
+
+Clone kho, mở PowerShell trong thư mục dự án rồi chạy:
+
+```powershell
+Start-Process .\Middle-Control-Pro.html
+```
+
+Demo chạy trực tiếp trong trình duyệt. Bắt đầu ở **Multi View** để xem từng góc máy, sang **Replicate Settings** để thử sao chép thông số, rồi mở **Record Center** để xem kết quả theo từng đích. Nếu cần bộ công cụ phân tích, chạy `npm ci` để cài đúng phiên bản trong lockfile.
+
+## Chín tính năng nền của Windows 4.2
+
+| ID | Tính năng | Thao tác của người vận hành |
+| --- | --- | --- |
+| F01 | Điều khiển camera | Tìm camera qua Wi-Fi/Ethernet hoặc chọn input Blackmagic trên ATEM qua SDI/HDMI. Gán Camera ID, chỉnh iris/cân bằng trắng và đọc lại trên đúng máy. |
+| F02 | Gimbal APC-R / APC-R Mini | Gán gimbal cho Camera ID, pan/tilt và nhả cần để dừng. Theo dõi riêng kết nối APC-R và liên kết gimbal. |
+| F03 | Gamepad | Ghép tay cầm, gán trục/nút, chỉnh vùng chết và khôi phục mapping khi kết nối lại. |
+| F04 | Middle Remote / Remote Pro | Chọn Direct hoặc Glue theo thiết bị, gán joystick/encoder và nhận phản hồi qua nút hoặc OLED khi phần cứng hỗ trợ. |
+| F05 | ATEM tally | Ánh xạ input sang Camera ID để đèn Preview/Program phản ánh đúng nguồn trên switcher. |
+| F06 | Firmware | Đóng Middle Control, nối thiết bị qua USB, dùng Middle Updater riêng rồi kiểm tra phiên bản và cấu hình sau cập nhật. |
+| F07 | Bitfocus Companion | Gửi thao tác từ Stream Deck qua Companion theo Camera ID và nhận phản hồi khi gọi preset hoặc điều khiển ghi. |
+| F08 | Preset | Lưu góc máy vào slot, chọn nhóm thông số cần gọi lại và dừng chuyển động khi cần. |
+| F09 | Live View và OSD | Mở một feed, bật công cụ kiểm nét/phơi sáng và theo dõi riêng tình trạng hình với tình trạng điều khiển. |
+
+## Chín màn hình Pro và hành vi đích trên desktop
+
+| ID | Màn hình | Hành vi cần đạt khi tích hợp thiết bị |
+| --- | --- | --- |
+| P01 | Multi View | Ghép 4 hoặc 9 ô, xem tally/REC và gọi preset ngay tại ô. Nếu một nguồn mất hình, các ô còn lại tiếp tục hoạt động. |
+| P02 | ATEM Link | Ghép input với camera có profile tương thích, đồng bộ iris/WB hai chiều và hiển thị giá trị máy thực nhận. |
+| P03 | VISCA Controllers | Nhận lệnh PTZ từ bàn VISCA over IP và định tuyến tới camera/gimbal đã chọn. Panel tương thích có thể nhận hình qua RTSP. |
+| P04 | Automations | Chạy Camera Shake, Zoom Loop hoặc Preset Sequence riêng cho từng máy. Stop, mất phiên hoặc tiếp quản bằng tay kết thúc chuỗi lệnh theo quy tắc của máy đó. |
+| P05 | Multi-Operator | Cho nhiều người vận hành đồng thời. Controller ở chế độ Master theo máy đang chọn, còn Fixed ID giữ máy được gán. |
+| P06 | Replicate Settings | Đọc camera mẫu, chọn trường và đích, áp dụng rồi đối chiếu kết quả từng trường trên từng máy. |
+| P07 | Video Output | Xuất một ID cố định hoặc bám theo Live View tới màn hình/HDMI, SDI qua UltraStudio hoặc OBS qua RTSP. |
+| P08 | Record Center | Kiểm tra media, arm/disarm từng đích, điều khiển riêng hoặc Start/Stop nhóm camera, HyperDeck và recorder ATEM. Theo dõi máy nào thực sự ghi. |
+| P09 | Canon RC-IP | Đăng ký trạm với RC-IP300/RC-IP1000 qua XC, điều khiển joystick, zoom, focus và exposure. Dừng máy cũ khi chuyển đích. |
+
+## Công nghệ và kiến trúc
+
+| Phạm vi | Công nghệ | Vai trò |
+| --- | --- | --- |
+| Demo trong kho | <img src="docs/assets/html5-original.svg" width="22" height="22" alt=""> HTML5 · <img src="docs/assets/css3-original.svg" width="22" height="22" alt=""> CSS3 · <img src="docs/assets/javascript-original.svg" width="22" height="22" alt=""> JavaScript | Một tệp chứa giao diện, định dạng hiển thị và logic tương tác. |
+| Công cụ phân tích | <img src="docs/assets/nodejs-original.svg" width="22" height="22" alt=""> Node.js · npm · rea-agents 7.1.0 | Phụ thuộc phát triển được khóa phiên bản trong package-lock.json. |
+| Windows tham chiếu | <img src="docs/assets/dotnetcore-original.svg" width="22" height="22" alt=""> .NET 10 · XAML · Flyleaf/FFmpeg · Direct3D | Dấu vết trong bộ cài x64 cho thấy nền giao diện, giải mã và hiển thị hình. |
+| Desktop theo thiết kế | <img src="docs/assets/react-original.svg" width="22" height="22" alt=""> React · <img src="docs/assets/tauri-original.svg" width="22" height="22" alt=""> Tauri · <img src="docs/assets/rust-original.svg" width="22" height="22" alt=""> Rust | React hiển thị trạng thái, Tauri nối cửa sổ với lõi, Rust quản lý phiên, quyền điều khiển và adapter. Thư viện media cho bản mới còn chờ thử nghiệm. |
+
+![Luồng điều khiển. Mũi tên xanh đi từ React qua Tauri và Rust tới thiết bị. Mũi tên cam mang phản hồi về.](docs/assets/control-flow.svg)
+
+Khi người dùng chỉnh iris trên máy A rồi chuyển sang máy B, lõi giữ Camera ID tại thời điểm phát lệnh. Kết quả đọc lại cập nhật máy A. Lệnh từ gamepad, Companion và panel cũng đi qua bộ định tuyến trong Rust.
+
+## Cấu hình kết nối
+
+1. **Chọn mạng và gán ID.** Chọn card mạng (NIC) nối tới thiết bị, tìm camera hoặc nhập IP, ghép đôi và nhập thông tin xác thực nếu model yêu cầu. Lưu danh tính vật lý, endpoint và Camera ID. Khi DHCP đổi IP, đối chiếu lại danh tính trước khi khôi phục cấu hình.
+2. **Ghép camera, gimbal và switcher.** Cấu hình mạng APC-R qua USB. Kiểm tra cả APC-R trên LAN lẫn liên kết tới gimbal. Một Camera ID có thể đại diện cho camera IP và gimbal của nó. Với ATEM, ghép input với ID rồi thử Preview/Program.
+3. **Gán nguồn điều khiển.** Chọn controller, chế độ Master/Fixed ID, trục và nút. Với panel mạng, khai IP trạm Windows nếu trạm đóng vai trò nhận lệnh. Chọn ID trước khi thử pan/tilt và nhả cần.
+4. **Chọn đường hình và đích ghi.** Gán nguồn hình, transport và endpoint cho từng ID. Chọn nguồn cố định hoặc theo Live View, đích và format cho Video Output. Kiểm tra media rồi arm từng recorder trước khi thử Start/Stop.
+
+### Endpoint và chiều kết nối
+
+“Tham chiếu Pro” là cấu hình dùng để thiết kế bản Windows mới. Cổng media thực tế phụ thuộc endpoint và transport được thương lượng.
+
+| Kết nối | Chiều kết nối | Địa chỉ, cổng và cách kiểm tra |
+| --- | --- | --- |
+| Camera IP | Windows → camera | Chọn NIC, IP và profile hãng. Với camera VISCA, mặc định UDP 52381. Thử chỉnh một thông số và đọc lại. |
+| APC-R / discovery | Windows ↔ LAN thiết bị | mDNS dùng UDP 5353. Engine Windows còn dùng UDP 11582. Từng loại frame trên cổng này cần xác minh thêm. |
+| Companion / Glue | Companion hoặc Glue → Windows | Nhập IP trạm. Companion dùng TCP 11580, Glue dùng TCP 11581. Kiểm tra lệnh và phản hồi theo ID. |
+| External API | Client → Windows | TCP 11584 xuất hiện trong mã khởi động. Việc listener có phục vụ mặc định trên Windows còn cần kiểm thử. |
+| Bàn VISCA | Panel → Windows | P03 dự kiến nhận VISCA qua UDP 52381. Trên panel khai IP trạm, trên trạm chọn camera đích. |
+| ONVIF / RTSP cho panel | Panel → dịch vụ trên trạm | Dịch vụ ONVIF tham chiếu Pro dùng 11585, có thể chọn cổng rảnh tới 11594. URI hình tham chiếu là `rtsp://<IP-trạm>:8554/live`. Đối chiếu NIC và cổng đang dùng. |
+| Bàn Canon XC | RC-IP300/1000 → Windows | Bật endpoint XC theo thiết kế P09. Dùng discovery hoặc đăng ký thủ công IP trạm và cổng tham chiếu 8085. Thử kết nối lại trên từng model. |
+| ATEM / Blackmagic | Windows → switcher, sự kiện → Windows | Chọn switcher và ánh xạ input/Camera ID qua Blackmagic Switcher API. SDI/HDMI là đường vật lý tới camera. Kiểm tra tally trước khi bật đồng bộ shading. |
+| HyperDeck / recorder ATEM | Windows ↔ recorder/switcher | Chọn thiết bị, kiểm tra firmware, transport, media và trạng thái arm. Cổng và discovery của adapter cần đối chiếu với SDK/firmware thực tế. |
+| Live View | Hình từ camera → trạm | Bản tham chiếu có RTSP, SRT listener, MJPEG qua HTTP, RTP qua UDP và JPEG polling. Với SRT listener, cấu hình nguồn gọi tới trạm. Với HTTP/JPEG polling, trạm đọc URL của nguồn. |
+| Đầu ra chương trình | Windows → màn hình / UltraStudio / client RTSP | Chọn màn hình HDMI hoặc thiết bị SDI và format, hoặc bật RTSP để OBS/panel mở URI. Kiểm tra hình ở đầu nhận. |
+| Controller cục bộ / Updater | Thiết bị ↔ Windows | Cắm hoặc ghép gamepad, chọn Direct/Glue cho Remote theo model. Dùng USB và đối chiếu model/serial trước khi cập nhật APC-R. |
+
+### Đường hình và đường ghi
+
+```mermaid
+flowchart LR
+    C[Camera] -->|Video qua IP| V[Live View / Multi View]
+    V -->|Nguồn cố định hoặc theo Live View| O[Video Output]
+    O -->|HDMI hoặc SDI| M[Màn hình / UltraStudio]
+    O -->|RTSP| B[OBS / panel]
+    R[Record Center] -->|Start / Stop| D[Camera / ATEM / HyperDeck]
+    D -->|Media và trạng thái REC| R
+    classDef video fill:#123e4b,color:#fff,stroke:#52d5c5
+    classDef record fill:#4b293b,color:#fff,stroke:#ff99ac
+    class C,V,O,M,B video
+    class R,D record
+    linkStyle 0,1,2,3 stroke:#30aba7,stroke-width:2px
+    linkStyle 4,5 stroke:#de718e,stroke-width:2px
+```
+
+Trạng thái **online**, **có hình** và **đang ghi** được theo dõi độc lập. Khi một ô mất video, kiểm tra endpoint và transport của feed đó. Khi lệnh REC thiếu phản hồi, đọc lại trạng thái recorder trước khi gửi lại.
+
+## Tài liệu trong kho
+
+| Tệp | Khi nào cần mở |
+| --- | --- |
+| [Demo tương tác](./Middle-Control-Pro.html) | Tải hoặc clone để chạy chín màn hình trong trình duyệt. |
+| [Đặc tả nghiệp vụ và kỹ thuật](./BA-Middle-Control-Windows-Pro.md) | Tra ma trận tương thích, user flow, wireframe và ca nghiệm thu. Mục 6 ghi căn cứ cho từng cổng. |
+| [Bàn giao Rust, React và Tauri](./Chuyen-giao-Middle-Control-Windows-Rust-React-Tauri.md) | Tra hợp đồng lệnh/sự kiện, thứ tự triển khai, quy trình build dự kiến và các quyết định còn mở. |
+| [Hồ sơ phân tích Windows 4.2.0](./Middle-Control-4.2.0-REA-evidence.json) | Đối chiếu dấu vết tĩnh của mẫu tham chiếu với các giả định tích hợp. |
+
+Biểu tượng công nghệ lấy từ [Devicon](https://github.com/devicons/devicon) theo [giấy phép đi kèm](./docs/assets/LICENSE-devicon.txt).

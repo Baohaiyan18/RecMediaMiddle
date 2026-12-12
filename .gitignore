@@ -1,0 +1,18 @@
+# Node.js
+node_modules/
+npm-debug.log*
+
+# Local workspace configuration
+/.codex/config.toml
+.env
+.env.*
+!.env.example
+
+# Extracted installer
+/Middle_Control_Setup_4.2.0-beta/
+
+# OS metadata
+.DS_Store
+__MACOSX/
+Thumbs.db
+Desktop.ini
