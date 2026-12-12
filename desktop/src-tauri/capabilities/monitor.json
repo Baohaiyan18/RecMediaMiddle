@@ -1,0 +1,1 @@
+{"identifier":"monitor-close","description":"Close the secondary monitor","windows":["monitor"],"permissions":["core:window:allow-close"]}

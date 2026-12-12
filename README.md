@@ -4,7 +4,27 @@
 
 RecMediaMiddle mô phỏng cách vận hành một giàn camera nhiều máy trên Windows, từ gán bàn điều khiển và cân hình đến xuất chương trình và kiểm tra từng recorder đã ghi hay chưa.
 
-**Có thể chạy ngay** bản demo HTML với chín màn hình Pro và thiết bị mô phỏng. Kho cũng chứa đặc tả 18 nhóm tính năng và thiết kế xây dựng ứng dụng desktop bằng React, Tauri và Rust. Windows 4.2.0 Beta 6 là bản tham chiếu cho chín tính năng nền. Bản desktop mới đang ở giai đoạn thiết kế.
+**Có thể chạy ngay** bản demo HTML với chín màn hình Pro và thiết bị mô phỏng. Ứng dụng desktop mới nằm trong `desktop/`. Overview gọi lõi Rust qua Tauri để gửi WB tới hai camera mô phỏng và theo dõi kết quả theo CAM, phiên và mã thao tác.
+
+## Chạy bản desktop trên Windows
+
+Cài Node.js 24, Rust, bộ công cụ C++ cho Windows và WebView2. Từ thư mục `desktop`, chạy:
+
+```powershell
+npm ci
+npm run tauri dev
+```
+
+Để kiểm thử và tạo bộ cài nội bộ:
+
+```powershell
+npm run build
+cargo test --manifest-path src-tauri/Cargo.toml --locked
+npm run tauri build -- --debug --bundles nsis
+npm run test:desktop
+```
+
+Test desktop chạy file `src-tauri/target/debug/middle-control.exe` với profile WebView2 tạm. Có thể đặt `MIDDLE_CONTROL_EXE` trỏ tới file đã cài để chạy cùng kịch bản. Bộ cài debug nằm trong `src-tauri/target/debug/bundle/nsis/`. Xem các mục đã kiểm và điều kiện lab còn chờ trong [kế hoạch triển khai](./Ke-hoach-trien-khai-Middle-Control-Windows.md).
 
 ## Mở demo trên Windows
 
