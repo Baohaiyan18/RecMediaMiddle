@@ -24,9 +24,12 @@ function frame() {
     if (now - client.lastSeen > 30000) { remove(port); continue }
     if (client.busy) { client.dropped++; continue }
     client.busy = true
+    const start = performance.now()
     createImageBitmap(canvas).then(bitmap => {
       if (!outputs.has(port)) { bitmap.close(); return }
-      port.postMessage({ bitmap, number, dropped: client.dropped }, [bitmap])
+      const ready = performance.now()
+      port.postMessage({ bitmap, number, dropped: client.dropped, prepareMs: ready - start,
+        readyAt: performance.timeOrigin + ready }, [bitmap])
     }).catch(() => { client.busy = false; client.dropped++ })
   }
 }
