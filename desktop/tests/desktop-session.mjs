@@ -6,11 +6,11 @@ import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright-core'
 
-export async function openDesktop(t, configDir, executable = process.env.MIDDLE_CONTROL_EXE) {
+export async function openDesktop(t, configDir, executable = process.env.MIDDLE_CONTROL_EXE, pro = true) {
   const profile = await mkdtemp(join(tmpdir(), 'middle-control-test-'))
   const exe = resolve(executable ?? 'src-tauri/target/debug/middle-control.exe')
   const child = spawn(exe, [], { windowsHide: true, env: {
-    ...process.env, WEBVIEW2_USER_DATA_FOLDER: profile, MIDDLE_CONTROL_SIM_DIR: configDir ?? profile,
+    ...process.env, MIDDLE_CONTROL_PRO: pro ? "1" : "0", WEBVIEW2_USER_DATA_FOLDER: profile, MIDDLE_CONTROL_SIM_DIR: configDir ?? profile,
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0 --remote-debugging-address=127.0.0.1',
   } })
   const closed = new Promise(resolve => { child.once('exit', resolve); child.once('error', resolve) })

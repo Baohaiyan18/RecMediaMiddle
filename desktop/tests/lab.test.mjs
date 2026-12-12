@@ -57,8 +57,8 @@ function exchange(port,message) {
   })
 }
 
-test('camera pairing, tally, controllers, persistent presets and TCP feedback', {timeout:90000},async t=>{
-  const {page,configDir}=await openDesktop(t)
+for (const pro of [true,false]) test('camera pairing, tally, controllers, persistent presets and TCP feedback · Pro '+pro, {timeout:90000},async t=>{
+  const {page,configDir}=await openDesktop(t,undefined,undefined,pro)
   const click=name=>page.getByRole('button',{name,exact:true}).click()
   const card=id=>page.getByRole('button',{name:new RegExp('^CAM '+id+' ·')})
   const iris=page.getByLabel('Iris đọc lại')
@@ -87,6 +87,7 @@ test('camera pairing, tally, controllers, persistent presets and TCP feedback', 
   await click('Mở TCP mô phỏng')
   const port=Number((await page.locator('output').filter({hasText:'127.0.0.1:'}).innerText()).split(':')[1])
   async function snap(){const r=await exchange(port,{command:'snapshot'});assert.equal(r.ok,true);return r.studio}
+  assert.equal((await snap()).pro,pro)
   const cam2=(await snap()).cameras[1]
   const replies=await exchange(port,[{command:'snapshot'},{command:'invalid'},{command:'snapshot'}])
   assert.deepEqual(replies.map(r=>r.ok),[true,false,true])
@@ -138,7 +139,7 @@ test('camera pairing, tally, controllers, persistent presets and TCP feedback', 
   await click('Quét thiết bị mô phỏng')
   await click('Đổi binding CAM 1 ↔ CAM 2')
   assert.equal((await snap()).cameras[1].serial,'IP-SIM-01')
-  const second=await openDesktop(t,configDir)
+  const second=await openDesktop(t,configDir,undefined,pro)
   await second.page.getByRole('button',{name:'Mở TCP mô phỏng'}).click()
   const port2=Number((await second.page.getByText(/^127\.0\.0\.1:/).innerText()).split(':')[1])
   const restored=(await exchange(port2,{command:'snapshot'})).studio
@@ -168,4 +169,44 @@ test('Companion cue start/stop, saved banks and arm without automatic restart',a
   assert.equal(restored.cameras[0].cue,null)
   assert.equal(restored.lab.settings.cues['1/1'].kind,'shake')
   assert.deepEqual(restored.lab.settings.armed,['HyperDeck B'])
+})
+
+test('Pro off blocks privileged routes and preserves saved Pro settings',async t=>{
+  const first=await openDesktop(t)
+  await first.page.getByLabel('Chế độ đích').selectOption('1')
+  await first.page.getByLabel('Operator').selectOption('1')
+  await first.page.getByText('Gán controller vào CAM 1').click()
+  await first.page.getByLabel('Loại cue').selectOption('shake')
+  await first.page.getByText('Lưu cue',{exact:true}).click()
+  const {page}=await openDesktop(t,first.configDir,undefined,false)
+  await page.getByText(/Pro tắt/).waitFor()
+  assert.equal(await page.getByLabel(/Operator|Chế độ đích|Loại cue|Nguồn xuất|Arm HyperDeck/).count(),0)
+  const invoke=(cmd,args)=>page.evaluate(([cmd,args])=>window.__TAURI_INTERNALS__.invoke(cmd,args).catch(String),[cmd,args])
+  const act=action=>invoke('lab_action',{id:1,session:1,action})
+  const before=await invoke('snapshot')
+  assert.equal(before.lab.settings.mappings[0].master,true)
+  assert.equal(before.lab.settings.cues['1/1'].kind,'shake')
+  assert.equal(await invoke('open_output',{display:''}),'Pro đang tắt')
+  for(const action of [{type:'link',on:true},{type:'group',on:true,master:false},
+    {type:'apply_copy',token:1,row:null},{type:'axis',device:0,generation:1,value:50,takeover:true},
+    {type:'map',...before.lab.settings.mappings[0],device:0}])
+    assert.equal(await act(action),'Pro đang tắt')
+  const port=await invoke('open_companion')
+  for(const action of [{type:'start_cue',bank:1},...[true,false].map(xc=>({type:'panel_session',xc,online:true}))])
+    assert.deepEqual(await exchange(port,{command:'act',id:1,session:1,action}),{ok:false,error:'Pro đang tắt'})
+  assert.deepEqual(await invoke('snapshot'),before)
+  await page.locator('.camera').nth(1).click()
+  await page.getByText('Input 50%',{exact:true}).click()
+  assert.equal((await invoke('snapshot')).cameras[0].speed,50)
+  assert.match(await act({type:'axis',device:1,generation:1,value:50}),/Nhả controller/)
+  assert.equal((await invoke('snapshot')).cameras[0].owner,0)
+  await page.getByText('Nhả cần',{exact:true}).click()
+  await page.getByText('Lưu slot 1',{exact:true}).click()
+  await page.waitForFunction(async()=> (await window.__TAURI_INTERNALS__.invoke('snapshot')).lab.settings.slots['2/1'])
+  const last=await openDesktop(t,first.configDir)
+  await last.page.locator('.lab').waitFor()
+  const settings=await last.page.evaluate(async()=> (await window.__TAURI_INTERNALS__.invoke('snapshot')).lab.settings)
+  assert.deepEqual(settings.mappings,before.lab.settings.mappings)
+  assert.deepEqual(settings.cues,before.lab.settings.cues)
+  assert.ok(settings.slots['2/1'])
 })

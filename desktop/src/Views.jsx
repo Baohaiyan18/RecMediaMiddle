@@ -198,7 +198,7 @@ export default function Views({ studio, selected, select }) {
     reorder(next)
   }
   return <section className="views">
-    <div className="viewbar">{['Live View','Multi View · 4','Multi View · 9'].map((title,i) => {
+    <div className="viewbar">{['Live View','Multi View · 4','Multi View · 9'].slice(0,studio.pro ? 3 : 1).map((title,i) => {
       const size = (i+1)**2
       return <button className="secondary" key={size} aria-pressed={count===size}
         onClick={() => layout(count===size ? 0 : size)}>{title}</button>

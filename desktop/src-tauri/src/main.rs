@@ -78,6 +78,9 @@ fn displays(app: AppHandle) -> Result<Vec<String>, String> {
 }
 #[tauri::command]
 async fn open_output(app: AppHandle, display: String) -> Result<(), String> {
+    if !app.state::<Shared>().lock().unwrap().pro {
+        return Err("Pro đang tắt".into());
+    }
     let monitors = app.available_monitors().map_err(|e| e.to_string())?;
     let m = monitors
         .iter()
@@ -179,6 +182,7 @@ fn main() {
             std::fs::create_dir_all(&dir)?;
             let path = dir.join("simulation-v1.json");
             let mut studio = Studio::default();
+            studio.pro = std::env::var("MIDDLE_CONTROL_PRO").as_deref() != Ok("0");
             match std::fs::File::open(&path) {
                 Ok(file) => {
                     let settings = serde_json::from_reader::<_, Settings>(file)?;

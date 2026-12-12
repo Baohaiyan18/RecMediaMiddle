@@ -1,0 +1,34 @@
+Windows x64 · NSIS debug · 12/12/2026 · mã nguồn từ 7e1924a và thay đổi cùng biên bản
+NSIS SHA-256 B12A2A516282CF87BE1FB683B864EECB472AFF30267C359E1A1BDD1A778B00EA
+EXE SHA-256 806C7171DE35CD4162F6C20132985741D775B4EE6758465A895546509AD267DD
+Bản đối chứng 7e1924a debug --no-bundle SHA-256 0AD688F15BDBD3EA483D64CFC31FF54A6790EDA1219B9BA1231EFAEC0D44AB4F
+
+Tổng hợp lệnh từ desktop/ trên máy phát triển
+cargo test --manifest-path src-tauri/Cargo.toml --locked    13/13
+npm run tauri build -- --debug --bundles nsis              đạt, GNU ld cảnh báo multiple non-default manifests
+Dùng MIDDLE_CONTROL_EXE trỏ tới EXE trích từ NSIS cùng WebView2Loader.dll.
+npm run test:desktop                                      19/19
+node --test --test-name-pattern="Pro off" tests/lab.test.mjs    1/1 sau khi thêm kiểm tranh quyền
+node --test tests/rollback.mjs                            1/1 với MIDDLE_CONTROL_PREVIOUS_EXE từ 7e1924a
+node --test tests/rehearsal.mjs                           2/2
+
+Trích log sau khi sửa lỗi EBUSY do thư mục làm việc của MediaMTX
+node --test tests/transports.mjs
+FFmpeg 9.1 essentials · MediaMTX 1.22.1 · H.264 320 × 180, 25 fps, GOP 10 · loopback
+✔ Only explicit media sources, no credentials or listener options (1.0792ms)
+✔ udp · receive red, lose video, change iris and recover blue (7131.5643ms)
+✔ rtp · receive red, lose video, change iris and recover blue (8450.2028ms)
+✔ srt · receive red, lose video, change iris and recover blue (6889.6959ms)
+✔ rtsp · receive red, lose video, change iris and recover blue (9018.9814ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 31825.4914
+✔ Studio rehearsal with 4 tiles and one Windows output (16776.0401ms)
+ℹ Recovery ms 124
+✔ Studio rehearsal with 9 tiles and one Windows output (16515.4581ms)
+ℹ Recovery ms 115

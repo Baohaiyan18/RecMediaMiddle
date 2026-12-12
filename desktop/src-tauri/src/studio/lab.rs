@@ -431,7 +431,8 @@ fn slot_key(id: u8, slot: u8) -> Result<String, String> {
 impl Studio {
     fn mapped_input(&self, device: u8, generation: u64, id: u8) -> Result<Mapping, String> {
         let i = index(device)?;
-        let mapping = self.lab.settings.mappings[i];
+        let mut mapping = self.lab.settings.mappings[i];
+        mapping.master &= self.pro;
         if !self.lab.controllers[i]
             || self.lab.generations[i] != generation
             || (!mapping.master && mapping.cam != id)
@@ -455,6 +456,36 @@ impl Studio {
 
     pub fn act(&mut self, id: u8, session: u64, action: Action) -> Result<Option<Request>, String> {
         self.camera(id, session)?;
+        if !self.pro {
+            match &action {
+                Action::Feed { .. }
+                | Action::Video { .. }
+                | Action::SwapBindings
+                | Action::Pair { .. }
+                | Action::Iris { .. }
+                | Action::Gimbal { .. }
+                | Action::Apcr { .. }
+                | Action::UsbSetup { .. }
+                | Action::Controller { .. }
+                | Action::Map {
+                    master: false,
+                    operator: 0,
+                    ..
+                }
+                | Action::Axis {
+                    takeover: false, ..
+                }
+                | Action::Button { .. }
+                | Action::Encoder { .. }
+                | Action::Tally { .. }
+                | Action::Switcher { .. }
+                | Action::Save { .. }
+                | Action::Recall { .. }
+                | Action::Stop
+                | Action::Record { .. } => (),
+                _ => return Err("Pro đang tắt".into()),
+            }
+        }
         match action {
             Action::PanelSession { xc, online } => {
                 self.release_device(3 + u8::from(xc));
@@ -733,6 +764,17 @@ impl Studio {
                         } else {
                             adjusted
                         };
+                        if !self.pro
+                            && speed != 0
+                            && self.cameras.iter().any(|cam| {
+                                [cam.owner, cam.zoom_owner]
+                                    .into_iter()
+                                    .flatten()
+                                    .any(|o| o != device)
+                            })
+                        {
+                            return Err("Nhả controller đang dùng trước khi đổi thiết bị".into());
+                        }
                         if speed != 0
                             && c.cue.as_ref().is_some_and(|r| {
                                 if mapping.zoom {

@@ -46,9 +46,28 @@ Nút **Mở TCP mô phỏng** hiển thị cổng loopback được cấp cho ph
 - **Video Output** mở toàn màn hình trên display Windows đã chọn, dùng chung nguồn với Live View. Chọn theo Live View hoặc khóa CAM trước khi xuất. Nhấn Esc tại cửa sổ xuất để đóng. Đã có bài thử tự động trên một display. Đối chiếu tại đầu nhận vẫn cần lab.
 - **Chi tiết VISCA / Canon XC / Video Output** mở bằng Enter. Nhấn Esc hoặc chọn Đóng để quay lại nút mở. Panel đã ngắt vẫn hiện đích cuối. Video Output hiển thị riêng màn hình đã chọn và màn hình Windows báo về từ cửa sổ xuất. Sau 3 giây thiếu phản hồi, trạm bỏ trạng thái cũ. Phản hồi chỉ xác nhận tại cửa sổ Windows.
 
+### Kiểm tra khi tắt Pro
+
+Trong PowerShell, đặt `$env:MIDDLE_CONTROL_PRO='0'` trước khi mở EXE. Đóng ứng dụng, chạy `Remove-Item Env:MIDDLE_CONTROL_PRO` rồi mở lại để trở về mặc định bật Pro. Đây là cờ QA cho từng tiến trình. Khi tắt, mỗi controller dùng CAM đã gán, kể cả mapping Master đã lưu. Nhả cần trước khi chuyển sang controller khác. Gán lại sẽ lưu mapping Fixed ID của thiết bị đó. Các bài `npm run test:desktop` tự chọn chế độ cho từng tiến trình.
+
+### Nhận video qua FFmpeg ngoài bộ cài
+
+Từ `desktop/`, chạy một lệnh cho mỗi nguồn tin cậy. Dùng Node 24 và FFmpeg có hỗ trợ giao thức cần thử trong PATH hoặc đặt `MIDDLE_FFMPEG` trỏ tới ffmpeg.exe. Các ví dụ dưới dùng địa chỉ loopback, không kèm tài khoản.
+
+```powershell
+node media-bridge.mjs rtsp://127.0.0.1:8554/live
+node media-bridge.mjs srt://127.0.0.1:6000
+node media-bridge.mjs rtp://127.0.0.1:6002
+node media-bridge.mjs udp://127.0.0.1:6004
+```
+
+Dán URL HTTP nội bộ mà lệnh in ra vào **Nguồn và OSD → URL video**, chọn **MJPEG** rồi bấm **Nhận HTTP**. Chỉ chia sẻ URL với người được phép xem hình vì URL có trong snapshot Companion. FFmpeg bắt đầu nhận khi có người xem. Với RTSP, dùng URL máy phát qua TCP. Với ba giao thức còn lại, nhập IPv4 và cổng nhận của trạm, mở Live View trước khi phát MPEG-TS tới cổng đó. SRT dùng caller ở máy phát, RTP dùng payload 33 và cần chừa cổng kế tiếp cho RTCP. Nhấn Ctrl+C để dừng cầu nối.
+
+Chạy `node --test tests/transports.mjs` với FFmpeg có libx264 và MediaMTX trong PATH hoặc đặt `MIDDLE_MEDIAMTX` trỏ tới mediamtx.exe. Cần cổng loopback 25800, 25802–25805. Khi cố ý dừng nguồn, FFmpeg có thể báo RTSP 404 hoặc thiếu dữ liệu H.264 cho tới khung khóa tiếp theo.
+
 ### Diễn tập và phục hồi cấu hình mô phỏng
 
-Từ `desktop/`, chạy `node --test tests/rehearsal.mjs` để thử bốn CAM, hai controller, cue, panel, ghi nhóm và mất hình khi xuất toàn màn hình. Bài thử ghi trạng thái theo thời điểm UTC, dùng thư mục tạm và không tạo clip.
+Từ `desktop/`, chạy `node --test tests/rehearsal.mjs` để thử bốn CAM trên lưới 4 và 9 ô, hai controller, cue, panel, ghi nhóm và mất hình khi xuất toàn màn hình. Cần PowerShell 7 và bộ đếm GPU Engine của Windows. Bài thử ghi trạng thái theo thời điểm UTC, dùng thư mục tạm và không tạo clip.
 
 Trước khi đổi bản, đóng ứng dụng và chép `%APPDATA%\studio.recmedia.middlecontrol\simulation-v1.json` vào thư mục riêng cùng bản cài tương ứng. Nếu dùng `MIDDLE_CONTROL_SIM_DIR`, lấy file tại thư mục đã chỉ định. Khi quay lại, đóng ứng dụng, giữ riêng file mới, chép bản sao về đúng vị trí rồi mở bản cũ và kiểm tra CAM, mapping, slot trước khi recall. Bản sao này không chứa profile hiển thị của WebView2 hay URL nguồn trong phiên.
 

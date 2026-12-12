@@ -79,8 +79,8 @@ test('HTTP 4/9 sources, isolated recovery, UI-05 labels and OSD pixels', async t
   }
 })
 
-test('Live View, tile routing, independent video loss and UI-02', { timeout:90000 }, async t => {
-  const { page, context } = await openDesktop(t)
+for (const pro of [false,true]) test(pro ? 'Live View, tile routing, independent video loss and UI-02' : 'Pro off · Live View, OSD, tally and recovery', { timeout:90000 }, async t => {
+  const { page, context } = await openDesktop(t,undefined,undefined,pro)
   const tile = id => page.locator('[data-cam="'+id+'"]')
   const click = (name, root=page) => root.getByRole('button',{name,exact:true}).click()
   const snapshot = () => page.evaluate(() => window.__TAURI_INTERNALS__.invoke('snapshot'))
@@ -110,6 +110,11 @@ test('Live View, tile routing, independent video loss and UI-02', { timeout:9000
   await click('Ngắt ATEM')
   await tile(1).getByText(/Tally cũ/).waitFor()
   await click('Nối ATEM')
+  if (!pro) {
+    assert.equal(before.pro,false)
+    assert.equal(await page.getByText(/Multi View/).count(),0)
+    return
+  }
   await tile(1).locator('summary').click()
   await click('Multi View · 4')
   await tile(4).locator('.source').click()

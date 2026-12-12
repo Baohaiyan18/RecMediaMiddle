@@ -51,7 +51,7 @@ function Overview() {
   const camera = studio?.cameras.find(c => c.id === selected)
   if(window.label==='output')return studio && <Output studio={studio}/>
   return <main>
-    <header><strong>Middle Control</strong><span>Trạm mô phỏng</span>
+    <header><strong>Middle Control</strong><span>Trạm mô phỏng{studio?.pro===false && ' · Pro tắt'}</span>
       {window.label === 'main'
         ? <button className="secondary" onClick={() => invoke('open_monitor').catch(e => setError(String(e)))}>Mở Monitor</button>
         : <button className="secondary" onClick={() => window.close().catch(e => setError(String(e)))}>Đóng Monitor</button>}
@@ -69,7 +69,7 @@ function Overview() {
         {c.pending != null && <span>Chờ phản hồi #{c.pending}</span>}
       </button>)}
     </div><Controls key={camera.id + '/' + camera.session} camera={camera} command={invoke}/></div>
-    {window.label==='main'&&<OutputControls selected={selected} studio={studio}/>}
+    {studio.pro&&window.label==='main'&&<OutputControls selected={selected} studio={studio}/>}
     <section><h2>Nhật ký thao tác</h2>{studio.log.length === 0 ? <p>Chưa có lệnh nào được gửi.</p> :
       <ol>{studio.log.map((entry, i) => <li key={studio.revision + '-' + i}><b>#{entry.operation}</b><span>CAM {entry.camera} · Phiên {entry.session}</span><span>{entry.message}</span></li>)}</ol>}
     </section><MediaProbe/><Lab key={camera.id} camera={camera} studio={studio}/></>}

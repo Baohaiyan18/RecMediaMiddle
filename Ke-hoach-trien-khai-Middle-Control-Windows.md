@@ -64,10 +64,19 @@ Bản debug Windows x64 đã qua 13 test Rust và 14 kịch bản WebView2. Ch�
 - [x] **Mục 7 · [diễn tập mô phỏng](./desktop/tests/rehearsal.mjs).** Sao chép 5500 K và iris 7. Hai controller giữ CAM 1/2, cue CAM 3, hai panel CAM 4. Khóa xuất CAM 1, ghi nhóm rồi chuyển Program sang CAM 2. Ngắt hình CAM 1 vẫn giữ REC và kết nối. Từ thao tác nối lại đến khi test thấy frame trên cửa sổ xuất mất 101 ms trong lượt này. Cuối ca các trục, cue và ghi đều dừng.
 - [x] **Mục 8.6 · [phục hồi cấu hình mô phỏng](./desktop/tests/rollback.mjs).** Sao lưu simulation-v1.json từ bản trước, recall slot 1 trên bản mới được iris 7, lưu lại thành 9, phục hồi file khớp từng byte rồi chạy bản trước và recall được 7. [Hướng dẫn chạy lại](./README.md#diễn-tập-và-phục-hồi-cấu-hình-mô-phỏng).
 
-- [ ] **F09 và nghiệm thu P01/P05.** Còn RTSP, SRT listener, RTP/UDP, profile camera HTTP thật, đối chiếu OSD với thiết bị, 4/9 feed lab và chuyển động thật.
+### Hồi quy đợt 6 và nguồn video cục bộ · 12/12/2026
+
+NSIS debug x64 trên máy phát triển. Đạt 13 test Rust, 19 ca desktop, 5 ca nguồn video ngoài, 2 lượt diễn tập và 1 ca phục hồi cấu hình. [Lệnh, SHA-256 và trích log](./docs/desktop-qa-2026-12-12.txt).
+
+- [x] **Mục 7 · tắt Pro trên cùng EXE, F01–F05 và F07–F09 mô phỏng.** Kiểm ghép camera, tally, APC-R, gamepad, hai Remote, TCP, preset, Live View và OSD. Kiểm Rust chặn lệnh Pro từ UI và Companion. Mapping Master dùng CAM đã gán, controller thứ hai không giành trục. Sau khi lưu preset và bật lại Pro, mapping và cue vẫn khớp. [Test điều khiển](./desktop/tests/lab.test.mjs) · [test hình](./desktop/tests/views.test.mjs).
+- [x] **F09 · nhận qua [cầu nối FFmpeg](./desktop/media-bridge.mjs) trên loopback khi tắt Pro.** [Test](./desktop/tests/transports.mjs) phát H.264 qua RTSP/TCP, SRT listener, RTP/MPEG-TS và UDP/MPEG-TS, chuyển thành MJPEG nội bộ. Cả bốn ca kiểm pixel đỏ, ngắt máy phát, chờ báo mất hình, đổi iris mô phỏng lên 9 rồi phát lại và kiểm pixel xanh. FFmpeg và MediaMTX chạy ngoài bộ cài.
+- [x] **Mục 7 · đo tải mô phỏng 4/9 ô.** Hai controller giữ pan và zoom, cue và panel hoạt động, ghi nhóm và xuất CAM 1 trên Windows. Sau 2 giây làm nóng, lấy 8 mẫu GPU. CPU 2,06/4,39%, GPU trung bình 3,97/7,32%. Từng ô và cửa sổ xuất tăng 257/249 số thứ tự frame trong khoảng theo dõi. Tại lần đọc cuối, lưới 4 đạt 25 FPS, lưới 9 đạt 24–25 FPS, bộ đếm rơi đều 0. Nối hình đến khi test thấy frame xuất mất 124/115 ms. [Số liệu và trạng thái từng bước](./docs/load-4-9-2026-12-12.jsonl). Chờ ngưỡng PO, đo VRAM, p95 lệnh và trễ tại đầu nhận thật.
+- [x] **Mục 8.6 · kiểm lại cấu hình với bản trước 7e1924a.** Mở slot iris 7, lưu 9 ở bản mới, phục hồi khớp từng byte, bản trước recall lại được 7. Phạm vi là simulation-v1.json.
+
+- [ ] **F09 và nghiệm thu P01/P05.** Còn tích hợp trực tiếp các transport vào ứng dụng, profile camera thật, đối chiếu OSD với thiết bị, 4/9 feed lab và chuyển động thật.
 - [ ] **P03, P07, P09 và UI-06.** Còn endpoint giao thức thật, discovery, ONVIF, RC-IP300/1000, đối chiếu HDMI, SDI UltraStudio, dịch vụ RTSP và ngắt đầu nhận.
 - [ ] **P02, P04, P06, P08 và UI-03 đến UI-05 trên thiết bị.** Còn adapter và readback thật, log chuyển động, profile/hiệu chuẩn, dung lượng và clip ghi, trình đọc màn hình, nền sáng/tối và DPI vật lý. Các ca AT-P vẫn mở.
-- [ ] **Đợt 6.** Còn mẫu và đường nhập 4.2.0, diễn tập thiết bị và clip, hồi quy khi tắt Pro, máy sạch, kiểm phát hành và quay lại bộ cài cũ.
+- [ ] **Đợt 6.** Còn mẫu và đường nhập 4.2.0, diễn tập thiết bị và clip, hồi quy F01–F09 trên thiết bị khi tắt Pro (gồm F06), máy sạch, kiểm phát hành và quay lại bộ cài cũ.
 
 Chạy lại theo [README](./README.md). [Test hình](./desktop/tests/views.test.mjs) in log JSON từng lưới. Để tạo lại clip, đặt `GRID_FFMPEG` trỏ tới FFmpeg hỗ trợ MJPEG và libvpx trước khi chạy. [Test controller](./desktop/tests/lab.test.mjs) kiểm hai tiến trình dùng cùng cấu hình.
 

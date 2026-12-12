@@ -66,6 +66,7 @@ pub struct Entry {
 
 #[derive(Clone, Serialize)]
 pub struct Studio {
+    pub pro: bool,
     pub lab: lab::Lab,
     panels: [panel::Panel; 2],
     recorders: recorder::Center,
@@ -90,6 +91,7 @@ pub const CAMERA_COUNT: u8 = 9;
 impl Default for Studio {
     fn default() -> Self {
         Self {
+            pro: true,
             lab: lab::Lab::default(),
             panels: Default::default(),
             recorders: Default::default(),

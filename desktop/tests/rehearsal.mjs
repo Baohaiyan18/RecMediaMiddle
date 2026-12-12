@@ -1,9 +1,12 @@
 import test from 'node:test'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { setTimeout as delay } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { openDesktop } from './desktop-session.mjs'
 
-test('Studio rehearsal with four simulated CAMs and one Windows output',async t=>{
-  const {page,context}=await openDesktop(t)
+for (const size of [4,9]) test('Studio rehearsal with '+size+' tiles and one Windows output',async t=>{
+  const {page,context,child}=await openDesktop(t)
   const click=name=>page.getByRole('button',{name,exact:true}).click()
   const label=name=>page.getByLabel(name,{exact:name==='Thiết bị'})
   const cam=id=>page.locator('.camera').nth(id-1).click()
@@ -14,7 +17,7 @@ test('Studio rehearsal with four simulated CAMs and one Windows output',async t=
       cams:s.cameras.slice(0,4).map(c=>[c.id,c.wb,c.iris,c.speed,c.zoom_speed,c.cue?.bank,c.recording,c.video])}))
     return s
   }
-  await click('Multi View · 4')
+  await click('Multi View · '+size)
   await click('Bật Link')
   await label('Panel WB (K)').fill('5549')
   await label('Panel iris').fill('7')
@@ -60,6 +63,22 @@ test('Studio rehearsal with four simulated CAMs and one Windows output',async t=
   const [a,b,c,d]=cut.cameras
   assert.deepEqual([a.owner,b.zoom_owner,c.cue.bank,d.owner,d.zoom_owner],[0,1,1,3,4])
   assert.ok(a.recording && cut.recorders.devices['HyperDeck A'].recording)
+  await delay(2000)
+  const counters=()=>page.locator('.tile output').evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.frame)))
+  const before=await counters()
+  const startOutput=Number(await frames.getAttribute('data-frame'))
+  const {stdout}=await promisify(execFile)('pwsh.exe',['-NoProfile','-File','tests/load-samples.ps1','-RootProcess',String(child.pid)])
+  const load=JSON.parse(stdout)
+  const received=(await counters()).map((count,i)=>count-before[i])
+  const outputFrames=Number(await frames.getAttribute('data-frame'))-startOutput
+  const stats=await page.locator('.tile output').allTextContents()
+  t.diagnostic(JSON.stringify({size,load,received,outputFrames,stats}))
+  assert.equal(received.length,size)
+  assert.ok(received.every(count=>count>0) && outputFrames>0)
+  assert.ok(Number.isFinite(load.cpuPercent) && load.gpuPercent.length===8)
+  const loaded=await read('loaded')
+  assert.ok(loaded.cameras[0].recording && loaded.recorders.devices['HyperDeck A'].recording)
+  assert.deepEqual([loaded.cameras[0].speed,loaded.cameras[1].zoom_speed],[50,50])
   await tile(1).getByText('Ngắt hình').click()
   await out.getByText('Mất hình').waitFor()
   const lost=await read('loss')
