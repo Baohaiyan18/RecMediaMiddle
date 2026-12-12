@@ -554,7 +554,9 @@ test('WF-P06 keyboard edit discards the preview and keeps choices',async t=>{
  assert.equal(await page.getByRole('button',{name:/Áp dụng bản/}).count(),0)
  await button('Xem trước').press('Enter')
  await page.getByRole('button',{name:/Áp dụng bản/}).press('Enter')
- await page.getByText(/1 đã xác nhận · 0 bỏ qua/).waitFor()
+ const summary=page.getByText(/1 đã xác nhận · 0 bỏ qua/)
+ await summary.waitFor()
+ await checkFocus(summary)
  assert.equal(await step.textContent(),'3 Kết quả')
 })
 
@@ -660,4 +662,72 @@ test('UI-05 recorder live messages identify each failed deck',async t=>{
    await page.getByRole('button',{name:'Xem hàng lỗi · '+deck}).press('Enter')
    assert.match(await focusedDescription(page),new RegExp(deck+' .*Media đầy'))
  }
+})
+
+test('UI-04 keyboard focus follows copy failures and the retried field',async t=>{
+ const {page,label,button,snap}=await bench(t)
+ const cdp=await page.context().newCDPSession(page)
+ const connection=(online,session)=>page.evaluate(args=>window.__TAURI_INTERNALS__.invoke('set_connection',args),{id:4,session,online})
+ await label('Đích 4').press('Space')
+ await label('Chép Iris').press('Space')
+ let session=1
+ for(const scale of [1,1.5,2]){
+   await cdp.send('Emulation.setDeviceMetricsOverride',{width:480,height:560,deviceScaleFactor:scale,mobile:false})
+   const iris=scale===1.5?8:10
+   await label('Iris đọc lại').selectOption(String(iris))
+   await button('Xem trước').press('Enter')
+   const apply=page.getByRole('button',{name:/Áp dụng bản/})
+   await apply.waitFor()
+   await connection(false,session++)
+   await apply.press('Enter')
+   const wb=button('Thử lại CAM 4 wb')
+   await wb.waitFor()
+   await checkFocus(wb)
+   assert.equal(await focusedDescription(page),'Phiên đã đổi')
+   await page.keyboard.press('Tab')
+   const retry=button('Thử lại CAM 4 iris')
+   await checkFocus(retry)
+   await page.keyboard.press('Enter')
+   await page.locator('#copy').getByText('Mất kết nối',{exact:false}).waitFor()
+   await checkFocus(retry)
+   assert.equal(await focusedDescription(page),'Mất kết nối')
+   await connection(true,session++)
+   await page.keyboard.press('Enter')
+   await retry.waitFor({state:'detached'})
+   const result=page.locator('#copy tr').filter({hasText:'CAM 4 · Iris'}).locator('td').last()
+   await checkFocus(result)
+   assert.equal(await result.textContent(),String(iris))
+   assert.equal(await result.getAttribute('aria-label'),'CAM 4 · Iris · Đọc lại '+iris)
+   assert.equal((await snap()).cameras[3].iris,iris)
+   assert.ok(await wb.isVisible())
+ }
+})
+
+test('UI-06 both connected panels identify a lost CAM and resume without replay',async t=>{
+ const {page,click,button,cam,snap}=await bench(t)
+ const panels=['VISCA','Canon XC']
+ for(const name of panels) await click('Gán '+name+' vào CAM 1')
+ await click('VISCA pan 50')
+ await click('Canon XC zoom 50')
+ await click('Ngắt CAM 1')
+ await cam(2)
+ for(const name of panels){
+   const group=page.getByRole('group',{name:new RegExp('^'+name+' · panel')})
+   await group.getByText(/Panel online · CAM 1 offline/).waitFor()
+   assert.ok(await button(name+' pan 50').isDisabled())
+   assert.ok(await button('Enquiry '+name).isDisabled())
+   assert.ok(await button('Ngắt '+name).isEnabled())
+   assert.match(await group.getByRole('status').innerText(),new RegExp(name+' · Panel online · CAM 1 offline'))
+   assert.match(await group.innerText(),/Dữ liệu cũ · Pan/)
+ }
+ await cam(1)
+ await click('Nối lại CAM 1')
+ for(const name of panels){
+   await button('Enquiry '+name).press('Enter')
+   const group=page.getByRole('group',{name:new RegExp('^'+name+' · panel')})
+   await group.getByText(/Panel online · CAM 1 online .*lệnh enquiry/).waitFor()
+   assert.doesNotMatch(await group.innerText(),/Dữ liệu cũ|offline/)
+ }
+ const c=(await snap()).cameras[0]
+ assert.deepEqual([c.pan,c.speed,c.zoom_speed],[5,0,0])
 })

@@ -17,7 +17,10 @@ export default function Panels({studio,camera,act}){
         <p>{target.online?'Camera online':'Mất điều khiển'} · Lệnh cuối {p.last}</p>
       </> : <p>Chưa gán CAM</p>}
     </RouteDetails>
-    <div id={'panel-status-'+i} role="status">{!p.online && target && name+' · Đã ngắt · CAM '+p.cam}</div>
+    <div id={'panel-status-'+i} role="status">
+      {!p.online && target && name+' · Đã ngắt · CAM '+p.cam}
+      {p.online && !target.online && name+' · Panel online · CAM '+p.cam+' offline · '+target.serial+' · lệnh '+p.last}
+    </div>
     {p.online&&<>
       <button onClick={e=>{
         const assign=e.currentTarget.closest('fieldset').querySelector('button')
@@ -25,13 +28,13 @@ export default function Panels({studio,camera,act}){
         assign.scrollIntoView({block:'center'})
         act('panel_session',{xc,online:false},target)
       }}>Ngắt {name}</button>
-      <p>Panel online · CAM {p.cam} {target.online?'online':'offline'} · {target.serial} · lệnh {p.last}</p>
+      {target.online && <p>Panel online · CAM {p.cam} online · {target.serial} · lệnh {p.last}</p>}
       {['pan','tilt','zoom',...(xc?['focus','iris']:['blue','red'])].map(key=>
         <span key={key}>{key==='blue'?'Blue Gain → WB':key==='red'?'Red Gain → Tint':key}
-          {[-50,50].map(v=><button key={v} title={name+' · CAM '+p.cam+' · '+key+' '+v} aria-label={name+' '+key+' '+v} onClick={()=>send(key,v)}>{v>0?'+':'−'}</button>)}</span>)}
-      <button onClick={()=>send('stop')}>Stop {name} CAM {p.cam}</button>
-      <button onClick={()=>send('enquiry')}>Enquiry {name}</button>
-      <p>Pan {target.pan/10}° · Tilt {target.tilt/10}° · Zoom {target.zoom/10}% · Focus {target.focus/10}% · WB {target.wb} K · Tint {target.tint} · Iris {target.iris}</p>
+          {[-50,50].map(v=><button key={v} disabled={!target.online} title={name+' · CAM '+p.cam+' · '+key+' '+v} aria-label={name+' '+key+' '+v} onClick={()=>send(key,v)}>{v>0?'+':'−'}</button>)}</span>)}
+      <button disabled={!target.online} onClick={()=>send('stop')}>Stop {name} CAM {p.cam}</button>
+      <button disabled={!target.online} onClick={()=>send('enquiry')}>Enquiry {name}</button>
+      <p>{!target.online && 'Dữ liệu cũ · '}Pan {target.pan/10}° · Tilt {target.tilt/10}° · Zoom {target.zoom/10}% · Focus {target.focus/10}% · WB {target.wb} K · Tint {target.tint} · Iris {target.iris}</p>
     </>}
   </fieldset>
  })

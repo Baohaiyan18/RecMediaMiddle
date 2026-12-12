@@ -15,6 +15,21 @@ export default function Shading({camera:c,studio,act}){
  const matches=current && p.round===round && p.rows.length===targets.length*fields.length &&
    p.rows.every(r=>targets.includes(r.id)&&fields.includes(r.field))
  const firstTarget=React.useRef(null)
+ const pendingFocus=React.useRef(null)
+ function apply(button,row){
+   pendingFocus.current={button,row,token:p.token}
+   act('apply_copy',{token:p.token,row})
+ }
+ React.useLayoutEffect(()=>{
+   const pending=pendingFocus.current
+   if(!pending || pending.button.isConnected) return
+   pendingFocus.current=null
+   if(!matches || pending.token!==p.token || document.activeElement!==document.body) return
+   const target=pending.row==null
+     ? document.querySelector('#copy tbody button, #copy [role="status"]')
+     : document.getElementById('copy-result-'+pending.row)
+   target?.focus()
+ },[matches,p])
  const step=!matches?0:p.applied?2:1
  function check(key,title,items,set,ref){
    return <label key={key}><input ref={ref} type="checkbox" checked={items.includes(key)} onChange={e=>set(e.target.checked?[...items,key]:items.filter(x=>x!==key))}/>{title}</label>
@@ -62,12 +77,13 @@ export default function Shading({camera:c,studio,act}){
    <tbody>{p.rows.map((r,i)=><tr key={i}>
      <th scope="row">CAM {r.id} · {labels[r.field]}</th>
      <td>{r.source}</td><td>{r.before}</td><td>{r.value}</td>
-     <td>{r.actual??r.reason??'Chờ áp dụng'}
-       {r.retry&&<button onClick={()=>act('apply_copy',{token:p.token,row:i})}>Thử lại CAM {r.id} {r.field}</button>}
+     <td id={'copy-result-'+i} tabIndex={-1} aria-label={r.actual!=null?'CAM '+r.id+' · '+labels[r.field]+' · Đọc lại '+r.actual:undefined}>
+       <span id={'copy-value-'+i}>{r.actual??r.reason??'Chờ áp dụng'}</span>
+       {r.retry&&<button aria-describedby={'copy-value-'+i} onClick={e=>apply(e.currentTarget,i)}>Thử lại CAM {r.id} {r.field}</button>}
      </td>
    </tr>)}</tbody>
  </table>
- {p.applied ? <p role="status">{p.rows.filter(r=>r.actual!=null).length} đã xác nhận · {p.rows.filter(r=>r.reason&&!r.retry).length} bỏ qua · {p.rows.filter(r=>r.retry).length} cần thử lại</p> :
- <button onClick={()=>act('apply_copy',{token:p.token})}>Áp dụng bản #{p.token} · {targets.length} máy</button>}</>}
+ {p.applied ? <p role="status" tabIndex={-1}>{p.rows.filter(r=>r.actual!=null).length} đã xác nhận · {p.rows.filter(r=>r.reason&&!r.retry).length} bỏ qua · {p.rows.filter(r=>r.retry).length} cần thử lại</p> :
+ <button onClick={e=>apply(e.currentTarget)}>Áp dụng bản #{p.token} · {targets.length} máy</button>}</>}
  </fieldset></>
 }

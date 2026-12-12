@@ -152,12 +152,19 @@ Ba ca kiểm mô tả tại focus trả về chuỗi trống trên bản NSIS c�
 - [x] **VISCA và Canon XC mô phỏng.** Gán panel vào CAM 1 rồi chọn CAM 2. Khi ngắt, nút Gán vào CAM 2 hiện trọn trong cửa sổ và có mô tả đúng panel vừa ngắt khỏi CAM 1. Gán lại bằng Enter thì mô tả ngắt cũ biến mất.
 - [x] **Hai HyperDeck mô phỏng cùng đầy.** Nhấn Enter tới hàng B rồi A, kiểm mô tả tại focus chứa đúng tên deck và lỗi Media đầy. Windows UI Automation đọc được tên 138 nút, hai thông báo ngắt panel và hai lỗi Media đầy.
 
+### UI-04 đến UI-06 · thử lại từng trường và mất kết nối camera · 12/12/2026
+
+Đã tái hiện hai lỗi và bổ sung [hai ca kiểm thử WebView2](./desktop/tests/pro.test.mjs). Đạt 16/16 test Rust. Trên EXE và WebView2Loader.dll trích từ NSIS debug x64, đạt 40/40 test desktop và 1/1 test Windows UI Automation (138 nút). SHA-256 bộ cài `4A43374F77E5BF45D364CDBDD1E1798585641C08A10CDB4D7237E4765E61187B`. GNU ld vẫn cảnh báo trùng manifest.
+
+- [x] **UI-04, UI-05 · Replicate Settings mô phỏng.** Ngắt CAM 4 sau khi xem trước WB và iris. Sau Áp dụng, focus tới nút thử lại đầu tiên. Tab tới iris, kiểm mô tả lỗi chuyển từ “Phiên đã đổi” sang “Mất kết nối” khi thử lại. Nối lại và nhấn Enter, focus tới giá trị iris đã đọc lại, WB vẫn chờ thử lại. Kiểm ở 480 × 560 với DPR giả lập 1 / 1,5 / 2.
+- [x] **UI-06 · VISCA và Canon XC mô phỏng.** Khi cả hai panel đang điều khiển CAM 1, ngắt CAM 1 rồi chọn CAM 2. Kiểm tên panel và đích lỗi trong từng thông báo, nhãn dữ liệu cũ, nút pan và Enquiry bị khóa, nút ngắt panel vẫn dùng được. Nối lại CAM 1, gửi Enquiry từ cả hai panel và kiểm tốc độ pan, zoom đều bằng 0.
+
 ### Các ca còn chờ
 
 - [ ] **F09 và nghiệm thu P01/P05.** Còn profile camera thật, đối chiếu OSD với thiết bị, 4/9 feed lab và chuyển động thật.
 - [ ] **P03, P07, P09 và UI-06.** Còn endpoint giao thức thật, discovery, ONVIF, RC-IP300/1000, đối chiếu HDMI, SDI UltraStudio và thử RTSP trên OBS/panel qua LAN với hình chuyển động, đo trễ và ngắt đầu nhận thật.
 - [ ] **P02, P04, P06, P08 và UI-03 đến UI-04 trên thiết bị.** Còn adapter và readback thật, log chuyển động, profile/hiệu chuẩn, dung lượng và clip ghi. Các ca AT-P vẫn mở.
-- [ ] **UI-05 · chờ nghe bằng trình đọc màn hình.** Máy thử không có đầu phát âm thanh hoạt động. Cần nghe tên nút Stop và phạm vi nhóm, tên panel và CAM sau khi ngắt, tên từng HyperDeck khi cả hai báo đầy.
+- [ ] **UI-05 · chờ nghe bằng trình đọc màn hình.** Máy thử không có đầu phát âm thanh hoạt động. Cần nghe tên nút Stop và phạm vi nhóm, tên panel và CAM khi mất kết nối, tên từng HyperDeck khi cả hai báo đầy, lý do lỗi và giá trị đọc lại sau khi thử lại từng trường.
 - [ ] **UI-05 · chờ màn hình thật.** Kiểm focus và Stop với video sáng/tối ở Windows scale 100%, 150%, 200% và khi di chuyển giữa hai màn hình khác DPI.
 - [ ] **Đợt 6 · chờ mẫu 4.2.0.** Xác minh định dạng, xây đường nhập và thử nhập lại, xử lý trùng, lỗi giữa chừng và kiểm cấu hình sau nâng cấp theo mục 8.
 - [ ] **Đợt 6 · chờ thiết bị.** Diễn tập thiết bị và clip, hồi quy F01–F09 khi tắt Pro (gồm F06).
