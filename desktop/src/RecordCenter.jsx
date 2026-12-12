@@ -7,7 +7,7 @@ export default function RecordCenter({studio,act}){
    const online=cam?.online??(serial!=='ATEM Master'||lab.switcher)
    return {serial,cam,online,...r.devices[serial]}
  })
- return <fieldset><legend>Record Center · mô phỏng</legend>
+ return <fieldset id="recording" tabIndex={-1}><legend>Record Center · mô phỏng</legend>
  {['UI','Master'].map((source,i)=><React.Fragment key={source}>
  <button disabled={!!r.members.length} onClick={()=>act('group',{master:!!i,on:true})}>Start nhóm từ {source}</button>
  <button disabled={!r.members.length} onClick={()=>act('group',{master:!!i,on:false})}>Stop nhóm từ {source}</button>

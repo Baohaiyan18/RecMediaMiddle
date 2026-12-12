@@ -54,6 +54,7 @@ pub struct Preview {
     token: u64,
     source: u8,
     session: u64,
+    round: bool,
     rows: Vec<Row>,
     applied: bool,
 }
@@ -131,6 +132,7 @@ impl Studio {
             source: id,
             token: self.revision + 1,
             session: source.session,
+            round,
             rows,
             applied: false,
         });

@@ -57,9 +57,25 @@ function Overview() {
         : <button className="secondary" onClick={() => window.close().catch(e => setError(String(e)))}>Đóng Monitor</button>}
     </header>
     <h1>Overview</h1>
+    {studio && <nav aria-label="Điều hướng trạm">
+      <a href="#views">{studio.pro?'Live / Multi View':'Live'}</a>
+      <a href="#cameras">Camera</a>
+      <a href="#setup">Camera và ATEM</a>
+      <a href="#controllers">{studio.pro?'Multi-Operator':'Controller'}</a>
+      <a href="#presets">Presets</a>
+      {studio.pro && <>
+        <a href="#cues">Automations</a>
+        <a href="#recording">Record Center</a>
+        <a href="#link">ATEM Link</a>
+        <a href="#copy">Replicate Settings</a>
+        <a href="#visca">VISCA</a>
+        <a href="#xc">Canon XC</a>
+        {window.label==='main' && <a href="#video-output">Video Output</a>}
+      </>}
+    </nav>}
     {error && <p role="alert">{error}</p>}
     {!studio && !error && <p>Đang đọc trạng thái trạm…</p>}
-    {studio && <><Views studio={studio} selected={selected} select={select}/><div className="workspace"><div className="rack" role="group" aria-label="Danh sách camera">
+    {studio && <><Views studio={studio} selected={selected} select={select}/><div className="workspace" id="cameras" tabIndex={-1}><div className="rack" role="group" aria-label="Danh sách camera">
       {studio.cameras.map(c => <button className="camera" key={c.id} aria-pressed={c.id === selected} onClick={() => select(c.id)}>
         <span className="camname">CAM {c.id} · {c.name}</span>
         <span><span className="glyph" aria-hidden="true">&#xE722;</span> {c.model}</span>

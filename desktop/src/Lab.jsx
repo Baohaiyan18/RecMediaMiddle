@@ -5,6 +5,8 @@ import Automations from './Automations'
 import React, { useEffect, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 
+const devices = ['Gamepad','Middle Remote · Direct','Remote Pro · Glue']
+
 export default function Lab({ camera, studio }) {
   const { lab, pro } = studio
   const [device, deviceTo] = useState(0)
@@ -42,7 +44,7 @@ export default function Lab({ camera, studio }) {
   const input = (type, fields = {}) => act(type, { device, generation:lab.generations[device], ...fields }, target)
   return <section className="lab"><h2>Thiết bị mô phỏng · CAM {camera.id}</h2>
     {error && <p role="alert">{error}</p>}
-    <fieldset><legend>Camera và ATEM</legend>
+    <fieldset id="setup" tabIndex={-1}><legend>Camera và ATEM</legend>
       <button onClick={() => showScan(true)}>Quét thiết bị mô phỏng</button>
       {scan && <><p>{studio.cameras.map(c=>`${c.serial} · ${c.endpoint} · CAM ${c.id}`).join(' / ')}</p>
         <button onClick={()=>act('swap_bindings')}>Đổi binding CAM 1 ↔ CAM 2</button></>}
@@ -56,13 +58,26 @@ export default function Lab({ camera, studio }) {
       <button onClick={() => act('tally',{program:false},studio.cameras[tallyCam-1])}>Preview CAM {tallyCam}</button>
       <button onClick={() => act('switcher',{online:!lab.switcher})}>{lab.switcher ? 'Ngắt ATEM' : 'Nối ATEM'}</button>
     </fieldset>
-    <fieldset><legend>Controller và gimbal</legend>
+    <fieldset id="controllers" tabIndex={-1}><legend>Controller và gimbal</legend>
+      {pro && <table>
+        <caption>Multi-Operator</caption>
+        <thead><tr><th>Controller · Operator</th><th>Đích lệnh mới</th><th>Đang giữ</th></tr></thead>
+        <tbody>{lab.settings.mappings.map((m,i)=>{
+          const held = studio.cameras.find(c=>c.owner===i || c.zoom_owner===i)
+          const zooming = held?.zoom_owner===i
+          return <tr key={i}>
+            <th scope="row">{devices[i]} · {'ABC'[m.operator]}{!lab.controllers[i] && ' · Mất kết nối'}</th>
+            <td>{m.master?'Master':'Fixed ID'} · CAM {m.master?camera.id:m.cam}</td>
+            <td>{held ? <>CAM {held.id} · {zooming?'zoom':held.motion_axis} {zooming?held.zoom_speed:held.speed}%</> : 'Không giữ trục'}</td>
+          </tr>
+        })}</tbody>
+      </table>}
       <label>Trục APC-R<select value={axis} onChange={e=>axisTo(e.target.value)}>{['pan','tilt','roll'].map(x=><option key={x}>{x}</option>)}</select></label>
       <label>Giới hạn tốc độ (%)<input type="number" value={limit} min="1" max="100" onChange={e=>limitTo(+e.target.value)}/></label>
       <button onClick={()=>act('usb_setup',{axis,limit})}>Cấu hình USB mô phỏng</button>
       <button onClick={()=>act('apcr',{online:!camera.apcr_lan})}>{camera.apcr_lan?'Ngắt':'Nối'} LAN APC-R</button>
       <label>Thiết bị<select aria-label="Thiết bị" value={device} onChange={e => deviceTo(+e.target.value)}>
-        {['Gamepad','Middle Remote · Direct','Remote Pro · Glue'].map((name,i) => <option key={i} value={i}>{name}</option>)}</select></label>
+        {devices.map((name,i) => <option key={i} value={i}>{name}</option>)}</select></label>
       {pro && <><label>Operator<select value={operator} onChange={e=>setOperator(+e.target.value)}>
         {['A','B','C'].map((name,i)=><option key={i} value={i}>{name}</option>)}</select></label>
       <label>Chế độ đích<select value={+master} onChange={e=>setMaster(e.target.value==='1')}>
@@ -89,7 +104,7 @@ export default function Lab({ camera, studio }) {
         <output>{device===2?'OLED mô phỏng':'Feedback nút'} · {lab.controllers[device] ? `CAM ${target.id} · Iris ${target.iris} · ${mapping.button_slot ? 'Recall '+mapping.button_slot : 'Stop'}` : 'Remote mất kết nối'}</output></>}
       <button onClick={() => act('gimbal',{online:!camera.gimbal})}>{camera.gimbal ? 'Tháo gimbal' : 'Gắn gimbal'} CAM {camera.id}</button>
     </fieldset>
-    <fieldset><legend>Preset và Companion</legend>
+    <fieldset id="presets" tabIndex={-1}><legend>Preset và Companion</legend>
       <label>Slot<select value={slot} onChange={e => slotTo(+e.target.value)}>{Array.from({length:8},(_,i) => <option key={i+1}>{i+1}</option>)}</select></label>
       <label><input type="checkbox" checked={shading} onChange={e => shadingTo(e.target.checked)}/> WB / iris</label>
       <label><input type="checkbox" checked={position} onChange={e => positionTo(e.target.checked)}/> Vị trí gimbal</label>

@@ -26,7 +26,19 @@ li b { color: #c0ed96 }
 figure { margin: 12px 0 }
 canvas { display: block; width: min(100%, 640px); height: auto }
 figcaption { padding: 8px 0 }
+nav { display: flex; flex-wrap: wrap; gap: 4px 14px; border-block: 1px solid #46504b; margin-bottom: 20px; padding: 8px 0 }
+nav a { color: #c0ed96; padding: 7px 0; text-underline-offset: 4px }
+[tabindex="-1"] { scroll-margin-top: 10px }
 .lab { margin-top: 32px }
+.lab table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; text-align: left }
+.lab caption { text-align: left; padding-bottom: 8px; font-weight: 600 }
+.lab th, .lab td { padding: 8px; border-bottom: 1px solid #46504b; overflow-wrap: anywhere }
+.lab thead { background: #202a24; color: #becbbf }
+.lab td button { display: block; margin-top: 6px; max-width: 100% }
+@media (max-width: 680px) {
+  .lab table { font-size: 14px }
+  .lab th, .lab td { padding: 7px 4px }
+}
 .lab fieldset { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 14px 0; border: 1px solid #546057; padding: 18px }
 .lab label { display: grid; gap: 5px }
 .lab p { flex-basis: 100% }

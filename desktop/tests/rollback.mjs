@@ -24,7 +24,7 @@ test('Back up simulation-v1, change a preset on the new build and restore the pr
   }
   const recall=async (page,iris)=>{
     await page.getByRole('button',{name:'Live View',exact:true}).click()
-    await page.locator('.tile').getByRole('button',{name:'◎ Preset'}).click()
+    await page.locator('.tile').getByRole('button',{name:/^(◎ Preset|Gọi preset 1 trên CAM 1)$/}).click()
     await page.locator('.tile').getByText(new RegExp('Iris '+iris+' ·')).waitFor()
   }
   const original=await openDesktop(t,undefined,previous)

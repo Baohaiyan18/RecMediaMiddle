@@ -135,7 +135,7 @@ for (const pro of [false,true]) test(pro ? 'Live View, tile routing, independent
     const lost = await frame(3)
     await tile(4).getByLabel('Slot').selectOption('2')
     const prior = (await snapshot()).log.length
-    await click('◎ Preset',tile(4))
+    await click('Gọi preset 2 trên CAM 4',tile(4))
     if (process.env.GRID_FFMPEG) {
       const shots = []
       for (let i=0;i<12;i++) shots.push(await page.locator('.grid').screenshot({type:'jpeg'}))
@@ -171,7 +171,7 @@ for (const pro of [false,true]) test(pro ? 'Live View, tile routing, independent
   await tile(1).getByText('Mất hình').waitFor()
   assert.match(await tile(1).innerText(),/PGM .*REC/)
   assert.match(await tile(2).innerText(),/ACTIVE[\s\S]*PVW .*REC/)
-  await click('◎ Preset',tile(2))
+  await click('Gọi preset 1 trên CAM 2',tile(2))
   await tile(2).getByText(/Iris 4/).waitFor()
   assert.equal((await snapshot()).log[0].camera,2)
   await click('Multi View · 9')

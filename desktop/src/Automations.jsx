@@ -13,7 +13,7 @@ export default function Automations({camera,studio,act}) {
   const field=(key,label,min,max)=><label>{label}<input type="number" min={min} max={max} value={cue[key]} onChange={e=>set({...cue,[key]:+e.target.value})}/></label>
   const run=camera.cue
   const stored=studio.lab.settings.cues[camera.id+'/'+bank]
-  return <fieldset><legend>Automations · CAM {camera.id}</legend>
+  return <fieldset id="cues" tabIndex={-1}><legend>Automations · CAM {camera.id}</legend>
     <label>Bank<select value={bank} onChange={e=>{select(+e.target.value);set(saved(+e.target.value))}}>
       {[1,2,3,4,5,6,7].map(i=><option key={i}>{i}</option>)}</select></label>
     <label>Loại cue<select value={cue.kind} onChange={e=>set(defaults[e.target.value])}>

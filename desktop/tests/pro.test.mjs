@@ -335,3 +335,97 @@ test('UI-05 Record Center identifies pending devices and supports keyboard readb
  }
  await cdp.detach()
 })
+
+test('UI-04 changed destinations, fields and rounding invalidate Apply',async t=>{
+ const {page,label,click,snap}=await bench(t)
+ await label('Shutter (1/s)').first().selectOption('125')
+ await label('Đích 3').click()
+ await label('Chép Shutter').click()
+ await click('Xem trước')
+ await page.getByText('Cần cho phép làm tròn',{exact:false}).waitFor()
+ const apply=page.getByRole('button',{name:/Áp dụng bản/})
+ for(const choice of ['Cho phép làm tròn','Chép WB','Đích 9']){
+   await label(choice).click()
+   assert.equal(await apply.count(),0,choice)
+   await click('Xem trước')
+   await apply.waitFor()
+ }
+ const table=page.getByRole('table',{name:/CAM 1/})
+ assert.deepEqual(await table.locator('tbody tr').first().locator('th,td').allTextContents(),
+   ['CAM 3 · Shutter (1/s)','125','50','130','Chờ áp dụng'])
+ await table.getByText('Thiếu profile sao chép').waitFor()
+ await apply.click()
+ await page.getByText('1 đã xác nhận · 1 bỏ qua · 0 cần thử lại').waitFor()
+ assert.deepEqual((await snap()).cameras.map(c=>c.shutter),[125,50,130,50,50,50,50,50,50])
+})
+
+test('UI-03 routing summary distinguishes Master target from held axis',async t=>{
+ const {page,label,click,cam}=await bench(t)
+ await label('Chế độ đích').selectOption('1')
+ await click('Gán controller vào CAM 1')
+ await click('Input 50%')
+ await cam(2)
+ const rows=page.getByRole('table',{name:'Multi-Operator'}).locator('tbody tr')
+ assert.equal(await rows.count(),3)
+ assert.deepEqual(await rows.first().locator('th,td').allTextContents(),
+   ['Gamepad · A','Master · CAM 2','CAM 1 · pan 50%'])
+ await rows.nth(1).getByText('Fixed ID · CAM 1').waitFor()
+ await click('Nhả cần')
+ await rows.first().getByText('Không giữ trục').waitFor()
+})
+
+test('UI-05 keyboard navigation, panel accessibility tree and narrow tables',async t=>{
+ const {page,context}=await openDesktop(t)
+ const session=await context.newCDPSession(page)
+ const links=page.getByRole('navigation').getByRole('link')
+ await links.first().waitFor()
+ assert.equal(await links.count(),12)
+ await page.getByLabel('Đích 9').click()
+ await page.getByRole('button',{name:'Xem trước'}).click()
+ await page.getByRole('button',{name:'Gán VISCA vào CAM 1'}).click()
+ await page.getByRole('button',{name:'Gán Canon XC vào CAM 1'}).click()
+ for(const scale of [1,1.5,2]){
+   await session.send('Emulation.setDeviceMetricsOverride',{width:480,height:560,deviceScaleFactor:scale,mobile:false})
+   for(const link of await links.all()){
+     const id=(await link.getAttribute('href')).slice(1)
+     await link.focus()
+     await page.keyboard.press('Enter')
+     await page.waitForFunction(id=>document.activeElement.id===id,id,{timeout:2000})
+     await page.keyboard.press('Tab')
+     assert.ok(await page.evaluate(id=>document.getElementById(id).contains(document.activeElement),id),id)
+   }
+   assert.deepEqual(await page.locator('table,th,td').evaluateAll(nodes=>nodes.filter(e=>e.scrollWidth>e.clientWidth+1 || e.getBoundingClientRect().right>innerWidth).map(e=>e.textContent)),[])
+   for(const name of ['VISCA','Canon XC','Video Output']){
+     await details(page,name,async dialog=>{
+       assert.ok(await dialog.evaluate(d=>{
+         const rect=document.activeElement.getBoundingClientRect()
+         return d.scrollWidth<=d.clientWidth && rect.top>=0 && rect.bottom<=innerHeight
+       }))
+     })
+   }
+   const {nodes}=await session.send('Accessibility.getFullAXTree')
+   const buttons=nodes.filter(n=>n.role?.value==='button')
+   assert.equal(buttons.filter(n=>!n.name?.value).length,0)
+   for(const name of ['VISCA pan -50','Canon XC focus 50','Stop VISCA CAM 1','Stop Canon XC CAM 1']){
+     assert.ok(buttons.some(n=>n.name.value===name),name)
+   }
+ }
+})
+
+test('P02 ATEM loss requires fresh Link readback and unsupported CAM stays blocked',async t=>{
+ const {page,label,button,click,cam}=await bench(t)
+ await click('Bật Link')
+ await page.getByText(/ATEM · 5600 K · iris 4/).waitFor()
+ await click('Ngắt ATEM')
+ await page.getByText(/Chưa đồng bộ/).waitFor()
+ assert.ok(await button('Bật Link').isDisabled())
+ assert.equal(await button('Gửi từ panel').count(),0)
+ await label('Iris đọc lại').selectOption('8')
+ await click('Nối ATEM')
+ await click('Bật Link')
+ await page.getByText(/ATEM · 5600 K · iris 8/).waitFor()
+ assert.equal(await label('Panel iris').inputValue(),'8')
+ await cam(9)
+ await page.getByText('Generic VISCA · thiếu profile shading').waitFor()
+ assert.equal(await button('Bật Link').count(),0)
+})

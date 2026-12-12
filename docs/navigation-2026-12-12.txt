@@ -1,0 +1,72 @@
+Windows x64 · 12/12/2026 · bản thử trên nền 53e9e67
+Rust GNU 1.100.1, WinLibs GCC 16.2.0, Node 24.22.1, Tauri 2.13.0.
+Thiết bị mô phỏng, WebView2 trên máy phát triển. GNU ld cảnh báo nhiều manifest khi liên kết.
+Chưa thử cài đặt trên máy sạch hoặc hạ phiên bản bằng NSIS.
+
+SHA-256
+247B96F3867916F78EAF169B17AD950A9A25C3DBE208B0F05E934AB8749E8B24  Middle Control_0.1.0_x64-setup.exe
+934276D62D4179A60F125271B61751F26D36273540D154B22B16EA3C4E07301F  middle-control.exe trích từ NSIS mới
+8E0C290B1F27F3A57DACEECC37C1D2BC0EF65D5C10522328BE0527B304D117B4  middle-control.exe bản trước
+
+Chạy từ desktop/ với Cargo và WinLibs trong PATH
+cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+cargo test --manifest-path src-tauri/Cargo.toml --locked
+npm run tauri build -- --debug --bundles nsis
+Trích middle-control.exe và WebView2Loader.dll cùng thư mục. Đặt MIDDLE_CONTROL_EXE và
+MIDDLE_CONTROL_PREVIOUS_EXE tới hai EXE tương ứng.
+npm run test:desktop
+node --test --test-name-pattern="P02 ATEM loss|keyboard navigation" tests/pro.test.mjs
+node --test --test-concurrency=1 tests/rehearsal.mjs tests/rollback.mjs
+
+Kiểm trước sửa trên EXE cũ
+UI-04 đổi lựa chọn làm tròn còn 1 nút áp dụng, mong đợi 0.
+UI-03 tìm thấy 0 hàng Multi-Operator, mong đợi 3.
+
+Kiểm bổ sung trên EXE mới
+Điều hướng Overview / Monitor khi bật Pro có 12 / 11 liên kết, khi tắt Pro có 5 / 5.
+Từng liên kết có đích tồn tại trong cửa sổ tương ứng.
+Ca bàn phím mở và đóng cả ba hộp thoại tại mỗi DPR, chạy riêng cùng P02 đạt 2/2.
+Cây trợ năng được đọc bằng Accessibility.getFullAXTree, chưa nghe bằng Narrator.
+
+Trích kết quả
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+✔ Master, Fixed ID, reconnect and explicit takeover (4401.7021ms)
+✔ camera pairing, tally, controllers, persistent presets and TCP feedback · Pro true (6594.4097ms)
+✔ camera pairing, tally, controllers, persistent presets and TCP feedback · Pro false (6599.4873ms)
+✔ Companion cue start/stop, saved banks and arm without automatic restart (2994.3901ms)
+✔ Pro off blocks privileged routes and preserves saved Pro settings (4661.5779ms)
+✔ Overview routes delayed replies, recovers after reload and rejects a stale session (14589.9788ms)
+✔ UI-03 independent cues, conflict and keyboard Stop (2324.8328ms)
+✔ Link readback and copy preview reject stale source, skip auto iris (3234.699ms)
+✔ Record Center preserves membership across reload and queries lost reply (1981.1819ms)
+✔ UI-06 panel details track the assigned CAM and restore keyboard focus (1967.5349ms)
+✔ Output follows active CAM, locks and recovers after video loss (5349.0889ms)
+✔ Panel retarget stops old CAM and keeps independent feedback (1914.6979ms)
+✔ JPEG polling receives, disconnects and recovers on HTTP (5369.7041ms)
+✔ MJPEG receives, disconnects and recovers on HTTP (5113.8346ms)
+✔ Narrow layout keeps controls and Stop within viewport at three scales (1722.3849ms)
+✔ UI-04 retry after reconnect is restricted to one field (1729.8131ms)
+✔ UI-04 lost REC acknowledgement and reconnect require verified transport (1784.8802ms)
+✔ P08 media fills while recording, retry only the affected device (3093.4786ms)
+✔ UI-05 Record Center identifies pending devices and supports keyboard readback and Stop (1871.3059ms)
+✔ UI-04 changed destinations, fields and rounding invalidate Apply (1922.1417ms)
+✔ UI-03 routing summary distinguishes Master target from held axis (1698.1337ms)
+✔ UI-05 keyboard navigation, panel accessibility tree and narrow tables (2444.3898ms)
+✔ P02 ATEM loss requires fresh Link readback and unsupported CAM stays blocked (1766.386ms)
+✔ HTTP 4/9 sources, isolated recovery, UI-05 labels and OSD pixels (6665.2759ms)
+✔ Pro off · Live View, OSD, tally and recovery (5703.6787ms)
+✔ Live View, tile routing, independent video loss and UI-02 (27553.4487ms)
+✔ UI-05 · named camera groups, quiet frame counters and keyboard recovery (2239.4606ms)
+ℹ tests 27
+ℹ pass 27
+ℹ fail 0
+ℹ skipped 0
+✔ Studio rehearsal with 4 tiles and one Windows output (16877.1178ms)
+ℹ Recovery ms 112
+✔ Studio rehearsal with 9 tiles and one Windows output (16485.6365ms)
+ℹ Recovery ms 103
+✔ Back up simulation-v1, change a preset on the new build and restore the previous build (5758.9974ms)
+ℹ tests 3
+ℹ pass 3
+ℹ fail 0
+ℹ skipped 0

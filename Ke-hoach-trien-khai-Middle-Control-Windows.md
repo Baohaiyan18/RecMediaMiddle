@@ -104,6 +104,18 @@ Kiểm trên Windows x64 với recorder mô phỏng. [Kết quả và SHA-256](.
 - [x] **UI-05 · bàn phím trong Record Center.** WebView2 ở 480 × 560, DPR giả lập 1 / 1,5 / 2. Nhận diện 13 nhóm thiết bị, kiểm phạm vi Stop, cạnh phải của nhãn và điều khiển, dùng Space để arm, Enter để đọc lại HyperDeck B và dừng nhóm. Còn kiểm bằng trình đọc màn hình và DPI vật lý.
 - [x] **Mục 7 và 8.6 · diễn tập và phục hồi cấu hình bằng EXE.** Hai lượt 4/9 ô vẫn ghi khi mất riêng hình CAM 1. Hình xuất trở lại sau 117/126 ms. Kiểm đủ 7 tệp trong ZIP QA, dùng EXE cũ của bản 121145d lưu iris 7, bản mới lưu 9, khôi phục cấu hình khớp từng byte và recall lại 7 bằng EXE cũ.
 
+### Điều hướng và bảng điều khiển trên WebView2 · 12/12/2026
+
+Kiểm trên EXE trích từ NSIS debug x64, dùng camera và controller mô phỏng. [Kịch bản kiểm thử](./desktop/tests/pro.test.mjs) · [Kết quả và SHA-256](./docs/navigation-2026-12-12.txt).
+
+- [x] **P02 · mất ATEM.** Khi ngắt switcher, Link ngừng đồng bộ và không cho gửi từ panel. Đổi iris của CAM 1 từ 4 lên 8 qua IP, nối lại và bật Link thì panel đọc được 8. CAM 9 thiếu profile có lý do và không có nút bật Link.
+- [x] **P01 và UI-02 · tên nút preset theo ô.** [Test Multi View](./desktop/tests/views.test.mjs) gọi preset 2 trên CAM 4 ở cả lưới 4 và 9, rồi gọi preset 1 trên CAM 2 khi CAM 1 mất hình. Tên truy cập và CAM trong nhật ký khớp nhau.
+- [x] **P05 và UI-03 · bảng Multi-Operator.** Hiển thị ba controller, operator, chế độ và đích lệnh mới bên cạnh trục thực sự đang giữ. Chuyển active sang CAM 2 khi Gamepad ở Master vẫn giữ pan CAM 1 ở 50%. Nhả cần xóa trạng thái giữ. Controller Fixed ID vẫn trỏ CAM 1.
+- [x] **P06 và UI-04 · bảng Replicate Settings.** Đổi đích, trường hoặc quyền làm tròn khiến nút áp dụng biến mất khi lựa chọn khác bản xem trước. Kiểm shutter nguồn 125, CAM 3 từ 50 lên 130, CAM 9 bỏ qua do thiếu profile. Đối chiếu tổng kết một trường xác nhận, một bỏ qua và giá trị trên cả chín CAM.
+- [x] **UI-05 và UI-06 · điều hướng và trợ năng tự động.** Ở 480 × 560 với DPR giả lập 1 / 1,5 / 2, Enter và Tab đến đúng vùng qua 12 liên kết. Hai bảng không tràn. Kiểm tên nút trong cây trợ năng WebView2, nút Đóng và focus khi thoát hộp thoại VISCA, Canon XC và Video Output.
+
+- [x] **Mục 7 và 8.6 · hồi quy trên bản giao diện mới.** Đạt 16/16 test Rust, 27/27 ca desktop, hai lượt diễn tập 4/9 ô và một ca phục hồi cấu hình bằng EXE. Sau khi nối lại hình CAM 1, cửa sổ xuất có frame sau 112/103 ms trong hai lượt này.
+
 ### Các ca còn chờ
 
 - [ ] **F09 và nghiệm thu P01/P05.** Còn profile camera thật, đối chiếu OSD với thiết bị, 4/9 feed lab và chuyển động thật.

@@ -229,10 +229,10 @@ function Tile({ studio, camera, active, select, assign }) {
       {online ? 'Điều khiển OK' : 'Mất điều khiển'} · Iris {camera.iris} · {profile}p</div>
     <Feed key={camera.serial} camera={camera} profile={profile} effects={effects} refresh={refresh}/>
     <footer>
-      <select aria-label="Slot" value={slot} onChange={e => setSlot(+e.target.value)}>
+      <select aria-label={'Slot CAM '+id} value={slot} onChange={e => setSlot(+e.target.value)}>
         {Array.from({length:8},(_,i) => <option key={i} value={i+1}>#{i+1}</option>)}
       </select>
-      <button disabled={!online || camera.pending!=null}
+      <button aria-label={'Gọi preset '+slot+' trên CAM '+id} disabled={!online || camera.pending!=null}
         onClick={() => send({type:'recall',slot,shading:true,position:true})}>◎ Preset</button>
       <button className="secondary" onClick={() => send({type:'video',on:!camera.video})}>
         {camera.video ? 'Ngắt hình' : 'Nối hình'}</button>
@@ -272,7 +272,7 @@ export default function Views({ studio, selected, select }) {
     next[index] = id
     reorder(next)
   }
-  return <section className="views">
+  return <section className="views" id="views" tabIndex={-1}>
     <div className="viewbar">{['Live View','Multi View · 4','Multi View · 9'].slice(0,studio.pro ? 3 : 1).map((title,i) => {
       const size = (i+1)**2
       return <button className="secondary" key={size} aria-pressed={count===size}
@@ -324,7 +324,7 @@ export function OutputControls({selected,studio}){
   }).catch(e=>report(String(e)))
   useEffect(()=>{refresh()},[])
   useEffect(()=>{localStorage.setItem('output-cam',String(id))},[id])
-  return <fieldset className="video-route"><legend>Video Output · Windows · Esc để đóng</legend>
+  return <fieldset className="video-route" id="video-output" tabIndex={-1}><legend>Video Output · Windows · Esc để đóng</legend>
     <select aria-label="Nguồn xuất" value={locked} onChange={e=>lock(+e.target.value)}>
       <option value={0}>Theo Live View</option>
       {studio.cameras.map(c=><option key={c.id} value={c.id}>Khóa CAM {c.id}</option>)}
