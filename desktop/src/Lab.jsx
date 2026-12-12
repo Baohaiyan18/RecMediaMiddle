@@ -41,6 +41,10 @@ export default function Lab({ camera, studio }) {
   }
   const target = pro && mapping.master ? camera : studio.cameras.find(c => c.id === mapping.cam)
   const owner = mapping.zoom ? target.zoom_owner : target.owner
+  const axisName = mapping.zoom ? 'zoom' : target.motion_axis
+  const heldAxis = !mapping.zoom && owner>=3 ? studio.panels[owner-3].axis : axisName
+  const cue = target.cue?.cue
+  const cueConflict = cue && (mapping.zoom ? cue.kind==='zoom' || cue.axes?.[3] : cue.kind!=='zoom')
   const input = (type, fields = {}) => act(type, { device, generation:lab.generations[device], ...fields }, target)
   return <section className="lab"><h2>Thiết bị mô phỏng · CAM {camera.id}</h2>
     {error && <p role="alert">{error}</p>}
@@ -94,9 +98,9 @@ export default function Lab({ camera, studio }) {
         <p key={c.id}>CAM {c.id} · {[[c.owner,c.owner>=3?studio.panels[c.owner-3].axis:c.motion_axis,c.speed],[c.zoom_owner,'zoom',c.zoom_speed]]
           .filter(([id])=>id!=null).map(([id,axis,speed])=>
             axis+' '+speed+'% · '+(id>=3?['VISCA','Canon XC'][id-3]:(pro ? 'Operator '+'ABC'[lab.settings.mappings[id].operator]+' · ' : '')+'controller '+(id+1))).join(' / ')}</p>)}
-      {target.cue && <button onClick={()=>input('axis',{value:50,takeover:true})}>Tiếp quản cue CAM {target.id}</button>}
+      {cueConflict && <button onClick={()=>input('axis',{value:50,takeover:true})}>Tiếp quản cue CAM {target.id} · {cue.kind} → controller {device+1} · {axisName} (+50%)</button>}
       {pro && owner!=null && owner!==device && <button onClick={()=>input('axis',{value:50,takeover:true})}>
-        Tiếp quản {mapping.zoom?'zoom':target.motion_axis} CAM {target.id} · controller {owner+1} → {device+1} (+50%)</button>}
+        Tiếp quản {heldAxis!==axisName && heldAxis+' → '}{axisName} CAM {target.id} · {owner>=3 ? ['VISCA','Canon XC'][owner-3]+' → controller ' : 'controller '+(owner+1)+' → '}{device+1} (+50%)</button>}
       <p>Đích CAM {target.id} · deadband {mapping.deadband}% · {mapping.invert ? 'đảo trục' : 'thuận trục'} · Pan {target.pan/10}° · Tilt {target.tilt/10}° · Roll {target.roll/10}° · tốc độ {target.speed}% · Zoom {target.zoom/10}% · {pro && mapping.master?'Master':'Fixed ID'}</p>
       {[-50,5,50,0].map(value => <button key={value} onClick={() => input('axis',{value})}>{value ? `Input ${value}%` : 'Nhả cần'}</button>)}
       <button onClick={() => input('button')}>Phát nút controller</button>

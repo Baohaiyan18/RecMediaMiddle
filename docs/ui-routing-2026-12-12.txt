@@ -1,0 +1,77 @@
+Windows x64 · 12/12/2026 · bản debug trên nền f2e4982
+WebView2 trên máy phát triển, Rust GNU 1.100.1, GCC 16.2.0, Node 24.22.1.
+Thiết bị mô phỏng. GNU ld cảnh báo nhiều manifest. Đóng gói lại thành công sau khi tách EXE chạy test khỏi đường dẫn build.
+Chưa cài trên máy sạch, chưa thử hạ phiên bản bằng NSIS.
+
+SHA-256
+1590843BCEB4E92FD1A37CB3D789885E9984F02F021028298F86164E13E17783  Middle Control_0.1.0_x64-setup.exe
+0CADCFC44534DE36721083720964D2BEA4AEE58571A21A540C792284C91DEBAF  EXE chạy test desktop và EXE trích từ NSIS
+934276D62D4179A60F125271B61751F26D36273540D154B22B16EA3C4E07301F  EXE trước dùng cho rollback
+
+Chạy từ desktop/ với Cargo, WinLibs và PowerShell 7 trong PATH
+cargo fmt --manifest-path src-tauri/Cargo.toml -- --check    đạt
+cargo test --manifest-path src-tauri/Cargo.toml --locked     16 đạt, 0 lỗi
+npm run tauri build -- --debug --bundles nsis               1 bộ cài
+
+Trích middle-control.exe và WebView2Loader.dll vào cùng thư mục.
+Đặt MIDDLE_CONTROL_EXE trỏ tới EXE mới và MIDDLE_CONTROL_PREVIOUS_EXE tới EXE trước.
+npm run test:desktop
+node --test --test-concurrency=1 tests/windows-uia.test.mjs tests/rollback.mjs tests/rehearsal.mjs
+
+Các lỗi tái hiện trước khi sửa
+- CAM 9 mất tên tự đặt sau khi chọn lưới 4 rồi trở lại 9.
+- Thiếu hàng đối chiếu yêu cầu WB với giá trị xác nhận.
+- Lỗi tranh quyền gọi VISCA là controller 4. Tab từ Stop cue CAM 2 đi thẳng đến Bật Link.
+- Trong lần thử giữ timestamp, output vẫn có data-frame sau khi ngắt. Đã loại số đo đó và kiểm lại khi data-frame chỉ xuất hiện lúc có hình.
+
+Kết quả cuối của bộ desktop
+✔ Master, Fixed ID, reconnect and explicit takeover (4326.5986ms)
+✔ camera pairing, tally, controllers, persistent presets and TCP feedback · Pro true (6614.4408ms)
+✔ camera pairing, tally, controllers, persistent presets and TCP feedback · Pro false (6572.8507ms)
+✔ Companion cue start/stop, saved banks and arm without automatic restart (3057.4222ms)
+✔ Pro off blocks privileged routes and preserves saved Pro settings (4737.7894ms)
+✔ Overview routes delayed replies, recovers after reload and rejects a stale session (14695.7465ms)
+✔ UI-03 independent cues, conflict and keyboard Stop (2358.9994ms)
+✔ Link readback and copy preview reject stale source, skip auto iris (3259.9037ms)
+✔ Record Center preserves membership across reload and queries lost reply (1964.3553ms)
+✔ UI-06 panel details track the assigned CAM and restore keyboard focus (2001.4318ms)
+✔ Output follows active CAM, locks and recovers after video loss (5743.5299ms)
+✔ Panel retarget stops old CAM and keeps independent feedback (1916.1943ms)
+✔ JPEG polling receives, disconnects and recovers on HTTP (5400.737ms)
+✔ MJPEG receives, disconnects and recovers on HTTP (5122.1085ms)
+✔ Narrow layout keeps controls and Stop within viewport at three scales (1864.156ms)
+✔ UI-04 retry after reconnect is restricted to one field (1773.5777ms)
+✔ UI-04 lost REC acknowledgement and reconnect require verified transport (1873.7547ms)
+✔ P08 media fills while recording, retry only the affected device (3227.1569ms)
+✔ UI-05 Record Center identifies pending devices and supports keyboard readback and Stop (1973.2814ms)
+✔ UI-04 changed destinations, fields and rounding invalidate Apply (1877.4176ms)
+✔ UI-03 routing summary distinguishes Master target from held axis (1761.4721ms)
+✔ UI-05 keyboard navigation, panel accessibility tree and narrow tables (3337.4164ms)
+✔ P02 ATEM loss requires fresh Link readback and unsupported CAM stays blocked (1776.9037ms)
+✔ UI-03 panel takeover keeps the independent zoom axis (2136.0429ms)
+✔ UI-03 keyboard stops a background cue without changing active camera (1944.749ms)
+✔ WF-P02 separates requested WB from readback and clears stale values (3275.6598ms)
+✔ HTTP 4/9 sources, isolated recovery, UI-05 labels and OSD pixels (6701.9734ms)
+✔ Pro off · Live View, OSD, tally and recovery (5820.4818ms)
+✔ Live View, tile routing, independent video loss and UI-02 (26715.9556ms)
+✔ UI-05 · named camera groups, quiet frame counters and keyboard recovery (2207.9275ms)
+✔ WF-P01 labels follow the source across layouts and retain last frame on video loss (3271.5967ms)
+ℹ tests 31
+ℹ pass 31
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+
+Kết quả bổ sung với EXE trích từ NSIS
+✔ Studio rehearsal with 4 tiles and one Windows output (17191.7849ms)
+ℹ Recovery ms 101
+✔ Studio rehearsal with 9 tiles and one Windows output (16650.4041ms)
+ℹ Recovery ms 101
+✔ Back up simulation-v1, change a preset on the new build and restore the previous build (6024.7739ms)
+✔ UI-05 Windows UI Automation exposes panel, preset and Stop buttons (2550.5569ms)
+ℹ 128 Windows UIA buttons
+ℹ tests 4
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0

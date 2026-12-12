@@ -8,6 +8,7 @@ export default function Shading({camera:c,studio,act}){
  const [targets,setTargets]=useState([])
  const [fields,setFields]=useState(['wb'])
  const [round,setRound]=useState(false)
+ const tally=[studio.lab.pgm===c.id && 'PGM',studio.lab.pvw===c.id && 'PVW'].filter(Boolean)
  const p=studio.copy
  const matches=p?.source===c.id && p.round===round && p.rows.length===targets.length*fields.length &&
    p.rows.every(r=>targets.includes(r.id)&&fields.includes(r.field))
@@ -16,12 +17,25 @@ export default function Shading({camera:c,studio,act}){
  }
  return <>
  <fieldset id="link" tabIndex={-1}><legend>ATEM Link · ATEM-SIM / input {c.id} ↔ {c.serial}</legend>
+ <p>Tally · {!studio.lab.switcher?'Tally cũ':tally.join(' · ')||'—'}</p>
+ {(!studio.lab.switcher || !c.online) && <p role="status">Dữ liệu cũ · mất {!c.online?'CAM '+c.id:'ATEM'}</p>}
  {c.id===9 ? <p>Generic VISCA · thiếu profile shading</p> :
  <button disabled={!studio.lab.switcher||!c.online} onClick={()=>act('link',{on:!c.link})}>{c.link?'Tắt':'Bật'} Link</button>}
  {c.link?<><label>Panel WB (K)<input type="number" value={wb} onChange={e=>setWb(+e.target.value)}/></label>
  <label>Panel iris<input type="number" value={iris} onChange={e=>setIris(+e.target.value)}/></label>
  <button disabled={c.pending!=null} onClick={()=>act('panel',{wb,iris})}>Gửi từ panel</button>
- <p>ATEM · {c.link.wb} K · iris {c.link.iris} · {c.link.updates} lần cập nhật {c.pending!=null && '· đang chờ camera'}</p></>:<p>Chưa đồng bộ · bật Link để đọc lại</p>}
+ <p>ATEM · {c.link.wb} K · iris {c.link.iris} · {c.link.updates} lần cập nhật {c.pending!=null && '· đang chờ camera'}</p>
+ <table>
+   <caption>Thay đổi đã xác nhận · CAM {c.id}</caption>
+   <thead><tr><th>Tham số</th><th>Nguồn</th><th>Yêu cầu</th><th>Đọc lại</th></tr></thead>
+   <tbody>{['wb','iris'].map(field=>{
+     const requested=c.link['panel_'+field]
+     const unit=field==='wb'?' K':''
+     return <tr key={field}><th scope="row">{field==='wb'?'WB':'Iris'}</th>
+       <td>{requested==null?'CAM '+c.id:'Panel ATEM'}</td>
+       <td>{requested==null?'—':requested+unit}</td><td>{c.link[field]+unit}</td></tr>
+   })}</tbody>
+ </table></>:<p>Chưa đồng bộ · bật Link để đọc lại</p>}
  </fieldset>
  <fieldset id="copy" tabIndex={-1}><legend>Replicate Settings · nguồn CAM {c.id}</legend>
  <label><input type="checkbox" checked={c.iris_auto} onChange={()=>act('exposure',{auto:!c.iris_auto,shutter:c.shutter})}/>Iris Auto</label>

@@ -1,0 +1,34 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { openDesktop } from './desktop-session.mjs'
+
+test('UI-05 Windows UI Automation exposes panel, preset and Stop buttons',async t=>{
+  const {page,child}=await openDesktop(t)
+  for(const name of ['Multi View · 9','Gán VISCA vào CAM 1','Gán Canon XC vào CAM 1']){
+    await page.getByRole('button',{name,exact:true}).click()
+  }
+  await page.getByRole('button',{name:'Stop Canon XC CAM 1'}).focus()
+  const names=JSON.parse(execFileSync('pwsh',['-NoProfile','-Command',`
+    $ErrorActionPreference='Stop'
+    [Console]::OutputEncoding=[System.Text.Encoding]::UTF8
+    Add-Type -AssemblyName UIAutomationClient
+    $handle=(Get-Process -Id ${child.pid}).MainWindowHandle
+    $window=[System.Windows.Automation.AutomationElement]::FromHandle($handle)
+    $buttons=[System.Windows.Automation.PropertyCondition]::new(
+      [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+      [System.Windows.Automation.ControlType]::Button)
+    for($i=0; $i -lt 20; $i++){
+      $items=$window.FindAll([System.Windows.Automation.TreeScope]::Descendants,$buttons)
+      if($items.Count -gt 0){break}
+      Start-Sleep -Milliseconds 200
+    }
+    ConvertTo-Json -Compress -InputObject @($items | ForEach-Object { $_.Current.Name })
+  `],{encoding:'utf8',timeout:20000,windowsHide:true}))
+  t.diagnostic(names.length+' Windows UIA buttons')
+  assert.ok(names.every(name=>name.trim()))
+  for(const name of ['VISCA pan -50','Canon XC focus 50','Stop VISCA CAM 1','Stop Canon XC CAM 1',
+    'Stop cue CAM 1',...Array.from({length:9},(_,i)=>'Gọi preset 1 trên CAM '+(i+1))]){
+    assert.ok(names.includes(name),name)
+  }
+})

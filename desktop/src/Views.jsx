@@ -50,8 +50,8 @@ function Feed({ camera, profile, effects, refresh, playout, rtsp }) {
   const [error,setError]=useState('')
   const source=transport(camera.feed?.[0]) && camera.feed[0]
   const feed=camera.feed?encodeURIComponent(JSON.stringify(camera.feed)):''
-  const status=!video || failed ? 'Mất hình' : stats ? 'Đang hiển thị' : 'Đang nhận hình'
-  const ready=!!stats && video && !failed
+  const ready=!!stats && !stats.stale && video && !failed
+  const status=!video || failed ? 'Mất hình' : ready ? 'Đang hiển thị' : 'Đang nhận hình'
   const onPaint=useRef(null)
   useEffect(()=>{
     if(!rtsp)return
@@ -101,9 +101,12 @@ function Feed({ camera, profile, effects, refresh, playout, rtsp }) {
   },[playout,camera.id,status])
   useEffect(() => {
     fail(false)
-    report(null)
     setError('')
-    if (!video) return
+    if (!video) {
+      report(previous=>previous && {...previous,stale:true})
+      return
+    }
+    report(null)
     // WebView2 can retain an unresponsive named worker after a reload.
     // Share its replacement with other windows, retrying only once per subscription.
     const key = 'feed/'+serial+'/'+profile
@@ -196,13 +199,13 @@ function Feed({ camera, profile, effects, refresh, playout, rtsp }) {
       {(!video || failed) && <strong role="alert">CAM {id} · Mất hình</strong>}
     </div>
     {error && <p role="alert">{error}</p>}
-    <output aria-live="off" data-frame={stats?.number}>{stats
-      ? `#${stats.number} · ${new Date(stats.timestamp).toISOString().slice(11,23)} UTC · ${video && !failed ? stats.fps : 0} FPS · Rơi ${stats.dropped}`
+    <output aria-live="off" data-frame={ready ? stats.number : undefined}>{stats
+      ? `${ready ? '' : 'Frame cuối · '}#${stats.number} · ${new Date(stats.timestamp).toISOString().slice(11,23)} UTC · ${ready ? stats.fps : 0} FPS · Rơi ${stats.dropped}`
       : video && !failed ? 'Đang nhận hình…' : 'Chưa có frame'}</output>
   </>
 }
 
-function Tile({ studio, camera, active, select, assign }) {
+function Tile({ studio, camera, active, select, assign, mode, label, setLabel }) {
   const { id, name, online, recording, session } = camera
   const unknown = studio.recorders.devices[camera.serial]?.unknown
   const { pgm, pvw, switcher } = studio.lab
@@ -213,21 +216,21 @@ function Tile({ studio, camera, active, select, assign }) {
   const [effects, setEffects] = useState({})
   const [slot, setSlot] = useState(1)
   const [refresh, restart] = useState(0)
-  const [label, setLabel] = useState('')
+  const title = mode==='serial' ? camera.serial : label || name
   const [error, setError] = useState('')
   async function send(action) {
     setError('')
     try { await invoke('lab_action', { id, session, action }) }
     catch (e) { setError(String(e)) }
   }
-  return <article aria-label={'CAM '+id+' · '+(label || name)} data-cam={id} className={'tile ' + (!switcher ? '' : pgm===id ? 'pgm' : pvw===id ? 'pvw' : '')}>
+  return <article aria-label={'CAM '+id+' · '+title} data-cam={id} className={'tile ' + (!switcher ? '' : pgm===id ? 'pgm' : pvw===id ? 'pvw' : '')}>
     <button className="source secondary" aria-pressed={active} onClick={() => select(id)}>
-      CAM {id} · {label || name} {active && '◇ ACTIVE'}
+      CAM {id} · {title} {active && '◇ ACTIVE'}
     </button>
     <div>{pgm===id && 'PGM '}{pvw===id && 'PVW '}{!switcher && 'Tally cũ '}
       {unknown ? 'REC chưa xác nhận ' : recording && '● REC '}
       {online ? 'Điều khiển OK' : 'Mất điều khiển'} · Iris {camera.iris} · {profile}p</div>
-    <Feed key={camera.serial} camera={camera} profile={profile} effects={effects} refresh={refresh}/>
+    <Feed key={JSON.stringify(camera.feed)} camera={camera} profile={profile} effects={effects} refresh={refresh}/>
     <footer>
       <select aria-label={'Slot CAM '+id} value={slot} onChange={e => setSlot(+e.target.value)}>
         {Array.from({length:8},(_,i) => <option key={i} value={i+1}>#{i+1}</option>)}
@@ -264,6 +267,8 @@ function Tile({ studio, camera, active, select, assign }) {
 
 export default function Views({ studio, selected, select }) {
   const [count, layout] = useState(0)
+  const [mode, setMode] = useState('name')
+  const [labels, setLabels] = useState({})
   const [order, reorder] = useState(() => studio.cameras.map(c => c.id))
   const ids = count===1 ? [selected] : order.slice(0,count)
   function assign(index, id) {
@@ -277,10 +282,18 @@ export default function Views({ studio, selected, select }) {
       const size = (i+1)**2
       return <button className="secondary" key={size} aria-pressed={count===size}
         onClick={() => layout(count===size ? 0 : size)}>{title}</button>
+    })}
+      {count>1 && <label>Kiểu nhãn <select value={mode} onChange={e=>setMode(e.target.value)}>
+        <option value="name">CAM + tên</option><option value="serial">CAM + serial</option>
+      </select></label>}
+    </div>
+    <div className={'grid count'+count}>{ids.map((id,i) => {
+      const camera=studio.cameras[id-1]
+      return <Tile key={camera.serial} studio={studio} camera={camera} active={selected===id}
+        mode={count>1 ? mode : 'name'} label={labels[camera.serial]??''}
+        setLabel={value=>setLabels({...labels,[camera.serial]:value})}
+        select={select} assign={count>1 ? target => assign(i,target) : select}/>
     })}</div>
-    <div className={'grid count'+count}>{ids.map((id,i) =>
-      <Tile key={studio.cameras[id-1].serial} studio={studio} camera={studio.cameras[id-1]} active={selected===id}
-        select={select} assign={count>1 ? target => assign(i,target) : select}/>)}</div>
   </section>
 }
 

@@ -116,11 +116,22 @@ Kiểm trên EXE trích từ NSIS debug x64, dùng camera và controller mô ph�
 
 - [x] **Mục 7 và 8.6 · hồi quy trên bản giao diện mới.** Đạt 16/16 test Rust, 27/27 ca desktop, hai lượt diễn tập 4/9 ô và một ca phục hồi cấu hình bằng EXE. Sau khi nối lại hình CAM 1, cửa sổ xuất có frame sau 112/103 ms trong hai lượt này.
 
+### Multi View, ATEM Link và tranh quyền trên Windows · 12/12/2026
+
+Đạt 16/16 test Rust, 31/31 ca desktop và 4/4 ca bổ sung trên Windows x64. [Lệnh, kết quả và SHA-256](./docs/ui-routing-2026-12-12.txt). Camera, controller, panel và recorder trong các ca dưới đây đều là mô phỏng.
+
+- [x] **WF-P01 và UI-02 · nhãn và mất hình.** Đặt tên CAM 9, đổi lưới 9 → 4 → 9, chuyển giữa tên và serial. Khi ngắt hình, ô giữ thời điểm frame cuối, hiện 0 FPS và không báo frame đang phát. Kiểm ở 480 × 560 với DPR giả lập 1 / 1,5 / 2 và kiểm FPS sau khi nối lại.
+- [x] **WF-P02 · yêu cầu và giá trị xác nhận.** Panel yêu cầu 5549 K, camera xác nhận 5500 K. Đổi riêng iris trên CAM 1 vẫn giữ nguồn WB là panel. Kiểm PGM và PVW cùng lúc, cảnh báo mất ATEM hoặc mất CAM và đọc lại sau khi bật Link.
+- [x] **P04/P05 và UI-03 · Stop và tiếp quản.** Dùng Tab và Enter dừng Zoom Loop CAM 1 khi chọn CAM 2. Pan CAM 1 và Sequence CAM 2 vẫn chạy. Với cả VISCA và Canon XC, kiểm đúng tên panel, chuyển tilt sang pan của controller và giữ zoom của panel. Stop panel chỉ dừng zoom trong tình huống này.
+- [x] **UI-05 · Windows UI Automation.** [Test ở cấp Windows](./desktop/tests/windows-uia.test.mjs) đọc được tên của 128 nút, đối chiếu tên preset trên cả 9 CAM, nút điều khiển panel và các nút Stop. Còn kiểm giọng đọc thực tế.
+- [x] **Mục 7 và 8.6 · diễn tập và phục hồi cấu hình.** Cả hai lưới 4/9 ô đều mất dấu hiệu frame đang phát khi ngắt CAM 1 và nhận frame mới sau 101 ms khi nối lại. Kiểm sao lưu, đổi iris 7 → 9 và khôi phục cấu hình để EXE trước gọi lại iris 7. Phạm vi phục hồi là `simulation-v1.json`.
+
 ### Các ca còn chờ
 
 - [ ] **F09 và nghiệm thu P01/P05.** Còn profile camera thật, đối chiếu OSD với thiết bị, 4/9 feed lab và chuyển động thật.
 - [ ] **P03, P07, P09 và UI-06.** Còn endpoint giao thức thật, discovery, ONVIF, RC-IP300/1000, đối chiếu HDMI, SDI UltraStudio và thử RTSP trên OBS/panel qua LAN với hình chuyển động, đo trễ và ngắt đầu nhận thật.
-- [ ] **P02, P04, P06, P08 và UI-03 đến UI-05 trên thiết bị.** Còn adapter và readback thật, log chuyển động, profile/hiệu chuẩn, dung lượng và clip ghi, trình đọc màn hình, nền sáng/tối và DPI vật lý. Các ca AT-P vẫn mở.
+- [ ] **P02, P04, P06, P08 và UI-03 đến UI-04 trên thiết bị.** Còn adapter và readback thật, log chuyển động, profile/hiệu chuẩn, dung lượng và clip ghi. Các ca AT-P vẫn mở.
+- [ ] **UI-05 · kiểm thủ công.** Nghe tên nút và cảnh báo bằng trình đọc màn hình, kiểm focus và Stop với video sáng/tối trên màn hình thật ở Windows scale 100%, 150%, 200% và khi di chuyển giữa hai màn hình khác DPI.
 - [ ] **Đợt 6.** Còn mẫu và đường nhập 4.2.0, diễn tập thiết bị và clip, hồi quy F01–F09 trên thiết bị khi tắt Pro (gồm F06), máy sạch, kiểm phát hành và quay lại bộ cài cũ.
 
 Chạy lại theo [README](./README.md). [Test hình](./desktop/tests/views.test.mjs) in log JSON từng lưới. Để tạo lại clip, đặt `GRID_FFMPEG` trỏ tới FFmpeg hỗ trợ MJPEG và libvpx trước khi chạy. [Test controller](./desktop/tests/lab.test.mjs) kiểm hai tiến trình dùng cùng cấu hình.

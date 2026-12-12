@@ -28,7 +28,7 @@ Test desktop chạy file `src-tauri/target/debug/middle-control.exe` với profi
 
 ### Bàn thử thiết bị mô phỏng
 
-Mở **Live View** để theo dõi CAM đang chọn hoặc **Multi View** để xem 4/9 nguồn. Bấm tên CAM để chọn. Trong **Nguồn và OSD**, đổi nguồn, đặt nhãn, chọn 180p/360p, bật viền nét, zebra, LUT đơn sắc hoặc histogram. Profile lưu theo serial trong WebView2. Nút **Ngắt hình** chỉ ngắt video mô phỏng. Để thử preset, lưu slot ở phần điều khiển của CAM đó trước rồi gọi slot ngay trên ô hình. Bấm lại nút bố cục để đóng.
+Mở **Live View** để theo dõi CAM đang chọn hoặc **Multi View** để xem 4/9 nguồn. Bấm tên CAM để chọn. **Kiểu nhãn** chuyển giữa tên và serial. Nhãn tự đặt theo serial được giữ khi đổi bố cục trong cùng cửa sổ cho đến khi tải lại. Trong **Nguồn và OSD**, đổi nguồn, đặt nhãn, chọn 180p/360p, bật viền nét, zebra, LUT đơn sắc hoặc histogram. Profile lưu theo serial trong WebView2. Nút **Ngắt hình** chỉ ngắt video mô phỏng. Để thử preset, lưu slot ở phần điều khiển của CAM đó trước rồi gọi slot ngay trên ô hình. Bấm lại nút bố cục để đóng.
 
 Trong **Controller và gimbal**, chọn thiết bị, operator, chế độ và trục rồi bấm **Gán controller**. Fixed ID giữ CAM đã gán. Master lấy CAM đang chọn khi gửi input mới. Mỗi CAM có một trục APC-R được cấu hình và một trục zoom riêng. Khi có tranh quyền, nút **Tiếp quản** dừng nguồn cũ và gửi ngay mẫu +50% từ nguồn mới.
 
@@ -38,9 +38,9 @@ Nút **Mở TCP mô phỏng** hiển thị cổng loopback được cấp cho ph
 
 ### Thử các luồng Pro trên desktop
 
-- **Automations** lưu cue theo CAM và bank. Với Sequence, lưu preset trước rồi nhập thứ tự như 1,2,1. Lưu cue trước khi Start. Có thể chạy cue khác trên CAM khác. Stop cue giữ các trục đang do controller khác điều khiển. Khi mở lại ứng dụng cần Start mới.
+- **Automations** lưu cue theo CAM và bank. Với Sequence, lưu preset trước rồi nhập thứ tự như 1,2,1. Lưu cue trước khi Start. Dùng **Stop cue CAM** theo số máy để dừng riêng một cue đang chạy, kể cả khi đang chọn máy khác. Stop cue giữ các trục đang do controller khác điều khiển. Khi mở lại ứng dụng cần Start mới.
 - **Panel mô phỏng** có hai phiên VISCA và Canon XC. Gán lại đích để nhả trục cũ. Companion có thể chuyển đích bằng action `panel_session` cùng ID và phiên CAM mới (`xc=false` cho VISCA, `xc=true` cho Canon, `online=true` để kết nối). Các nút phát mẫu điều khiển cục bộ. Kết nối panel vật lý và discovery còn mở.
-- **ATEM Link** mô phỏng WB bước 100 K và iris nguyên. Bật lại Link sau khi ngắt switcher. **Replicate Settings** lấy CAM đang chọn làm nguồn. CAM 3 mô phỏng bước 10 cho mẫu số shutter. Kiểm bảng trước khi áp dụng. Nếu thay lựa chọn, bấm Xem trước để lập bản mới.
+- **ATEM Link** mô phỏng WB bước 100 K và iris nguyên. Bảng hiện nguồn thay đổi cuối của từng trường và giá trị camera xác nhận. Ví dụ, yêu cầu 5549 K từ panel cho kết quả 5500 K. Sau khi nối lại switcher, bật Link để đọc lại. **Replicate Settings** lấy CAM đang chọn làm nguồn. CAM 3 mô phỏng bước 10 cho mẫu số shutter. Kiểm bảng trước khi áp dụng. Nếu thay lựa chọn, bấm Xem trước để lập bản mới.
 - **Record Center** chốt các serial đã arm cùng ATEM Master khi Start. Bật Đầy hoặc Mất phản hồi trước khi thử. Dùng Đọc lại khi chưa rõ transport. Stop nhóm giữ nguyên phạm vi lúc Start. Bàn thử mô phỏng trạng thái, chưa tạo clip.
 - Trong **Nguồn và OSD**, nhập URL HTTP(S) trực tiếp, không chứa thông tin đăng nhập hoặc token. Máy chủ cần cho phép CORS từ WebView2. Chọn MJPEG cho luồng JPEG liên tiếp hoặc bỏ chọn để lấy từng JPEG cách khoảng 250 ms. Giới hạn 8 MiB mỗi ảnh nén. URL chỉ dùng trong phiên và có trong snapshot Companion. Chọn Nguồn SIM để trở về mô phỏng.
 - **Video Output** mở toàn màn hình trên display Windows đã chọn, dùng chung nguồn với Live View. Chọn theo Live View hoặc khóa CAM trước khi xuất. Nhấn Esc tại cửa sổ xuất để đóng. Đã có bài thử tự động trên một display. Đối chiếu tại đầu nhận vẫn cần lab.

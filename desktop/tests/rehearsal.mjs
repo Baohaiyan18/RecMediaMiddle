@@ -115,6 +115,7 @@ for (const size of [4,9]) test('Studio rehearsal with '+size+' tiles and one Win
   assert.deepEqual([loaded.cameras[0].speed,loaded.cameras[1].zoom_speed],[50,50])
   await tile(1).getByText('Ngắt hình').click()
   await out.getByText('Mất hình').waitFor()
+  assert.equal(await frames.count(),0)
   const lost=await read('loss')
   assert.ok(lost.cameras[0].recording && lost.cameras[0].online)
   const start=performance.now()

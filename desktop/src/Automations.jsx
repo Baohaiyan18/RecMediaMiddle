@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 
 const defaults = {
   sequence:{kind:'sequence',slots:[1],hold:1,speed:50},
@@ -12,6 +12,7 @@ export default function Automations({camera,studio,act}) {
   const [cue,set]=useState(()=>saved(1))
   const field=(key,label,min,max)=><label>{label}<input type="number" min={min} max={max} value={cue[key]} onChange={e=>set({...cue,[key]:+e.target.value})}/></label>
   const run=camera.cue
+  const stop=useRef(null)
   const stored=studio.lab.settings.cues[camera.id+'/'+bank]
   return <fieldset id="cues" tabIndex={-1}><legend>Automations · CAM {camera.id}</legend>
     <label>Bank<select value={bank} onChange={e=>{select(+e.target.value);set(saved(+e.target.value))}}>
@@ -31,7 +32,9 @@ export default function Automations({camera,studio,act}) {
     <button onClick={()=>act('motor',{online:!camera.motor})}>{camera.motor?'Tháo':'Gắn'} zoom motor</button>
     <button onClick={()=>act('save_cue',{cue,bank})}>Lưu cue</button>
     <button disabled={!!run || !stored || Object.keys(cue).some(k=>JSON.stringify(stored[k])!==JSON.stringify(cue[k]))} onClick={()=>act('start_cue',{bank})}>Start cue</button>
-    <button onClick={()=>act('stop_cue')}>Stop cue CAM {camera.id}</button>
+    <button ref={stop} onClick={()=>act('stop_cue')}>Stop cue CAM {camera.id}</button>
+    {studio.cameras.filter(c=>c.cue && c.id!==camera.id).map(c=>
+      <button key={c.id} onClick={()=>{stop.current.focus();act('stop_cue',{},c)}}>Stop cue CAM {c.id}</button>)}
     {studio.cameras.filter(c=>c.cue).map(({id,cue:r})=><p key={id}>CAM {id} · {r.cue.kind} · bank {r.bank} · bước {r.step} · {r.resting?'nghỉ':'chạy'} {(r.remaining_ms/1000).toFixed(1)} s · giữ {r.cue.kind==='sequence'?'pan, tilt, roll':r.cue.kind==='zoom'?'zoom':['pan','tilt','roll','zoom'].filter((_,i)=>r.cue.axes[i]).join(', ')}</p>)}
   </fieldset>
 }

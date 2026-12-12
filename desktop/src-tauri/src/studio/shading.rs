@@ -5,7 +5,25 @@ use serde::{Deserialize, Serialize};
 pub struct Link {
     wb: u16,
     iris: u8,
+    panel_wb: Option<u16>,
+    panel_iris: Option<u8>,
     updates: u64,
+}
+impl Link {
+    pub(super) fn update(&mut self, wb: u16, iris: u8, panel_wb: Option<u16>) {
+        if (self.wb, self.iris) == (wb, iris) {
+            return;
+        }
+        if self.wb != wb {
+            self.panel_wb = panel_wb;
+            self.wb = wb;
+        }
+        if self.iris != iris {
+            self.panel_iris = panel_wb.map(|_| iris);
+            self.iris = iris;
+        }
+        self.updates += 1;
+    }
 }
 #[derive(Clone, Copy, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "snake_case")]
@@ -62,17 +80,13 @@ impl Studio {
     pub(super) fn sync_links(&mut self) {
         for c in &mut self.cameras {
             if !self.lab.switcher {
-                if c.pending_link {
+                if c.pending_panel_wb.take().is_some() {
                     c.pending = None;
                 }
                 c.link = None;
             }
             if let Some(link) = &mut c.link {
-                if (link.wb, link.iris) != (c.wb, c.iris) {
-                    link.wb = c.wb;
-                    link.iris = c.iris;
-                    link.updates += 1;
-                }
+                link.update(c.wb, c.iris, None);
             }
         }
     }

@@ -646,7 +646,7 @@ impl Studio {
                             );
                         }
                         let c = self.camera(id, session)?;
-                        if !on && c.pending_link {
+                        if !on && c.pending_panel_wb.take().is_some() {
                             c.pending = None;
                         }
                         c.link = on.then(super::shading::Link::default);
@@ -665,7 +665,7 @@ impl Studio {
                             return Ok(None);
                         }
                         let mut request = self.begin(id, session, quantized)?;
-                        self.camera(id, session)?.pending_link = true;
+                        self.camera(id, session)?.pending_panel_wb = Some(wb);
                         request.iris = Some(iris);
                         return Ok(Some(request));
                     }
@@ -789,16 +789,20 @@ impl Studio {
                         }
                         if let Some(old) = owner.filter(|o| *o != device && speed != 0 && !takeover)
                         {
+                            let source = match old {
+                                3 => "VISCA".to_owned(),
+                                4 => "Canon XC".to_owned(),
+                                _ => format!("controller {}", old + 1),
+                            };
                             return Err(format!(
-                                "CAM {id} · controller {} đang giữ trục, từ chối controller {}",
-                                old + 1,
+                                "CAM {id} · {source} đang giữ trục, từ chối controller {}",
                                 device + 1
                             ));
                         }
                         self.release_device(device);
                         if speed != 0 {
                             if let Some(old) = owner.filter(|o| *o != device) {
-                                self.release_device(old);
+                                // Only replace the contested axis below. A panel can hold both.
                                 if old < 3 {
                                     self.lab.generations[index(old)?] += 1;
                                 } else {

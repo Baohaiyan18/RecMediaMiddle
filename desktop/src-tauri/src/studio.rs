@@ -32,7 +32,7 @@ pub struct Camera {
     #[serde(skip)]
     pending_position: bool,
     #[serde(skip)]
-    pending_link: bool,
+    pending_panel_wb: Option<u16>,
     iris: u8,
     gimbal: bool,
     pan: i16,
@@ -155,7 +155,7 @@ impl Default for Studio {
                     wb: 5600,
                     pending: None,
                     pending_position: false,
-                    pending_link: false,
+                    pending_panel_wb: None,
                     iris: 4,
                     gimbal: true,
                     pan: 0,
@@ -246,7 +246,7 @@ impl Studio {
             return Err("WB ngoài miền mô phỏng".into());
         }
         camera.pending = Some(operation);
-        camera.pending_link = false;
+        camera.pending_panel_wb = None;
         camera.pending_position = false;
         let request = Request {
             received,
@@ -274,6 +274,9 @@ impl Studio {
                     }
                 }
                 camera.pending = None;
+                if let (Some(link), Some(wb)) = (&mut camera.link, camera.pending_panel_wb.take()) {
+                    link.update(camera.wb, camera.iris, Some(wb));
+                }
                 "Đã xác nhận"
             }
             _ => "Bỏ qua phản hồi cũ",
