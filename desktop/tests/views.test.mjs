@@ -48,13 +48,34 @@ test('HTTP 4/9 sources, isolated recovery, UI-05 labels and OSD pixels', async t
   }
   const session=await context.newCDPSession(page)
   const tiles=page.locator('.tile')
+  await page.getByLabel('Chế độ đích').selectOption('1')
+  await click('Gán controller vào CAM 1')
   for(const scale of [1,1.5,2]){
     await session.send('Emulation.setDeviceMetricsOverride',{width:480,height:560,deviceScaleFactor:scale,mobile:false})
     for(const i of [0,1]){
       const tile=tiles.nth(i)
       assert.match(await tile.innerText(),i===0?/CAM 1 .*ACTIVE[\s\S]*PGM .*REC/:/CAM 2 [\s\S]*PVW .*REC/)
       assert.ok(await tile.evaluate(e=>e.scrollWidth<=e.clientWidth && e.querySelector('.source').nextElementSibling.getBoundingClientRect().bottom<=e.querySelector('canvas').getBoundingClientRect().top))
+      await page.locator('.camera').nth(i).click()
+      await click('Input 50%')
+      await page.locator('.lab p').filter({hasText:'CAM '+(i+1)+' · pan 50%'}).waitFor()
+      await page.getByRole('button',{name:'Recall CAM '+(i+1),exact:true}).focus()
+      await page.keyboard.press('Tab')
+      const stop=page.getByRole('button',{name:'Stop CAM '+(i+1),exact:true})
+      assert.ok(await stop.evaluate(e=>{
+        const b=e.getBoundingClientRect()
+        return e.matches(':focus-visible') && getComputedStyle(e).outlineStyle==='solid' &&
+          b.left>=0 && b.top>=0 && b.right<=innerWidth && b.bottom<=innerHeight &&
+          document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)===e
+      }))
+      await page.keyboard.press('Enter')
+      await page.waitForFunction(async i=>{
+        const c=(await window.__TAURI_INTERNALS__.invoke('snapshot')).cameras[i]
+        return c.speed===0 && c.owner===null && c.recording
+      },i,{timeout:2000})
+      await check(9)
     }
+    await page.locator('.camera').first().click()
   }
   await session.detach()
   lost=true

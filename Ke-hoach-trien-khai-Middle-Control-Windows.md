@@ -175,6 +175,14 @@ Trên bản `0ef905e`, WebView2 trả về mô tả trống khi Tab tới Start 
 
 Đạt 16/16 test Rust và 43/43 test desktop trên EXE trích từ NSIS lần đầu. Lần đầu báo tệp đang dùng ở bước cuối. Đã đóng gói lại thành công bằng `npm run tauri build -- --debug --bundles nsis`. Trên EXE trích từ bộ cài mới, đạt 4/4 ca gồm UI-03 tranh quyền và Stop, hai ca trên và Windows UI Automation (138 nút). SHA-256 bộ cài debug x64 `46EFF85A1AA178A93507CD9B40E6EC76803EAF19DAFE7D22AE0E86726BB8695C`. GNU ld vẫn cảnh báo trùng manifest.
 
+### WF-P06 và UI-05 · phạm vi sao chép và Stop trên Windows · 12/12/2026
+
+Trên bản `4c83d3d`, hai ca kiểm thử thất bại khi nguồn đổi iris sau bước xem trước và khi chỉ chọn CAM 9 thiếu profile. Sau sửa, đạt 16/16 test Rust. Trên EXE trích từ NSIS debug x64 (nén zlib), đạt 44/44 test desktop và 1/1 Windows UI Automation (138 nút). SHA-256 bộ cài `B7A18CAED09E29262B125371DC24E0D4EA19E41E4B7FCD3F99B78187DFB48F8B`. GNU ld vẫn cảnh báo trùng manifest.
+
+- [x] **WF-P06, UI-04 · phạm vi Áp dụng trong mô phỏng.** [Kiểm thử WebView2](./desktop/tests/pro.test.mjs) xác nhận Enter không gửi lệnh khi mọi trường đều bị bỏ qua. Chọn CAM 9 và CAM 3 với WB và iris. Bảng ghi 2 máy đã chọn, nút Áp dụng ghi 1 máy. Mô tả khi focus nêu CAM 3, 2 trường áp dụng và 2 trường bỏ qua. Đối chiếu kết quả đọc lại từng trường.
+- [x] **WF-P06, UI-05 · nguồn thay đổi.** Kiểm khóa Áp dụng khi đổi iris hoặc bật Iris Auto, khóa Thử lại khi đổi shutter nguồn, kiểm mô tả lý do tại nút và giá trị đích sau Enter. Gửi trực tiếp yêu cầu theo bản xem trước cũ để kiểm lõi từ chối.
+- [x] **UI-05 · Stop với hình gần trắng và gần đen trên WebView2.** [Kiểm thử Multi View](./desktop/tests/views.test.mjs) dùng 9 nguồn JPEG qua HTTP cục bộ ở 480 × 560, DPR giả lập 1 / 1,5 / 2. Lần lượt cho CAM 1 và CAM 2 pan 50%, Tab từ Recall tới Stop, kiểm viền focus, vị trí và vùng bấm. Sau Enter, tốc độ về 0, trục được nhả, REC vẫn bật và cả 9 ô còn đúng hình. Scale Windows và màn hình khác DPI vẫn chờ kiểm thực tế.
+
 ### Các ca còn chờ
 
 - [ ] **F09 và nghiệm thu P01/P05.** Còn profile camera thật, đối chiếu OSD với thiết bị, 4/9 feed lab và chuyển động thật.

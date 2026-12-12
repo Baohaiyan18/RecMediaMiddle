@@ -14,9 +14,17 @@ export default function Shading({camera:c,studio,act}){
  const current=p?.source===c.id && p.token!==dismissed
  const matches=current && p.round===round && p.rows.length===targets.length*fields.length &&
    p.rows.every(r=>targets.includes(r.id)&&fields.includes(r.field))
+ const writable=matches?p.rows.filter(r=>!r.reason):[]
+ const destinations=[...new Set(writable.map(r=>r.id))]
+ const sourceChanged=matches && (p.session!==c.session || p.rows.some(r=>
+   c[r.field]!==r.source || (r.field==='iris' && c.iris_auto)))
+ const blocked=sourceChanged?'Nguồn đã đổi · xem trước lại':
+   !c.online?'Mất kết nối nguồn':
+   c.pending!=null || c.cue?.cue.kind==='sequence'?'CAM nguồn đang bận':''
  const firstTarget=React.useRef(null)
  const pendingFocus=React.useRef(null)
  function apply(button,row){
+   if(blocked || (row==null && !writable.length)) return
    pendingFocus.current={button,row,token:p.token}
    act('apply_copy',{token:p.token,row})
  }
@@ -71,19 +79,24 @@ export default function Shading({camera:c,studio,act}){
  {current && !matches && <p role="status">Lựa chọn đã đổi · cần xem trước lại</p>}
  {matches && <>
  <button onClick={()=>{dismiss(p.token);firstTarget.current.focus()}}>Chỉnh lựa chọn</button>
+ {!p.applied && <p id="copy-scope" role="status">{destinations.length?
+   destinations.map(id=>'CAM '+id).join(', ')+' · '+writable.length+' trường áp dụng':
+   'Không có trường nào có thể áp dụng'} · {p.rows.length-writable.length} trường bỏ qua</p>}
+ {blocked && (!p.applied || p.rows.some(r=>r.retry)) && <p id="copy-blocked" role="alert">{blocked}</p>}
  <table>
-   <caption>Bản #{p.token} · CAM {c.id} · {targets.length} máy nhận</caption>
+   <caption>Bản #{p.token} · CAM {c.id} · {targets.length} máy đã chọn</caption>
    <thead><tr><th>Đích · trường</th><th>Nguồn</th><th>Trước</th><th>Dự kiến</th><th>Đọc lại / lý do</th></tr></thead>
    <tbody>{p.rows.map((r,i)=><tr key={i}>
      <th scope="row">CAM {r.id} · {labels[r.field]}</th>
      <td>{r.source}</td><td>{r.before}</td><td>{r.value}</td>
      <td id={'copy-result-'+i} tabIndex={-1} aria-label={r.actual!=null?'CAM '+r.id+' · '+labels[r.field]+' · Đọc lại '+r.actual:undefined}>
        <span id={'copy-value-'+i}>{r.actual??r.reason??'Chờ áp dụng'}</span>
-       {r.retry&&<button aria-describedby={'copy-value-'+i} onClick={e=>apply(e.currentTarget,i)}>Thử lại CAM {r.id} {r.field}</button>}
+       {r.retry&&<button aria-disabled={!!blocked} aria-describedby={'copy-value-'+i+(blocked?' copy-blocked':'')} onClick={e=>apply(e.currentTarget,i)}>Thử lại CAM {r.id} {r.field}</button>}
      </td>
    </tr>)}</tbody>
  </table>
  {p.applied ? <p role="status" tabIndex={-1}>{p.rows.filter(r=>r.actual!=null).length} đã xác nhận · {p.rows.filter(r=>r.reason&&!r.retry).length} bỏ qua · {p.rows.filter(r=>r.retry).length} cần thử lại</p> :
- <button onClick={e=>apply(e.currentTarget)}>Áp dụng bản #{p.token} · {targets.length} máy</button>}</>}
+ <button aria-disabled={!!blocked || !writable.length} aria-describedby={blocked?'copy-blocked':'copy-scope'}
+   onClick={e=>apply(e.currentTarget)}>Áp dụng bản #{p.token} · {destinations.length} máy</button>}</>}
  </fieldset></>
 }
