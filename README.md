@@ -1,6 +1,6 @@
 # RecMediaMiddle
 
-**[Chạy thử Middle Control Pro trên trình duyệt](https://baohaiyan18.github.io/RecMediaMiddle/)**
+**[Chạy thử Middle Control Pro trên trình duyệt](https://baohaiyan18.github.io/RecMediaMiddle/)** · [![Trạng thái triển khai GitHub Pages trên main](https://github.com/Baohaiyan18/RecMediaMiddle/actions/workflows/deploy-demo.yml/badge.svg?branch=main)](https://github.com/Baohaiyan18/RecMediaMiddle/actions/workflows/deploy-demo.yml?query=branch%3Amain)
 
 RecMediaMiddle mô phỏng cách vận hành một giàn camera nhiều máy trên Windows, từ gán bàn điều khiển và cân hình đến xuất chương trình và kiểm tra từng recorder đã ghi hay chưa.
 
