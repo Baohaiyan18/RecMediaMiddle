@@ -8,7 +8,8 @@ export default function Panels({studio,camera,act}){
   const target=studio.cameras[p.cam-1]
   const send=(command,value=0)=>act('panel_input',{xc,generation:p.generation,command,value},target)
   return <fieldset key={name} id={xc?'xc':'visca'} tabIndex={-1}><legend>{name} · panel mô phỏng {xc&&'CR-N400'}</legend>
-    <button onClick={()=>act('panel_session',{xc,online:true})}>Gán {name} vào CAM {camera.id}</button>
+    <button aria-describedby={!p.online && target ? 'panel-status-'+i : undefined}
+      onClick={()=>act('panel_session',{xc,online:true})}>Gán {name} vào CAM {camera.id}</button>
     <RouteDetails name={name}>
       <p>Panel mô phỏng · {p.online?'Đã kết nối':'Đã ngắt'} · Phiên {p.generation}</p>
       {target ? <>
@@ -16,10 +17,12 @@ export default function Panels({studio,camera,act}){
         <p>{target.online?'Camera online':'Mất điều khiển'} · Lệnh cuối {p.last}</p>
       </> : <p>Chưa gán CAM</p>}
     </RouteDetails>
-    <div role="status">{!p.online && target && name+' · Đã ngắt · CAM '+p.cam}</div>
+    <div id={'panel-status-'+i} role="status">{!p.online && target && name+' · Đã ngắt · CAM '+p.cam}</div>
     {p.online&&<>
       <button onClick={e=>{
-        e.currentTarget.closest('fieldset').querySelector('button').focus()
+        const assign=e.currentTarget.closest('fieldset').querySelector('button')
+        assign.focus()
+        assign.scrollIntoView({block:'center'})
         act('panel_session',{xc,online:false},target)
       }}>Ngắt {name}</button>
       <p>Panel online · CAM {p.cam} {target.online?'online':'offline'} · {target.serial} · lệnh {p.last}</p>

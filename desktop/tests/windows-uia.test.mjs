@@ -12,30 +12,41 @@ test('UI-05 Windows UI Automation exposes panel, preset and Stop buttons',async 
   await page.getByLabel('Đích 2').press('Space')
   await page.getByRole('button',{name:'Xem trước',exact:true}).press('Enter')
   await page.getByRole('button',{name:'Chỉnh lựa chọn'}).waitFor()
-  await page.getByLabel('Đầy HyperDeck A').press('Space')
-  await page.getByRole('button',{name:'Xem hàng lỗi · HyperDeck A'}).waitFor()
+  for(const deck of ['HyperDeck A','HyperDeck B']){
+    await page.getByLabel('Đầy '+deck).press('Space')
+    await page.getByRole('button',{name:'Xem hàng lỗi · '+deck}).waitFor()
+  }
   await page.getByRole('button',{name:'Stop Canon XC CAM 1'}).focus()
-  const names=JSON.parse(execFileSync('pwsh',['-NoProfile','-Command',`
+  const readNames=type=>JSON.parse(execFileSync('pwsh',['-NoProfile','-Command',`
     $ErrorActionPreference='Stop'
     [Console]::OutputEncoding=[System.Text.Encoding]::UTF8
     Add-Type -AssemblyName UIAutomationClient
     $handle=(Get-Process -Id ${child.pid}).MainWindowHandle
     $window=[System.Windows.Automation.AutomationElement]::FromHandle($handle)
-    $buttons=[System.Windows.Automation.PropertyCondition]::new(
+    $condition=[System.Windows.Automation.PropertyCondition]::new(
       [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-      [System.Windows.Automation.ControlType]::Button)
+      [System.Windows.Automation.ControlType]::${type})
     for($i=0; $i -lt 20; $i++){
-      $items=$window.FindAll([System.Windows.Automation.TreeScope]::Descendants,$buttons)
+      $items=$window.FindAll([System.Windows.Automation.TreeScope]::Descendants,$condition)
       if($items.Count -gt 0){break}
       Start-Sleep -Milliseconds 200
     }
     ConvertTo-Json -Compress -InputObject @($items | ForEach-Object { $_.Current.Name })
   `],{encoding:'utf8',timeout:20000,windowsHide:true}))
+  const names=readNames('Button')
   t.diagnostic(names.length+' Windows UIA buttons')
   assert.ok(names.every(name=>name.trim()))
   for(const name of ['VISCA pan -50','Canon XC focus 50','Stop VISCA CAM 1','Stop Canon XC CAM 1',
     'Lên bước 2','Xuống bước 1','Chỉnh lựa chọn','Xem hàng lỗi · HyperDeck A',
-    'Stop cue CAM 1',...Array.from({length:9},(_,i)=>'Gọi preset 1 trên CAM '+(i+1))]){
+    'Xem hàng lỗi · HyperDeck B','Stop nhóm từ UI','Stop nhóm từ Master',
+    'Stop CAM 1','Stop cue CAM 1',...Array.from({length:9},(_,i)=>'Gọi preset 1 trên CAM '+(i+1))]){
     assert.ok(names.includes(name),name)
   }
+  for(const panel of ['VISCA','Canon XC']){
+    await page.getByRole('button',{name:'Ngắt '+panel}).press('Enter')
+    await page.getByText(panel+' · Đã ngắt · CAM 1').waitFor()
+  }
+  const messages=readNames('Text')
+  for(const panel of ['VISCA','Canon XC']) assert.ok(messages.includes(panel+' · Đã ngắt · CAM 1'))
+  assert.equal(messages.filter(text=>text==='Media đầy').length,2)
 })

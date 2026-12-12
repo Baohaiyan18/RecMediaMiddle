@@ -329,6 +329,7 @@ test('UI-05 Record Center identifies pending devices and supports keyboard readb
    await deck.getByRole('status').filter({hasText:'● REC'}).waitFor()
    const stop=center.getByRole('button',{name:'Stop nhóm từ UI'})
    await stop.focus()
+   assert.equal(await focusedDescription(page),'Stop nhóm áp dụng cho ATEM Master, HyperDeck B')
    assert.ok(await stop.evaluate(e=>document.activeElement===e && e.getBoundingClientRect().top>=0 && e.getBoundingClientRect().bottom<=innerHeight))
    await page.keyboard.press('Enter')
    await deck.getByRole('status').filter({hasText:'Idle'}).waitFor()
@@ -574,6 +575,16 @@ test('WF-P08 keyboard jumps to each failed device without changing transport',as
  assert.equal((await snap()).recorders.operation,0)
 })
 
+async function focusedDescription(page){
+ const session=await page.context().newCDPSession(page)
+ try{
+   const {root}=await session.send('DOM.getDocument')
+   const {nodeId}=await session.send('DOM.querySelector',{nodeId:root.nodeId,selector:':focus'})
+   const {nodes}=await session.send('Accessibility.getPartialAXTree',{nodeId,fetchRelatives:false})
+   return nodes[0].description?.value??''
+ }finally{await session.detach()}
+}
+
 async function checkFocus(button){
  assert.ok(await button.evaluate(e=>{
    const box=e.getBoundingClientRect()
@@ -606,6 +617,7 @@ test('UI-05 group transport keeps keyboard focus on the same source',async t=>{
      const scope=page.getByText(/Stop nhóm áp dụng cho ATEM Master/)
      await scope.waitFor()
      await checkFocus(button('Stop nhóm từ '+source))
+     assert.equal(await focusedDescription(page),await scope.textContent())
      await page.keyboard.press('Enter')
      await scope.waitFor({state:'hidden'})
      await checkFocus(start)
@@ -616,15 +628,22 @@ test('UI-05 group transport keeps keyboard focus on the same source',async t=>{
 })
 
 test('UI-05 disconnecting a panel restores focus and identifies the lost route',async t=>{
- const {page,button}=await bench(t)
+ const {page,button,cam}=await bench(t)
  for(const panel of ['VISCA','Canon XC']){
-   const assign=button('Gán '+panel+' vào CAM 1')
-   await assign.press('Enter')
+   await cam(1)
+   await button('Gán '+panel+' vào CAM 1').press('Enter')
    const disconnect=button('Ngắt '+panel)
+   await disconnect.waitFor()
+   await cam(2)
+   const assign=button('Gán '+panel+' vào CAM 2')
    await disconnect.press('Enter')
    await disconnect.waitFor({state:'hidden'})
    await checkFocus(assign)
    await page.getByRole('status').filter({hasText:panel+' · Đã ngắt · CAM 1'}).waitFor()
+   assert.equal(await focusedDescription(page),panel+' · Đã ngắt · CAM 1')
+   await assign.press('Enter')
+   await disconnect.waitFor()
+   assert.equal(await focusedDescription(page),'')
  }
 })
 
@@ -636,5 +655,9 @@ test('UI-05 recorder live messages identify each failed deck',async t=>{
    await status.filter({hasText:'Media đầy'}).waitFor()
    assert.match(await status.ariaSnapshot(),new RegExp(deck+' .*Media đầy'))
    assert.equal(await status.getAttribute('aria-atomic'),'true')
+ }
+ for(const deck of ['HyperDeck B','HyperDeck A']){
+   await page.getByRole('button',{name:'Xem hàng lỗi · '+deck}).press('Enter')
+   assert.match(await focusedDescription(page),new RegExp(deck+' .*Media đầy'))
  }
 })
