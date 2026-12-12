@@ -18,6 +18,7 @@ fn apply(app: &AppHandle, id: u8, session: u64, action: Action) -> Result<Studio
     let persist = matches!(
         action,
         Action::Arm { .. }
+            | Action::RecordSync { .. }
             | Action::SaveCue { .. }
             | Action::Map { .. }
             | Action::Save { .. }

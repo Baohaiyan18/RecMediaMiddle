@@ -139,6 +139,9 @@ impl Studio {
         Ok(())
     }
     pub(super) fn group(&mut self, on: bool, master: bool) -> Result<(), String> {
+        if master && !self.lab.settings.master_to_group {
+            return Err("Đồng bộ từ Master đang tắt".into());
+        }
         if master && !self.lab.switcher {
             return Err("ATEM mất kết nối".into());
         }
@@ -147,11 +150,20 @@ impl Studio {
                 return Err("Dừng nhóm hiện tại trước".into());
             }
             self.recorders.members = self.lab.settings.armed.clone();
-            self.recorders.members.insert(MASTER.into());
+            if master || self.lab.settings.ui_to_master {
+                self.recorders.members.insert(MASTER.into());
+            } else {
+                self.recorders.members.remove(MASTER);
+            }
         }
         let targets = self.recorders.members.clone();
         if targets.is_empty() {
-            return Err("Chưa có nhóm ghi".into());
+            return Err(if on {
+                "Chưa chọn đích ghi"
+            } else {
+                "Chưa có nhóm ghi"
+            }
+            .into());
         }
         self.recorders.master = master;
         self.recorders.operation = self.revision + 1;
@@ -178,6 +190,28 @@ impl Studio {
 mod tests {
     use super::*;
     use crate::studio::lab::Action;
+
+    #[test]
+    fn sync_settings_preserve_legacy_defaults_and_guard_both_directions() {
+        use crate::studio::lab::Settings;
+        let mut s = Studio::default();
+        let mut old = serde_json::to_value(Settings::default()).unwrap();
+        old.as_object_mut().unwrap().remove("ui_to_master");
+        old.as_object_mut().unwrap().remove("master_to_group");
+        s.lab.settings = serde_json::from_value(old).unwrap();
+        assert!(s.lab.settings.ui_to_master && s.lab.settings.master_to_group);
+        s.lab.settings.ui_to_master = false;
+        assert!(s.group(true, false).is_err());
+        s.lab.settings.armed.insert("HyperDeck B".into());
+        s.group(true, false).unwrap();
+        assert!(!s.recorders.devices.contains_key(MASTER));
+        s.lab.settings.master_to_group = false;
+        assert!(s.group(false, true).is_err());
+        assert!(s.recorders.devices["HyperDeck B"].recording);
+        s.group(false, false).unwrap();
+        assert!(s.group(true, true).is_err());
+        assert!(s.recorders.members.is_empty());
+    }
 
     #[test]
     fn media_exhaustion_stops_only_that_camera() {

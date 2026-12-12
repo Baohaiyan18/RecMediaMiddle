@@ -14,7 +14,15 @@ export default function Automations({camera,studio,act}) {
   const run=camera.cue
   const stop=useRef(null)
   const stored=studio.lab.settings.cues[camera.id+'/'+bank]
+  const savedCue=stored && Object.keys(cue).every(k=>JSON.stringify(stored[k])===JSON.stringify(cue[k]))
+  const step=run?.bank===bank && cue.kind==='sequence' && JSON.stringify(run.cue.slots)===JSON.stringify(cue.slots) ? run.step : 0
   const missing=[]
+  if(savedCue && !run && cue.kind==='sequence'){
+    if(camera.iris_auto) missing.push('Iris khóa Auto')
+    for(const slot of new Set(cue.slots)){
+      if(!studio.lab.settings.slots[camera.id+'/'+slot]) missing.push('Slot '+slot+' trống')
+    }
+  }
   if(!camera.online) missing.push('Mất kết nối')
   if(cue.kind!=='zoom'){
     if(!camera.apcr_lan) missing.push('Cần kết nối LAN APC-R')
@@ -39,8 +47,8 @@ export default function Automations({camera,studio,act}) {
       {cue.slots.length>1 && cue.slots.length<=64 && <table>
         <caption>Thứ tự trong bank {bank}</caption>
         <thead><tr><th>Bước</th><th>Slot</th><th>Đổi thứ tự</th></tr></thead>
-        <tbody>{cue.slots.map((slot,i)=><tr key={i}>
-          <th scope="row">{i+1}</th><td>{slot||'—'}</td>
+        <tbody>{cue.slots.map((slot,i)=><tr key={i} aria-current={step===i+1?'step':undefined}>
+          <th scope="row">{i+1}</th><td>{slot||'—'} {step===i+1&&<strong>Đang chạy</strong>}</td>
           <td><button disabled={!i} aria-label={'Lên bước '+(i+1)} onClick={()=>move(i,i-1)}>↑ Lên</button>
           <button disabled={i===cue.slots.length-1} aria-label={'Xuống bước '+(i+1)} onClick={()=>move(i,i+1)}>↓ Xuống</button></td>
         </tr>)}</tbody>
@@ -52,7 +60,7 @@ export default function Automations({camera,studio,act}) {
       {['Pan','Tilt','Roll','Zoom'].map((axis,i)=><label key={axis}><input type="checkbox" checked={cue.axes[i]} onChange={()=>set({...cue,axes:cue.axes.map((v,j)=>i===j?!v:v)})}/>{axis}</label>)}</>}
     <button onClick={()=>act('motor',{online:!camera.motor})}>{camera.motor?'Tháo':'Gắn'} zoom motor</button>
     <button onClick={()=>act('save_cue',{cue,bank})}>Lưu cue</button>
-    <button disabled={!!run || !stored || Object.keys(cue).some(k=>JSON.stringify(stored[k])!==JSON.stringify(cue[k]))}
+    <button disabled={!!run || !savedCue}
       aria-disabled={missing.length?true:undefined} aria-describedby={missing.length?'cue-requirements':undefined}
       onBlur={e=>{if(e.currentTarget.disabled) stop.current.focus()}} onClick={()=>{if(!missing.length) act('start_cue',{bank})}}>Start cue</button>
     {!!missing.length&&<span id="cue-requirements" role="alert">CAM {camera.id} · {missing.join(' · ')}</span>}

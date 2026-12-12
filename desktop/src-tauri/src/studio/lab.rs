@@ -32,8 +32,16 @@ pub struct Mapping {
     pub button_slot: u8,
 }
 
+fn sync_enabled() -> bool {
+    true
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Settings {
+    #[serde(default = "sync_enabled")]
+    pub ui_to_master: bool,
+    #[serde(default = "sync_enabled")]
+    pub master_to_group: bool,
     #[serde(default)]
     pub swapped: bool,
     #[serde(default)]
@@ -47,6 +55,8 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             armed: Default::default(),
+            ui_to_master: true,
+            master_to_group: true,
             mappings: [Mapping {
                 cam: 1,
                 master: false,
@@ -104,6 +114,10 @@ pub enum Action {
     },
     Arm {
         serial: String,
+        on: bool,
+    },
+    RecordSync {
+        from_master: bool,
         on: bool,
     },
     Group {
@@ -507,6 +521,13 @@ impl Studio {
                     self.lab.settings.armed.insert(serial);
                 } else {
                     self.lab.settings.armed.remove(&serial);
+                }
+            }
+            Action::RecordSync { from_master, on } => {
+                if from_master {
+                    self.lab.settings.master_to_group = on;
+                } else {
+                    self.lab.settings.ui_to_master = on;
                 }
             }
             Action::Group { on, master } => self.group(on, master)?,

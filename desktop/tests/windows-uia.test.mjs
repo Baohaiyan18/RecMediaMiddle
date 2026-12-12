@@ -36,6 +36,8 @@ test('UI-05 Windows UI Automation exposes panel, preset and Stop buttons',async 
   const names=readNames('Button')
   t.diagnostic(names.length+' Windows UIA buttons')
   assert.ok(names.every(name=>name.trim()))
+  const checks=readNames('CheckBox')
+  for(const name of ['UI → ATEM Master','ATEM Master → nhóm']) assert.ok(checks.includes(name),name)
   for(const name of ['VISCA pan -50','Canon XC focus 50','Stop VISCA CAM 1','Stop Canon XC CAM 1',
     'Lên bước 2','Xuống bước 1','Chỉnh lựa chọn','Xem hàng lỗi · HyperDeck A',
     'Xem hàng lỗi · HyperDeck B','Stop nhóm từ UI','Stop nhóm từ Master',

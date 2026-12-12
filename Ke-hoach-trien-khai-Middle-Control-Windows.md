@@ -183,12 +183,22 @@ Trên bản `4c83d3d`, hai ca kiểm thử thất bại khi nguồn đổi iris 
 - [x] **WF-P06, UI-05 · nguồn thay đổi.** Kiểm khóa Áp dụng khi đổi iris hoặc bật Iris Auto, khóa Thử lại khi đổi shutter nguồn, kiểm mô tả lý do tại nút và giá trị đích sau Enter. Gửi trực tiếp yêu cầu theo bản xem trước cũ để kiểm lõi từ chối.
 - [x] **UI-05 · Stop với hình gần trắng và gần đen trên WebView2.** [Kiểm thử Multi View](./desktop/tests/views.test.mjs) dùng 9 nguồn JPEG qua HTTP cục bộ ở 480 × 560, DPR giả lập 1 / 1,5 / 2. Lần lượt cho CAM 1 và CAM 2 pan 50%, Tab từ Recall tới Stop, kiểm viền focus, vị trí và vùng bấm. Sau Enter, tốc độ về 0, trục được nhả, REC vẫn bật và cả 9 ô còn đúng hình. Scale Windows và màn hình khác DPI vẫn chờ kiểm thực tế.
 
+### WF-P04 và WF-P08 · bước preset và hai chiều đồng bộ REC · 12/12/2026
+
+Kết quả cuối đạt 17/17 test Rust, 47/47 test desktop và 1/1 [Windows UI Automation](./desktop/tests/windows-uia.test.mjs) với 138 nút và tên hai công tắc REC. Test mở lại ứng dụng chờ xác nhận Arm trước Start. Test Video Output gửi Esc ở sự kiện nhấn phím và kiểm cửa sổ đã đóng cùng trạng thái mất phản hồi trên trạm.
+
+Trên bản `5d840c7`, WebView2 thiếu công tắc đồng bộ REC và không mô tả slot trống tại nút Start cue. Sau sửa, kiểm trên EXE Tauri debug x64 với SHA-256 `CF7CB3DB2639F8A5DD3FC725F90E074E03F065C2A1990BC125FC191CDE51AA99`. Bản này dùng thiết bị mô phỏng. GNU ld vẫn cảnh báo trùng manifest.
+
+- [x] **WF-P04, UI-03 và UI-05 · Preset Sequence.** [Test bàn phím](./desktop/tests/pro.test.mjs) nhập 1,2,1 trên CAM 1. Start nêu mỗi slot trống một lần, Enter không chạy cue. Sau khi lưu cả hai slot, bật Iris Auto làm khóa Start và hiện lý do. Tắt Auto rồi Start, kiểm dấu “Đang chạy” và `aria-current` chuyển từ bước 1 sang 2, đổi bank không đánh dấu nhầm, Stop dừng đúng CAM.
+- [x] **WF-P08, UI-04 và UI-05 · phạm vi ghi nhóm.** [Test WebView2](./desktop/tests/pro.test.mjs) kiểm cả bốn tổ hợp công tắc. Tắt UI → ATEM Master, UI chỉ ghi HyperDeck A đã arm. Khi bật ATEM Master → nhóm, Start từ Master gồm cả hai máy. Kiểm mô tả khi focus, khóa Start nếu không có đích, khóa lệnh nhóm từ Master khi tắt chiều này và Stop từ UI theo danh sách đã chốt dù đổi arm hoặc đồng bộ. Khi hết đích, focus trở về thông báo hướng dẫn.
+- [x] **P08 · lưu tùy chọn mô phỏng.** [Test Rust](./desktop/src-tauri/src/studio/recorder.rs) kiểm cấu hình cũ thiếu hai trường vẫn bật cả hai chiều và lõi chặn lệnh sai phạm vi. Đóng ứng dụng khi đang ghi rồi mở lại với cùng thư mục cấu hình, kiểm cả hai công tắc vẫn tắt, HyperDeck A còn arm và không tự ghi lại.
+
 ### Các ca còn chờ
 
 - [ ] **F09 và nghiệm thu P01/P05.** Còn profile camera thật, đối chiếu OSD với thiết bị, 4/9 feed lab và chuyển động thật.
 - [ ] **P03, P07, P09 và UI-06.** Còn endpoint giao thức thật, discovery, ONVIF, RC-IP300/1000, đối chiếu HDMI, SDI UltraStudio và thử RTSP trên OBS/panel qua LAN với hình chuyển động, đo trễ và ngắt đầu nhận thật.
 - [ ] **P02, P04, P06, P08 và UI-03 đến UI-04 trên thiết bị.** Còn adapter và readback thật, log chuyển động, profile/hiệu chuẩn, dung lượng và clip ghi. Các ca AT-P vẫn mở.
-- [ ] **UI-05 · chờ nghe bằng trình đọc màn hình.** Windows đã nhận tai nghe TWS. Cần nghe lý do khóa Start cue, phạm vi Start và Stop nhóm, tên panel và CAM khi mất kết nối, tên từng HyperDeck khi cả hai báo đầy, lý do lỗi và giá trị đọc lại sau khi thử lại từng trường.
+- [ ] **UI-05 · chờ nghe bằng trình đọc màn hình.** Windows đã nhận tai nghe TWS. Cần nghe lý do khóa Start cue (gồm slot trống và Iris Auto), bước đang chạy, tên hai công tắc REC, phạm vi Start và Stop nhóm, tên panel và CAM khi mất kết nối, tên từng HyperDeck khi cả hai báo đầy, lý do lỗi và giá trị đọc lại sau khi thử lại từng trường.
 - [ ] **UI-05 · chờ màn hình thật.** Kiểm focus và Stop với video sáng/tối ở Windows scale 100%, 150%, 200% và khi di chuyển giữa hai màn hình khác DPI.
 - [ ] **Đợt 6 · chờ mẫu 4.2.0.** Xác minh định dạng, xây đường nhập và thử nhập lại, xử lý trùng, lỗi giữa chừng và kiểm cấu hình sau nâng cấp theo mục 8.
 - [ ] **Đợt 6 · chờ thiết bị.** Diễn tập thiết bị và clip, hồi quy F01–F09 khi tắt Pro (gồm F06).
