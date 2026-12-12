@@ -228,6 +228,7 @@ fn main() {
             output_display,
             open_monitor,
             lab_action,
+            studio::video::video_frame,
             companion::open_companion
         ])
         .run(tauri::generate_context!())

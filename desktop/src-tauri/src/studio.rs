@@ -5,6 +5,7 @@ pub mod lab;
 pub mod panel;
 pub mod recorder;
 pub mod shading;
+pub mod video;
 
 #[derive(Clone, Serialize)]
 struct CameraProfile {
@@ -53,6 +54,8 @@ pub struct Camera {
     shutter: u16,
     recording: bool,
     video: bool,
+    #[serde(skip)]
+    receiver: Option<video::Receiver>,
     feed: Option<(String, bool)>,
 }
 
@@ -142,6 +145,7 @@ impl Default for Studio {
                         "192.0.2.19",
                     ][usize::from(id - 1)],
                     video: true,
+                    receiver: None,
                     feed: None,
                     session: 1,
                     online: true,

@@ -134,6 +134,12 @@ impl Studio {
     pub fn tick(&mut self, now: Instant) -> bool {
         let mut changed = false;
         for c in &mut self.cameras {
+            if c.receiver
+                .as_ref()
+                .is_some_and(|r| !c.video || now.duration_since(r.last_view).as_secs() >= 2)
+            {
+                c.receiver = None;
+            }
             let Some(run) = &mut c.cue else { continue };
             changed = true;
             let ms = now.duration_since(run.start).as_millis() as u64;

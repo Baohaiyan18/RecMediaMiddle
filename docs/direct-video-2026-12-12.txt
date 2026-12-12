@@ -1,0 +1,67 @@
+Windows x64 · 12/12/2026 · bản debug từ 8ca38c8 cùng thay đổi nhận video trực tiếp
+FFmpeg 9.1 essentials, MediaMTX v1.22.1 trên PATH, không đóng gói hai công cụ này.
+Rust GNU x86_64 1.100.1, Node 24.22.1. Chạy từ desktop/.
+cargo fmt --manifest-path src-tauri/Cargo.toml -- --check    đạt
+cargo test --manifest-path src-tauri/Cargo.toml --locked     14/14
+npm run tauri build -- --debug --bundles nsis               1 bundle
+GNU ld cảnh báo .rsrc merge failure: multiple non-default manifests
+NSIS SHA-256 DF3575063A158B2C6D6ADC34695B527A64A63B493569E92BC0760F44BC832D63
+EXE chạy test và EXE trích bằng 7-Zip từ NSIS cùng SHA-256
+4BA9121F55005D79083E76FBBBACBEAE217EBA7B39E85EC388D8F30E05362F5E
+
+node --test tests/rollback.mjs                               1/1
+MIDDLE_CONTROL_EXE là EXE trên. MIDDLE_CONTROL_PREVIOUS_EXE dùng EXE từ lượt trước
+806C7171DE35CD4162F6C20132985741D775B4EE6758465A895546509AD267DD
+simulation-v1.json, iris 7 → 9 → phục hồi từng byte → bản trước recall 7.
+Chưa cài trên máy sạch hoặc hạ phiên bản bằng bộ cài.
+
+npm run test:desktop
+✔ Master, Fixed ID, reconnect and explicit takeover (4443.533ms)
+✔ camera pairing, tally, controllers, persistent presets and TCP feedback · Pro true (6572.1442ms)
+✔ camera pairing, tally, controllers, persistent presets and TCP feedback · Pro false (6479.5791ms)
+✔ Companion cue start/stop, saved banks and arm without automatic restart (3097.289ms)
+✔ Pro off blocks privileged routes and preserves saved Pro settings (4698.9379ms)
+✔ Overview routes delayed replies, recovers after reload and rejects a stale session (14590.2903ms)
+✔ UI-03 independent cues, conflict and keyboard Stop (2371.0309ms)
+✔ Link readback and copy preview reject stale source, skip auto iris (3277.5785ms)
+✔ Record Center preserves membership across reload and queries lost reply (1902.4796ms)
+✔ UI-06 panel details track the assigned CAM and restore keyboard focus (1895.674ms)
+✔ Output follows active CAM, locks and recovers after video loss (6350.3206ms)
+✔ Panel retarget stops old CAM and keeps independent feedback (1903.3668ms)
+✔ JPEG polling receives, disconnects and recovers on HTTP (5123.7711ms)
+✔ MJPEG receives, disconnects and recovers on HTTP (5034.8462ms)
+✔ Narrow layout keeps controls and Stop within viewport at three scales (1745.9553ms)
+✔ UI-04 retry after reconnect is restricted to one field (1627.8211ms)
+✔ HTTP 4/9 sources, isolated recovery, UI-05 labels and OSD pixels (6688.1227ms)
+✔ Pro off · Live View, OSD, tally and recovery (5780.6141ms)
+✔ Live View, tile routing, independent video loss and UI-02 (27516.5622ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 112582.1923
+
+node --test tests/transports.mjs (trích kết quả, bỏ stderr của nguồn bị ngắt)
+✔ Only explicit media sources, no credentials or listener options (1.1876ms)
+✔ desktop udp · receive red, lose video, change iris and recover blue (8889.5183ms)
+✔ desktop rtp · receive red, lose video, change iris and recover blue (8044.8376ms)
+✔ desktop srt · receive red, lose video, change iris and recover blue (7744.7093ms)
+✔ desktop rtsp · receive red, lose video, change iris and recover blue (8895.0422ms)
+✔ bridge udp · receive red, lose video, change iris and recover blue (7227.97ms)
+✔ bridge rtp · receive red, lose video, change iris and recover blue (8057.5256ms)
+✔ bridge srt · receive red, lose video, change iris and recover blue (6914.7851ms)
+✔ bridge rtsp · receive red, lose video, change iris and recover blue (8868.762ms)
+✔ Missing FFmpeg reports recovery steps and SIM still works (1804.7525ms)
+✔ Closing desktop releases the waiting UDP listener (1793.7155ms)
+✔ Direct UDP grids preserve CAM identity and isolate loss (8627.0572ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 77192.0026

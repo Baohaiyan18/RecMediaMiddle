@@ -36,13 +36,19 @@ function overlay(ctx, width, height, { focus, zebra, lut, scope }) {
 
 const contrast = Uint8ClampedArray.from({ length: 256 }, (_, y) => (y-128)*1.25+128)
 
+function transport(url) {
+  return url?.match(/^(rtsp|srt|rtp|udp):/i)?.[1].toUpperCase()
+}
+
 function Feed({ camera, profile, effects, refresh, playout }) {
   const canvas = useRef(null)
   const options = useRef(effects)
   options.current = effects
   const [stats, report] = useState(null)
   const [failed, fail] = useState(false)
-  const { serial, video } = camera
+  const { serial, video, id, session } = camera
+  const [error,setError]=useState('')
+  const source=transport(camera.feed?.[0]) && camera.feed[0]
   const feed=camera.feed?encodeURIComponent(JSON.stringify(camera.feed)):''
   const status=!video || failed ? 'Mất hình' : stats ? 'Đang hiển thị' : 'Đang nhận hình'
   useEffect(()=>{
@@ -60,6 +66,7 @@ function Feed({ camera, profile, effects, refresh, playout }) {
   useEffect(() => {
     fail(false)
     report(null)
+    setError('')
     if (!video) return
     // WebView2 can retain an unresponsive named worker after a reload.
     // Share its replacement with other windows, retrying only once per subscription.
@@ -80,7 +87,27 @@ function Feed({ camera, profile, effects, refresh, playout }) {
       worker.port.postMessage('close')
       worker.port.close()
     }
-    connect(epoch)
+    let stopped=false, timer, skipped=0
+    async function poll(after) {
+      try {
+        const bytes=await invoke('video_frame',{id,session,source,after})
+        if(stopped)return
+        if(bytes.byteLength) {
+          const number=new DataView(bytes).getUint32(0,true)
+          const bitmap=await createImageBitmap(new Blob([new Uint8Array(bytes,4)],{type:'image/jpeg'}),
+            {resizeWidth:ctx.canvas.width,resizeHeight:ctx.canvas.height})
+          if(stopped){bitmap.close();return}
+          if(after)skipped+=Math.max(0,number-after-1)
+          paint({data:{bitmap,number,timestamp:Date.now(),dropped:skipped}})
+          after=number
+        }
+        timer=setTimeout(()=>poll(after),20)
+      } catch(e) {
+        if(!stopped){setError(String(e));fail(true)}
+      }
+    }
+    if(source)poll(0)
+    else connect(epoch)
     const watchdog = setInterval(() => {
       if (performance.now()-last <= 2000) return
       fail(true)
@@ -109,21 +136,24 @@ function Feed({ camera, profile, effects, refresh, playout }) {
         report({ number, timestamp, dropped, fps })
       } finally {
         bitmap.close()
-        worker.port.postMessage('ready')
+        worker?.port.postMessage('ready')
       }
     }
     function close() {
+      stopped=true
+      clearTimeout(timer)
       clearInterval(watchdog)
-      disconnect()
+      if(worker)disconnect()
     }
     window.addEventListener('pagehide', close, { once:true })
     return () => { window.removeEventListener('pagehide', close); close() }
-  }, [serial, video, profile, refresh, feed])
+  }, [serial, video, profile, refresh, feed, id, session, source])
   return <>
     <div className="picture">
       {video && <canvas ref={canvas} width={profile*16/9} height={profile} hidden={failed}/>}
       {(!video || failed) && <strong>Mất hình</strong>}
     </div>
+    {error && <p role="alert">{error}</p>}
     <output data-frame={stats?.number}>{stats
       ? `#${stats.number} · ${new Date(stats.timestamp).toISOString().slice(11,23)} UTC · ${video && !failed ? stats.fps : 0} FPS · Rơi ${stats.dropped}`
       : video && !failed ? 'Đang nhận hình…' : 'Chưa có frame'}</output>
@@ -166,10 +196,10 @@ function Tile({ studio, camera, active, select, assign }) {
     </footer>
     {error && <p role="alert">{error}</p>}
     <details><summary>Nguồn và OSD</summary><div>
-      <small>{camera.model} · {camera.serial} · {camera.feed?(camera.feed[1]?'MJPEG':'JPEG'):'SIM'}</small>
-      <input aria-label="URL video" type="url" placeholder="HTTP(S) · cần CORS" value={url} onChange={e=>setUrl(e.target.value)}/>
-      <label><input type="checkbox" checked={mjpeg} onChange={()=>setMjpeg(!mjpeg)}/>MJPEG</label>
-      <button disabled={!url} onClick={()=>send({type:'feed',url,mjpeg})}>Nhận HTTP</button>
+      <small>{camera.model} · {camera.serial} · {camera.feed?transport(camera.feed[0]) || (camera.feed[1]?'MJPEG':'JPEG'):'SIM'}</small>
+      <input aria-label="URL video" type="url" placeholder="HTTP(S), RTSP, SRT, RTP, UDP" value={url} onChange={e=>setUrl(e.target.value)}/>
+      <label><input type="checkbox" disabled={!!transport(url)} checked={mjpeg} onChange={()=>setMjpeg(!mjpeg)}/>MJPEG</label>
+      <button disabled={!url} onClick={()=>send({type:'feed',url,mjpeg})}>Nhận {transport(url)||'HTTP'}</button>
       <button onClick={()=>send({type:'feed',url:'',mjpeg:false})}>Nguồn SIM</button>
       {assign && <select aria-label="Nguồn" value={id} onChange={e => assign(+e.target.value)}>
         {studio.cameras.map(c => <option key={c.id} value={c.id}>CAM {c.id}</option>)}
@@ -244,12 +274,12 @@ export function OutputControls({selected,studio}){
     <button onClick={refresh}>Quét màn hình</button>
     <button disabled={!display} onClick={()=>{report('');invoke('open_output',{display}).catch(e=>report('CAM '+id+' → '+display+' · '+e))}}>Xuất toàn màn hình</button>
     <RouteDetails name="Video Output">
-      <p>Nguồn chọn · CAM {id} · {camera.serial} · {camera.feed?new URL(camera.feed[0]).origin:'Mô phỏng'}</p>
+      <p>Nguồn chọn · CAM {id} · {camera.serial} · {camera.feed?transport(camera.feed[0]) || new URL(camera.feed[0]).origin:'Mô phỏng'}</p>
       <p>Đích chọn · {display||'Không có màn hình'}</p>
       <p role="status">{output?'Cửa sổ xuất · CAM '+output.id+' → '+output.screen+' · '+output.status:'Chưa nhận phản hồi từ cửa sổ xuất'}</p>
       {error&&<p role="alert">{error}</p>}
     </RouteDetails>
-    <p>CAM {id} · {camera.video?(camera.feed?'Nguồn HTTP':'Nguồn mô phỏng · 25 FPS mục tiêu'):'Mất hình'}</p>
+    <p>CAM {id} · {camera.video?(camera.feed?transport(camera.feed[0]) || 'Nguồn HTTP':'Nguồn mô phỏng · 25 FPS mục tiêu'):'Mất hình'}</p>
     {error&&<p role="alert">{error}</p>}
   </fieldset>
 }

@@ -73,7 +73,15 @@ NSIS debug x64 trên máy phát triển. Đạt 13 test Rust, 19 ca desktop, 5 c
 - [x] **Mục 7 · đo tải mô phỏng 4/9 ô.** Hai controller giữ pan và zoom, cue và panel hoạt động, ghi nhóm và xuất CAM 1 trên Windows. Sau 2 giây làm nóng, lấy 8 mẫu GPU. CPU 2,06/4,39%, GPU trung bình 3,97/7,32%. Từng ô và cửa sổ xuất tăng 257/249 số thứ tự frame trong khoảng theo dõi. Tại lần đọc cuối, lưới 4 đạt 25 FPS, lưới 9 đạt 24–25 FPS, bộ đếm rơi đều 0. Nối hình đến khi test thấy frame xuất mất 124/115 ms. [Số liệu và trạng thái từng bước](./docs/load-4-9-2026-12-12.jsonl). Chờ ngưỡng PO, đo VRAM, p95 lệnh và trễ tại đầu nhận thật.
 - [x] **Mục 8.6 · kiểm lại cấu hình với bản trước 7e1924a.** Mở slot iris 7, lưu 9 ở bản mới, phục hồi khớp từng byte, bản trước recall lại được 7. Phạm vi là simulation-v1.json.
 
-- [ ] **F09 và nghiệm thu P01/P05.** Còn tích hợp trực tiếp các transport vào ứng dụng, profile camera thật, đối chiếu OSD với thiết bị, 4/9 feed lab và chuyển động thật.
+### Nhận video trực tiếp trong ứng dụng Windows · 12/12/2026
+
+- [x] **F09 · tích hợp RTSP/TCP, SRT listener, RTP và UDP vào Live View.** Tắt Pro, nhập URL trực tiếp trong ứng dụng, dùng FFmpeg ngoài bộ cài. Với từng nguồn H.264 320 × 180, 25 FPS trên loopback, kiểm pixel đỏ, ngắt nguồn, báo mất hình, đổi iris mô phỏng lên 9, phát lại và kiểm pixel xanh. Đã chạy lại cả bốn ca qua cầu nối HTTP cũ cùng các ca MJPEG và JPEG polling.
+- [x] **P01 · 4/9 nguồn UDP cục bộ.** Chạy các máy phát MPEG-TS 320 × 180, 10 FPS với mức xám khác nhau. Đối chiếu pixel theo CAM ở cả hai lưới. Trong lưới 9, dừng CAM 1, kiểm tám ô còn lại tiếp tục tăng số frame, phát lại CAM 1 với mức xám mới và đối chiếu lại cả chín ô.
+- [x] **Mục 8.5 · hai ca lỗi trên máy phát triển.** Trỏ tới FFmpeg không tồn tại, kiểm thông báo hướng dẫn và trở về SIM có frame. Đóng cưỡng bức ứng dụng khi FFmpeg chờ UDP, kiểm cổng đang bận được giải phóng.
+
+[Kiểm thử video](./desktop/tests/transports.mjs) · [Lệnh, kết quả và SHA-256](./docs/direct-video-2026-12-12.txt) · [Cách nhập URL](./README.md#nhận-video-qua-ffmpeg-ngoài-bộ-cài)
+
+- [ ] **F09 và nghiệm thu P01/P05.** Còn profile camera thật, đối chiếu OSD với thiết bị, 4/9 feed lab và chuyển động thật.
 - [ ] **P03, P07, P09 và UI-06.** Còn endpoint giao thức thật, discovery, ONVIF, RC-IP300/1000, đối chiếu HDMI, SDI UltraStudio, dịch vụ RTSP và ngắt đầu nhận.
 - [ ] **P02, P04, P06, P08 và UI-03 đến UI-05 trên thiết bị.** Còn adapter và readback thật, log chuyển động, profile/hiệu chuẩn, dung lượng và clip ghi, trình đọc màn hình, nền sáng/tối và DPI vật lý. Các ca AT-P vẫn mở.
 - [ ] **Đợt 6.** Còn mẫu và đường nhập 4.2.0, diễn tập thiết bị và clip, hồi quy F01–F09 trên thiết bị khi tắt Pro (gồm F06), máy sạch, kiểm phát hành và quay lại bộ cài cũ.

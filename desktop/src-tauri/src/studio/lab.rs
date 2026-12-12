@@ -519,18 +519,12 @@ impl Studio {
             Action::Query { serial } => self.query(&serial)?,
             Action::Feed { url, mjpeg } => {
                 let c = self.camera(id, session)?;
+                c.receiver = None;
                 if url.is_empty() {
                     c.feed = None;
                 } else {
-                    let parsed = tauri::Url::parse(&url).map_err(|_| "URL không hợp lệ")?;
-                    if !matches!(parsed.scheme(), "http" | "https")
-                        || !parsed.username().is_empty()
-                        || parsed.password().is_some()
-                        || url.len() > 2048
-                    {
-                        return Err("Dùng HTTP(S) không kèm tài khoản".into());
-                    }
-                    c.feed = Some((url, mjpeg));
+                    let direct = !super::video::input(&url)?.is_empty();
+                    c.feed = Some((url, !direct && mjpeg));
                 }
             }
             Action::Video { on } => self.camera(id, session)?.video = on,

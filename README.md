@@ -52,7 +52,14 @@ Trong PowerShell, đặt `$env:MIDDLE_CONTROL_PRO='0'` trước khi mở EXE. Đ
 
 ### Nhận video qua FFmpeg ngoài bộ cài
 
-Từ `desktop/`, chạy một lệnh cho mỗi nguồn tin cậy. Dùng Node 24 và FFmpeg có hỗ trợ giao thức cần thử trong PATH hoặc đặt `MIDDLE_FFMPEG` trỏ tới ffmpeg.exe. Các ví dụ dưới dùng địa chỉ loopback, không kèm tài khoản.
+**Nhận trực tiếp trong ứng dụng.** Cài FFmpeg có hỗ trợ giao thức cần dùng vào PATH hoặc đặt `$env:MIDDLE_FFMPEG` trỏ tới đường dẫn đầy đủ của ffmpeg.exe trước khi mở EXE. Trong **Live View → Nguồn và OSD → URL video**, nhập một URL bên dưới rồi bấm **Nhận RTSP**, **Nhận SRT**, **Nhận RTP** hoặc **Nhận UDP**. Nút đổi theo URL. Có thể dùng khi tắt Pro. Chỉ nhập nguồn tin cậy, không kèm tài khoản hoặc token vì URL xuất hiện trong snapshot Companion.
+
+- `rtsp://127.0.0.1:8554/live` nhận từ máy phát qua TCP.
+- `srt://127.0.0.1:6000`, `rtp://127.0.0.1:6002` và `udp://127.0.0.1:6004` dùng IPv4 và cổng của trạm nhận MPEG-TS. Mở Live View trước khi phát. SRT dùng caller ở máy phát. RTP dùng payload 33 và cần chừa cổng kế tiếp cho RTCP.
+
+Ứng dụng chạy FFmpeg cho mỗi CAM đang xem, chuyển hình sang JPEG 640 × 360 và dùng chung khung mới nhất giữa các cửa sổ. Profile 320 × 180 thu nhỏ tại giao diện. Khi mất hình, ứng dụng thử nối lại. Nếu báo thiếu FFmpeg, kiểm tra đường dẫn, khởi động lại ứng dụng sau khi đổi biến môi trường hoặc chọn **Nguồn SIM**.
+
+**Dùng cầu nối HTTP riêng nếu cần.** Từ `desktop/`, dùng Node 24 chạy một lệnh cho mỗi nguồn.
 
 ```powershell
 node media-bridge.mjs rtsp://127.0.0.1:8554/live
@@ -61,9 +68,9 @@ node media-bridge.mjs rtp://127.0.0.1:6002
 node media-bridge.mjs udp://127.0.0.1:6004
 ```
 
-Dán URL HTTP nội bộ mà lệnh in ra vào **Nguồn và OSD → URL video**, chọn **MJPEG** rồi bấm **Nhận HTTP**. Chỉ chia sẻ URL với người được phép xem hình vì URL có trong snapshot Companion. FFmpeg bắt đầu nhận khi có người xem. Với RTSP, dùng URL máy phát qua TCP. Với ba giao thức còn lại, nhập IPv4 và cổng nhận của trạm, mở Live View trước khi phát MPEG-TS tới cổng đó. SRT dùng caller ở máy phát, RTP dùng payload 33 và cần chừa cổng kế tiếp cho RTCP. Nhấn Ctrl+C để dừng cầu nối.
+Dán URL HTTP nội bộ mà lệnh in ra vào **Nguồn và OSD → URL video**, chọn **MJPEG** rồi bấm **Nhận HTTP**. Chỉ chia sẻ URL với người được phép xem hình vì URL có trong snapshot Companion. FFmpeg bắt đầu nhận khi có người xem. Nhấn Ctrl+C để dừng cầu nối.
 
-Chạy `node --test tests/transports.mjs` với FFmpeg có libx264 và MediaMTX trong PATH hoặc đặt `MIDDLE_MEDIAMTX` trỏ tới mediamtx.exe. Cần cổng loopback 25800, 25802–25805. Khi cố ý dừng nguồn, FFmpeg có thể báo RTSP 404 hoặc thiếu dữ liệu H.264 cho tới khung khóa tiếp theo.
+Chạy `node --test tests/transports.mjs` với FFmpeg có libx264 và MediaMTX trong PATH hoặc đặt `MIDDLE_MEDIAMTX` trỏ tới mediamtx.exe. Cần cổng loopback 25800, 25802–25806 và 25810–25818. Khi cố ý dừng nguồn, FFmpeg có thể báo RTSP 404 hoặc thiếu dữ liệu H.264 cho tới khung khóa tiếp theo.
 
 ### Diễn tập và phục hồi cấu hình mô phỏng
 
