@@ -1,4 +1,5 @@
 import React from 'react'
+import RouteDetails from './RouteDetails'
 
 export default function Panels({studio,camera,act}){
  return studio.panels.map((p,i)=>{
@@ -8,6 +9,13 @@ export default function Panels({studio,camera,act}){
   const send=(command,value=0)=>act('panel_input',{xc,generation:p.generation,command,value},target)
   return <fieldset key={name}><legend>{name} · panel mô phỏng {xc&&'CR-N400'}</legend>
     <button onClick={()=>act('panel_session',{xc,online:true})}>Gán {name} vào CAM {camera.id}</button>
+    <RouteDetails name={name}>
+      <p>Panel mô phỏng · {p.online?'Đã kết nối':'Đã ngắt'} · Phiên {p.generation}</p>
+      {target ? <>
+        <p>{p.online?'Đích':'Đích cuối'} · CAM {target.id} · {target.serial} · {target.endpoint}</p>
+        <p>{target.online?'Camera online':'Mất điều khiển'} · Lệnh cuối {p.last}</p>
+      </> : <p>Chưa gán CAM</p>}
+    </RouteDetails>
     {p.online&&<>
       <button onClick={()=>act('panel_session',{xc,online:false},target)}>Ngắt {name}</button>
       <p>Panel online · CAM {p.cam} {target.online?'online':'offline'} · {target.serial} · lệnh {p.last}</p>

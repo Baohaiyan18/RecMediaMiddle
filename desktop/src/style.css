@@ -60,6 +60,8 @@ figcaption { padding: 8px 0 }
 .lab input { max-width: 100% }
 .video-route { min-width: 0; border: 1px solid #546057; display: flex; gap: 10px; flex-wrap: wrap }
 .video-route select { max-width: 100% }
+dialog { width: min(420px, 90vw); background: #202a24; color: inherit; border: 1px solid #637065; padding: 22px; overflow-wrap: anywhere }
+dialog::backdrop { background: #0009 }
 .playout .picture { height: 100vh; display: grid; place-items: center; background: black }
 .playout canvas { width: min(100vw, 177.77778vh) }
 .playout output { display: none }

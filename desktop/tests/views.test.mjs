@@ -2,6 +2,82 @@ import { spawnSync } from 'node:child_process'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { openDesktop } from './desktop-session.mjs'
+import { createServer } from 'node:http'
+
+test('HTTP 4/9 sources, isolated recovery, UI-05 labels and OSD pixels', async t => {
+  const {page,context} = await openDesktop(t)
+  const levels = [250,4,32,60,90,120,150,180,210]
+  const images = await page.evaluate(values => values.map(y => {
+    const c=document.createElement('canvas')
+    c.width=640
+    c.height=360
+    const ctx=c.getContext('2d')
+    ctx.fillStyle=`rgb(${y},${y},${y})`
+    ctx.fillRect(0,0,640,360)
+    ctx.fillStyle='red'
+    ctx.fillRect(320,0,64,64)
+    return c.toDataURL('image/jpeg',1).split(',')[1]
+  }), levels)
+  const frames=images.map(s=>Buffer.from(s,'base64'))
+  let lost=false
+  const server=createServer((req,res)=>{
+    const id=Number(req.url.slice(1))
+    res.setHeader('Access-Control-Allow-Origin','*')
+    if(lost && id===1){res.writeHead(503);res.end();return}
+    res.setHeader('Content-Type','image/jpeg')
+    res.end(frames[id-1])
+  })
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+  t.after(()=>{server.closeAllConnections();server.close()})
+  const click=name=>page.getByRole('button',{name,exact:true}).click()
+  await page.locator('.camera').first().waitFor()
+  await page.evaluate(async port=>{
+    for(let id=1;id<=9;id++){
+      const send=action=>window.__TAURI_INTERNALS__.invoke('lab_action',{id,session:1,action})
+      await send({type:'feed',url:'http://127.0.0.1:'+port+'/'+id,mjpeg:false})
+      if(id<=2) await send({type:'record',on:true})
+    }
+  },server.address().port)
+  const check=size=>page.waitForFunction(values=>values.every((y,i)=>{
+    const canvas=document.querySelectorAll('.tile canvas')[i]
+    return canvas && !canvas.hidden && Math.abs(canvas.getContext('2d').getImageData(30,30,1,1).data[0]-y)<=2
+  }),levels.slice(0,size))
+  for(const size of [4,9]){
+    await click('Multi View · '+size)
+    await check(size)
+  }
+  const session=await context.newCDPSession(page)
+  const tiles=page.locator('.tile')
+  for(const scale of [1,1.5,2]){
+    await session.send('Emulation.setDeviceMetricsOverride',{width:480,height:560,deviceScaleFactor:scale,mobile:false})
+    for(const i of [0,1]){
+      const tile=tiles.nth(i)
+      assert.match(await tile.innerText(),i===0?/CAM 1 .*ACTIVE[\s\S]*PGM .*REC/:/CAM 2 [\s\S]*PVW .*REC/)
+      assert.ok(await tile.evaluate(e=>e.scrollWidth<=e.clientWidth && e.querySelector('.source').nextElementSibling.getBoundingClientRect().bottom<=e.querySelector('canvas').getBoundingClientRect().top))
+    }
+  }
+  await session.detach()
+  lost=true
+  await tiles.first().getByText('Mất hình').waitFor()
+  const others=()=>tiles.locator('output').evaluateAll(nodes=>nodes.slice(1).map(e=>Number(e.dataset.frame)))
+  await page.waitForFunction(before=>before.every((n,i)=>Number(document.querySelectorAll('.tile output')[i+1].dataset.frame)>n),await others())
+  lost=false
+  await check(9)
+  await tiles.first().locator('summary').click()
+  const pixel=(x,y,rgb)=>page.waitForFunction(([x,y,rgb])=>{
+    const p=document.querySelector('.tile canvas').getContext('2d').getImageData(x,y,1,1).data
+    return rgb.every((v,i)=>Math.abs(p[i]-v)<=2)
+  },[x,y,rgb])
+  for(const [name,x,y,color] of [
+    ['Zebra',30,30,[0,0,0]],['Viền nét',319,30,[255,60,50]],
+    ['LUT đơn sắc',350,30,[35,35,35]],['Scope',632,350,[192,237,150]]
+  ]){
+    await click(name)
+    await pixel(x,y,color)
+    await click(name)
+    await pixel(x,y,x===350?[254,0,0]:[250,250,250])
+  }
+})
 
 test('Live View, tile routing, independent video loss and UI-02', { timeout:90000 }, async t => {
   const { page, context } = await openDesktop(t)

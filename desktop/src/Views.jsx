@@ -1,6 +1,7 @@
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import React, { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
+import RouteDetails from './RouteDetails'
 
 // Inspect the original pixels before applying any display-only adjustments.
 function overlay(ctx, width, height, { focus, zebra, lut, scope }) {
@@ -35,7 +36,7 @@ function overlay(ctx, width, height, { focus, zebra, lut, scope }) {
 
 const contrast = Uint8ClampedArray.from({ length: 256 }, (_, y) => (y-128)*1.25+128)
 
-function Feed({ camera, profile, effects, refresh }) {
+function Feed({ camera, profile, effects, refresh, playout }) {
   const canvas = useRef(null)
   const options = useRef(effects)
   options.current = effects
@@ -43,10 +44,23 @@ function Feed({ camera, profile, effects, refresh }) {
   const [failed, fail] = useState(false)
   const { serial, video } = camera
   const feed=camera.feed?encodeURIComponent(JSON.stringify(camera.feed)):''
+  const status=!video || failed ? 'Mất hình' : stats ? 'Đang hiển thị' : 'Đang nhận hình'
+  useEffect(()=>{
+    if(!playout) return
+    const channel=new BroadcastChannel('video-output')
+    let active=true
+    async function publish(){
+      const screen=await invoke('output_display').catch(String)
+      if(active) channel.postMessage({id:camera.id,status,screen})
+    }
+    publish()
+    const timer=setInterval(publish,1000)
+    return ()=>{active=false;clearInterval(timer);channel.close()}
+  },[playout,camera.id,status])
   useEffect(() => {
-    if (!video) return
     fail(false)
     report(null)
+    if (!video) return
     // WebView2 can retain an unresponsive named worker after a reload.
     // Share its replacement with other windows, retrying only once per subscription.
     const key = 'feed/'+serial+'/'+profile
@@ -200,7 +214,19 @@ export function OutputControls({selected,studio}){
   const [screens,list]=useState([])
   const [display,choose]=useState('')
   const [error,report]=useState('')
+  const [output,update]=useState(null)
   const id=locked||selected
+  const camera=studio.cameras[id-1]
+  useEffect(()=>{
+    const channel=new BroadcastChannel('video-output')
+    let timeout
+    channel.onmessage=({data})=>{
+      update(data)
+      clearTimeout(timeout)
+      timeout=setTimeout(()=>update(null),3000)
+    }
+    return ()=>{clearTimeout(timeout);channel.close()}
+  },[])
   const refresh=()=>invoke('displays').then(names=>{
     list(names)
     choose(old=>names.includes(old)?old:names[0]??'')
@@ -216,8 +242,14 @@ export function OutputControls({selected,studio}){
       {screens.map(s=><option key={s}>{s}</option>)}
     </select>
     <button onClick={refresh}>Quét màn hình</button>
-    <button disabled={!display} onClick={()=>{report('');invoke('open_output',{display}).catch(e=>report(String(e)))}}>Xuất toàn màn hình</button>
-    <p>CAM {id} · {studio.cameras[id-1].video?(studio.cameras[id-1].feed?'Nguồn HTTP':'Nguồn mô phỏng · 25 FPS mục tiêu'):'Mất hình'}</p>
+    <button disabled={!display} onClick={()=>{report('');invoke('open_output',{display}).catch(e=>report('CAM '+id+' → '+display+' · '+e))}}>Xuất toàn màn hình</button>
+    <RouteDetails name="Video Output">
+      <p>Nguồn chọn · CAM {id} · {camera.serial} · {camera.feed?new URL(camera.feed[0]).origin:'Mô phỏng'}</p>
+      <p>Đích chọn · {display||'Không có màn hình'}</p>
+      <p role="status">{output?'Cửa sổ xuất · CAM '+output.id+' → '+output.screen+' · '+output.status:'Chưa nhận phản hồi từ cửa sổ xuất'}</p>
+      {error&&<p role="alert">{error}</p>}
+    </RouteDetails>
+    <p>CAM {id} · {camera.video?(camera.feed?'Nguồn HTTP':'Nguồn mô phỏng · 25 FPS mục tiêu'):'Mất hình'}</p>
     {error&&<p role="alert">{error}</p>}
   </fieldset>
 }
@@ -237,6 +269,6 @@ export function Output({studio}){
     return ()=>{window.removeEventListener('storage',update);window.removeEventListener('keydown',close)}
   },[camera.serial])
   return <div className="playout" data-cam={id}>
-    <Feed key={camera.serial} camera={camera} profile={height} effects={{}} refresh={0}/>
+    <Feed key={camera.serial} camera={camera} profile={height} effects={{}} refresh={0} playout/>
   </div>
 }

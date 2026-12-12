@@ -93,6 +93,34 @@ test('Record Center preserves membership across reload and queries lost reply',a
 })
 
 
+async function details(page,name,check,key='Escape'){
+ const trigger=page.getByRole('button',{name:'Chi tiết '+name})
+ await trigger.press('Enter')
+ const dialog=page.getByRole('dialog',{name})
+ await dialog.waitFor()
+ const close=dialog.getByRole('button',{name:'Đóng'})
+ assert.ok(await close.evaluate(e=>e===document.activeElement))
+ await check(dialog)
+ await page.keyboard.press(key)
+ await dialog.waitFor({state:'hidden'})
+ assert.ok(await trigger.evaluate(e=>e===document.activeElement))
+}
+
+test('UI-06 panel details track the assigned CAM and restore keyboard focus',async t=>{
+ const {page,click,cam}=await bench(t)
+ for(const name of ['VISCA','Canon XC']){
+   await cam(1)
+   await click('Gán '+name+' vào CAM 1')
+   await cam(2)
+   await details(page,name,d=>d.getByText(/Đích · CAM 1 .*192\.0\.2\.11/).waitFor())
+   await click('Ngắt '+name)
+   await details(page,name,async d=>{
+     await d.getByText(/Đã ngắt/).waitFor()
+     await d.getByText(/Đích cuối · CAM 1/).waitFor()
+   },'Enter')
+ }
+})
+
 test('Output follows active CAM, locks and recovers after video loss',async t=>{
  const {page,context}=await openDesktop(t)
  const open=context.waitForEvent('page',{timeout:10000})
@@ -105,16 +133,22 @@ test('Output follows active CAM, locks and recovers after video loss',async t=>{
  await live(2)
  await page.getByLabel('Nguồn xuất').selectOption('3')
  await live(3)
+ const display=await page.getByLabel('Màn hình xuất').inputValue()
+ const verify=status=>details(page,'Video Output',d=>d.getByText('Cửa sổ xuất · CAM 3 → '+display+' · '+status,{exact:true}).waitFor())
+ await verify('Đang hiển thị')
  await page.locator('.camera').nth(0).click()
  await live(3)
  const video=on=>page.evaluate(on=>window.__TAURI_INTERNALS__.invoke('lab_action',{id:3,session:1,action:{type:'video',on}}),on)
  await video(false)
  await out.getByText('Mất hình').waitFor()
+ await verify('Mất hình')
  await video(true)
  await live(3)
+ await verify('Đang hiển thị')
  const closed=out.waitForEvent('close')
  await out.keyboard.press('Escape')
  await closed
+ await details(page,'Video Output',d=>d.getByText(/Chưa nhận phản hồi/).waitFor())
 })
 
 test('Panel retarget stops old CAM and keeps independent feedback',async t=>{

@@ -46,32 +46,43 @@ fn lab_action(app: AppHandle, id: u8, session: u64, action: Action) -> Result<()
     apply(&app, id, session, action).map(|_| ())
 }
 
+fn display_name(m: &tauri::Monitor) -> String {
+    format!(
+        "{} · {} × {} @ {},{}",
+        m.name().map(String::as_str).unwrap_or("Display"),
+        m.size().width,
+        m.size().height,
+        m.position().x,
+        m.position().y
+    )
+}
+
+#[tauri::command]
+async fn output_display(window: tauri::WebviewWindow) -> Result<String, String> {
+    window
+        .current_monitor()
+        .map_err(|e| e.to_string())?
+        .as_ref()
+        .map(display_name)
+        .ok_or_else(|| "Không xác định được màn hình".into())
+}
+
 #[tauri::command]
 fn displays(app: AppHandle) -> Result<Vec<String>, String> {
     Ok(app
         .available_monitors()
         .map_err(|e| e.to_string())?
         .iter()
-        .map(|m| {
-            format!(
-                "{} · {} × {} @ {},{}",
-                m.name().map(String::as_str).unwrap_or("Display"),
-                m.size().width,
-                m.size().height,
-                m.position().x,
-                m.position().y
-            )
-        })
+        .map(display_name)
         .collect())
 }
 #[tauri::command]
 async fn open_output(app: AppHandle, display: String) -> Result<(), String> {
-    let index = displays(app.clone())?
-        .iter()
-        .position(|name| name == &display)
-        .ok_or("Màn hình đã ngắt")?;
     let monitors = app.available_monitors().map_err(|e| e.to_string())?;
-    let m = monitors.get(index).ok_or("Màn hình đã ngắt")?;
+    let m = monitors
+        .iter()
+        .find(|m| display_name(m) == display)
+        .ok_or("Màn hình đã ngắt")?;
     if app.get_webview_window("output").is_some() {
         return Err("Đóng đầu ra cũ trước".into());
     }
@@ -91,7 +102,10 @@ async fn open_output(app: AppHandle, display: String) -> Result<(), String> {
         .and_then(|_| window.show())
         .and_then(|_| window.set_fullscreen(true))
         .and_then(|_| window.set_focus())
-        .map_err(|e| e.to_string())
+        .map_err(|e| {
+            let _ = window.destroy();
+            e.to_string()
+        })
 }
 #[tauri::command]
 async fn open_monitor(app: AppHandle) -> Result<(), String> {
@@ -207,6 +221,7 @@ fn main() {
             set_wb,
             displays,
             open_output,
+            output_display,
             open_monitor,
             lab_action,
             companion::open_companion
