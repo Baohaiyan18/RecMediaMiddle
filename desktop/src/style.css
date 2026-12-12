@@ -16,6 +16,7 @@ button:disabled { cursor: default; opacity: .55 }
 .camera { display: grid; gap: 8px; text-align: left; color: inherit; border-left: 4px solid #546057 }
 .camera[aria-pressed=true] { border-color: #bae68c }
 .camname { font-size: 25px; letter-spacing: -.03em }
+.glyph { font-family: "Segoe MDL2 Assets"; font-size: 1.35em; vertical-align: middle }
 .controls label { display: grid; gap: 5px }
 .secondary, input,select { color: inherit; background: #121917 }
 :focus-visible { outline: 3px solid #ffe3a6; outline-offset: 2px }

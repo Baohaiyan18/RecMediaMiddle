@@ -16,7 +16,7 @@ function Controls({ camera, command }) {
     catch (e) { setError(String(e)) }
   }
   return <section className="controls">
-    <div><small>ĐIỀU KHIỂN</small><h2>CAM {camera.id}</h2></div>
+    <div><small>ĐIỀU KHIỂN</small><h2>CAM {camera.id} · {camera.name}</h2></div>
     <label>Cân bằng trắng (K)<input type="number" min="2500" max="10000" step="100" value={wb} onChange={e => setWb(e.target.value)} /></label>
     <label>Độ trễ phản hồi<select value={delay} onChange={e => setDelay(Number(e.target.value))}>
       <option value={0}>0 ms</option><option value={1200}>1.200 ms</option><option value={5000}>5.000 ms</option>
@@ -58,7 +58,9 @@ function Overview() {
     {!studio && !error && <p>Đang đọc trạng thái trạm…</p>}
     {studio && <><div className="workspace"><div className="rack" aria-label="Danh sách camera">
       {studio.cameras.map(c => <button className="camera" key={c.id} aria-pressed={c.id === selected} onClick={() => select(c.id)}>
-        <span className="camname">CAM {c.id}</span><span>{c.online ? 'Đã kết nối' : 'Mất kết nối'}</span>
+        <span className="camname">CAM {c.id} · {c.name}</span>
+        <span><span className="glyph" aria-hidden="true">&#xE722;</span> {c.model}</span>
+        <span>{c.online ? 'Đã kết nối' : 'Mất kết nối'}</span>
         <span className="readback">WB {c.wb} K · Phiên {c.session}</span>
         {c.pending != null && <span>Chờ phản hồi #{c.pending}</span>}
       </button>)}

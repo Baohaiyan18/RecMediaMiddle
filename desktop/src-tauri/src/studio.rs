@@ -4,6 +4,8 @@ use std::collections::VecDeque;
 #[derive(Clone, Serialize)]
 pub struct Camera {
     id: u8,
+    name: &'static str,
+    model: &'static str,
     session: u64,
     online: bool,
     wb: u16,
@@ -40,6 +42,8 @@ impl Default for Studio {
             cameras: (1..=2)
                 .map(|id| Camera {
                     id,
+                    name: if id == 1 { "Toàn cảnh" } else { "Cận cảnh" },
+                    model: "Studio Sim",
                     session: 1,
                     online: true,
                     wb: 5600,
