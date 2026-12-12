@@ -45,7 +45,8 @@ export default function Automations({camera,studio,act}) {
       {['Pan','Tilt','Roll','Zoom'].map((axis,i)=><label key={axis}><input type="checkbox" checked={cue.axes[i]} onChange={()=>set({...cue,axes:cue.axes.map((v,j)=>i===j?!v:v)})}/>{axis}</label>)}</>}
     <button onClick={()=>act('motor',{online:!camera.motor})}>{camera.motor?'Tháo':'Gắn'} zoom motor</button>
     <button onClick={()=>act('save_cue',{cue,bank})}>Lưu cue</button>
-    <button disabled={!!run || !stored || Object.keys(cue).some(k=>JSON.stringify(stored[k])!==JSON.stringify(cue[k]))} onClick={()=>act('start_cue',{bank})}>Start cue</button>
+    <button disabled={!!run || !stored || Object.keys(cue).some(k=>JSON.stringify(stored[k])!==JSON.stringify(cue[k]))}
+      onBlur={e=>{if(e.currentTarget.disabled) stop.current.focus()}} onClick={()=>act('start_cue',{bank})}>Start cue</button>
     <button ref={stop} onClick={()=>act('stop_cue')}>Stop cue CAM {camera.id}</button>
     {studio.cameras.filter(c=>c.cue && c.id!==camera.id).map(c=>
       <button key={c.id} onClick={()=>{stop.current.focus();act('stop_cue',{},c)}}>Stop cue CAM {c.id}</button>)}

@@ -16,8 +16,12 @@ export default function Panels({studio,camera,act}){
         <p>{target.online?'Camera online':'Mất điều khiển'} · Lệnh cuối {p.last}</p>
       </> : <p>Chưa gán CAM</p>}
     </RouteDetails>
+    <div role="status">{!p.online && target && name+' · Đã ngắt · CAM '+p.cam}</div>
     {p.online&&<>
-      <button onClick={()=>act('panel_session',{xc,online:false},target)}>Ngắt {name}</button>
+      <button onClick={e=>{
+        e.currentTarget.closest('fieldset').querySelector('button').focus()
+        act('panel_session',{xc,online:false},target)
+      }}>Ngắt {name}</button>
       <p>Panel online · CAM {p.cam} {target.online?'online':'offline'} · {target.serial} · lệnh {p.last}</p>
       {['pan','tilt','zoom',...(xc?['focus','iris']:['blue','red'])].map(key=>
         <span key={key}>{key==='blue'?'Blue Gain → WB':key==='red'?'Red Gain → Tint':key}

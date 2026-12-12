@@ -135,13 +135,25 @@ Kiểm trên EXE trích từ bộ cài Windows x64 với thiết bị mô phỏn
 - [x] **WF-P08 và UI-04 · đi tới hàng lỗi.** Giả lập hai HyperDeck đầy cùng lúc. Dùng Enter tới hàng B rồi A, kiểm focus, lý do lỗi và việc bỏ từng nút sau khi thay media. Không phát lệnh ghi nhóm.
 - [x] **UI-05 · các nút mới.** Kiểm tên truy cập và vùng hiển thị khi focus ở 480 × 560 với DPR giả lập 1 / 1,5 / 2. Windows UI Automation đọc được tên 137 nút trong trạng thái thử, bao gồm các nút mới.
 
+### UI-05 · focus và thông báo trên Windows · 12/12/2026
+
+Trên nền 08bce03, đã tái hiện ba lỗi mất focus và thông báo lỗi thiếu tên recorder. Sau sửa, 16/16 test Rust và 38/38 test desktop đạt trên máy phát triển. Chạy lại [bốn ca UI-05](./desktop/tests/pro.test.mjs) trên EXE trích từ NSIS debug x64 đều đạt. [Windows UI Automation](./desktop/tests/windows-uia.test.mjs) đọc được tên 137 nút. SHA-256 bộ cài `2C1AAA25E800FB4AE1820B07AFD5E295E054837AC73B5CCFBF459342C15AF453`. GNU ld vẫn cảnh báo trùng manifest.
+
+- [x] **Automations · mô phỏng.** Nhấn Enter chạy cue CAM 1, kiểm focus hiển thị trên Stop cue CAM 1, nhấn Enter lần nữa và xác nhận lõi đã dừng cue.
+- [x] **Record Center · mô phỏng.** Kiểm Start → Stop → Start giữ đúng nguồn UI hoặc Master, nhóm trống sau Stop. Nút có focus nằm trong cửa sổ 480 × 560 ở DPR giả lập 1 / 1,5 / 2.
+- [x] **VISCA và Canon XC · mô phỏng.** Khi ngắt bằng phím, focus về nút Gán của đúng panel. Thông báo ghi tên panel và CAM vừa ngắt.
+- [x] **Record Center · cây trợ năng WebView2.** Khi hai deck đầy, từng thông báo chứa đúng tên HyperDeck A hoặc B và lý do Media đầy. Đã kiểm thuộc tính aria-atomic của từng hàng.
+
 ### Các ca còn chờ
 
 - [ ] **F09 và nghiệm thu P01/P05.** Còn profile camera thật, đối chiếu OSD với thiết bị, 4/9 feed lab và chuyển động thật.
 - [ ] **P03, P07, P09 và UI-06.** Còn endpoint giao thức thật, discovery, ONVIF, RC-IP300/1000, đối chiếu HDMI, SDI UltraStudio và thử RTSP trên OBS/panel qua LAN với hình chuyển động, đo trễ và ngắt đầu nhận thật.
 - [ ] **P02, P04, P06, P08 và UI-03 đến UI-04 trên thiết bị.** Còn adapter và readback thật, log chuyển động, profile/hiệu chuẩn, dung lượng và clip ghi. Các ca AT-P vẫn mở.
-- [ ] **UI-05 · kiểm thủ công.** Nghe tên nút và cảnh báo bằng trình đọc màn hình, kiểm focus và Stop với video sáng/tối trên màn hình thật ở Windows scale 100%, 150%, 200% và khi di chuyển giữa hai màn hình khác DPI.
-- [ ] **Đợt 6.** Còn mẫu và đường nhập 4.2.0, diễn tập thiết bị và clip, hồi quy F01–F09 trên thiết bị khi tắt Pro (gồm F06), máy sạch, kiểm phát hành và quay lại bộ cài cũ.
+- [ ] **UI-05 · chờ nghe bằng trình đọc màn hình.** Kiểm tên nút Stop, tên panel và CAM sau khi ngắt, tên từng HyperDeck khi cả hai báo đầy.
+- [ ] **UI-05 · chờ màn hình thật.** Kiểm focus và Stop với video sáng/tối ở Windows scale 100%, 150%, 200% và khi di chuyển giữa hai màn hình khác DPI.
+- [ ] **Đợt 6 · chờ mẫu 4.2.0.** Xác minh định dạng, xây đường nhập và thử nhập lại, xử lý trùng, lỗi giữa chừng và kiểm cấu hình sau nâng cấp theo mục 8.
+- [ ] **Đợt 6 · chờ thiết bị.** Diễn tập thiết bị và clip, hồi quy F01–F09 khi tắt Pro (gồm F06).
+- [ ] **Đợt 6 · chờ máy Windows sạch và quyết định phát hành.** Kiểm cài đặt, nâng cấp, phục hồi cấu hình và quay lại bộ cài cũ.
 
 Chạy lại theo [README](./README.md). [Test hình](./desktop/tests/views.test.mjs) in log JSON từng lưới. Để tạo lại clip, đặt `GRID_FFMPEG` trỏ tới FFmpeg hỗ trợ MJPEG và libvpx trước khi chạy. [Test controller](./desktop/tests/lab.test.mjs) kiểm hai tiến trình dùng cùng cấu hình.
 
