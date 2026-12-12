@@ -44,6 +44,15 @@ Nút **Mở TCP mô phỏng** hiển thị cổng loopback được cấp cho ph
 - **Record Center** chốt các serial đã arm cùng ATEM Master khi Start. Bật Đầy hoặc Mất phản hồi trước khi thử. Dùng Đọc lại khi chưa rõ transport. Stop nhóm giữ nguyên phạm vi lúc Start. Bàn thử mô phỏng trạng thái, chưa tạo clip.
 - Trong **Nguồn và OSD**, nhập URL HTTP(S) trực tiếp, không chứa thông tin đăng nhập hoặc token. Máy chủ cần cho phép CORS từ WebView2. Chọn MJPEG cho luồng JPEG liên tiếp hoặc bỏ chọn để lấy từng JPEG cách khoảng 250 ms. Giới hạn 8 MiB mỗi ảnh nén. URL chỉ dùng trong phiên và có trong snapshot Companion. Chọn Nguồn SIM để trở về mô phỏng.
 - **Video Output** mở toàn màn hình trên display Windows đã chọn, dùng chung nguồn với Live View. Chọn theo Live View hoặc khóa CAM trước khi xuất. Nhấn Esc tại cửa sổ xuất để đóng. Đã có bài thử tự động trên một display. Đối chiếu tại đầu nhận vẫn cần lab.
+- **Chi tiết VISCA / Canon XC / Video Output** mở bằng Enter. Nhấn Esc hoặc chọn Đóng để quay lại nút mở. Panel đã ngắt vẫn hiện đích cuối. Video Output hiển thị riêng màn hình đã chọn và màn hình Windows báo về từ cửa sổ xuất. Sau 3 giây thiếu phản hồi, trạm bỏ trạng thái cũ. Phản hồi chỉ xác nhận tại cửa sổ Windows.
+
+### Diễn tập và phục hồi cấu hình mô phỏng
+
+Từ `desktop/`, chạy `node --test tests/rehearsal.mjs` để thử bốn CAM, hai controller, cue, panel, ghi nhóm và mất hình khi xuất toàn màn hình. Bài thử ghi trạng thái theo thời điểm UTC, dùng thư mục tạm và không tạo clip.
+
+Trước khi đổi bản, đóng ứng dụng và chép `%APPDATA%\studio.recmedia.middlecontrol\simulation-v1.json` vào thư mục riêng cùng bản cài tương ứng. Nếu dùng `MIDDLE_CONTROL_SIM_DIR`, lấy file tại thư mục đã chỉ định. Khi quay lại, đóng ứng dụng, giữ riêng file mới, chép bản sao về đúng vị trí rồi mở bản cũ và kiểm tra CAM, mapping, slot trước khi recall. Bản sao này không chứa profile hiển thị của WebView2 hay URL nguồn trong phiên.
+
+Để kiểm tra tự động với hai bản cùng định dạng `simulation-v1.json`, đặt `MIDDLE_CONTROL_PREVIOUS_EXE` và `MIDDLE_CONTROL_EXE` lần lượt trỏ tới hai file thực thi cũ và mới, mỗi file có WebView2Loader.dll đi kèm. Chạy `node --test tests/rollback.mjs`. Bài thử chỉ ghi dữ liệu trong thư mục tạm.
 
 ## Mở demo trên Windows
 

@@ -56,10 +56,18 @@ Bản debug Windows x64 đã qua 13 test Rust và 14 kịch bản WebView2. Ch�
 - [x] **P07 · cửa sổ xuất Windows tại trạm.** Theo CAM 1 → 2, khóa CAM 3, đổi active, ngắt và nối hình rồi đóng bằng Esc.
 - [x] **UI-05 · một phần trên WebView2.** Cửa sổ 480 × 560 ở DPR giả lập 1 / 1,5 / 2. Kiểm cạnh phải của nút, ô nhập, danh sách và canvas cùng focus tại Stop VISCA.
 
-- [ ] **F09 và nghiệm thu P01/P05.** Còn RTSP, SRT listener, RTP/UDP, profile camera HTTP thật, đối chiếu OSD, 4/9 feed lab và chuyển động thật.
-- [ ] **P03, P07, P09 và UI-06.** Còn endpoint giao thức thật, discovery, ONVIF, RC-IP300/1000, đối chiếu HDMI, SDI UltraStudio, dịch vụ RTSP, ngắt đầu nhận và kiểm focus flyout.
+### Kiểm bổ sung trên Windows · 12/12/2026
+
+- [x] **Mục 8.4 · dựng lại bản thử.** Checkout sạch `3fb77dd`, dùng lại thư mục đích Cargo, cài npm theo lockfile và đóng gói NSIS debug x64. Đạt 13 test Rust, 16 ca WebView2 và 2 ca diễn tập/phục hồi trên EXE trích từ bộ cài. GNU ld vẫn cảnh báo trùng manifest. [Lệnh, môi trường, SHA-256 và kết quả](./docs/desktop-rehearsal-2026-12-12.txt).
+- [x] **F09/P01 và UI-05 · JPEG cục bộ.** Kiểm pixel riêng của 4 rồi 9 URL. Trả HTTP 503 cho CAM 1, xác nhận tám bộ đếm còn lại tăng và đúng hình sau khi nối lại. Kiểm pixel khi bật/tắt Zebra, viền nét, LUT và Scope. Kiểm vị trí nhãn CAM, PGM/PVW và REC với ảnh gần trắng và gần đen tại DPR giả lập 1 / 1,5 / 2.
+- [x] **UI-06 · bàn phím và phản hồi tại trạm.** Mở Chi tiết bằng Enter, đóng bằng Esc hoặc Enter tại nút Đóng, kiểm focus trở về nút mở. VISCA và Canon XC mô phỏng giữ đúng đích cuối khi ngắt. Cửa sổ xuất báo về CAM 3, tên màn hình Windows, mất hình và phục hồi. Sau khi đóng, trạm bỏ phản hồi cũ.
+- [x] **Mục 7 · [diễn tập mô phỏng](./desktop/tests/rehearsal.mjs).** Sao chép 5500 K và iris 7. Hai controller giữ CAM 1/2, cue CAM 3, hai panel CAM 4. Khóa xuất CAM 1, ghi nhóm rồi chuyển Program sang CAM 2. Ngắt hình CAM 1 vẫn giữ REC và kết nối. Từ thao tác nối lại đến khi test thấy frame trên cửa sổ xuất mất 101 ms trong lượt này. Cuối ca các trục, cue và ghi đều dừng.
+- [x] **Mục 8.6 · [phục hồi cấu hình mô phỏng](./desktop/tests/rollback.mjs).** Sao lưu simulation-v1.json từ bản trước, recall slot 1 trên bản mới được iris 7, lưu lại thành 9, phục hồi file khớp từng byte rồi chạy bản trước và recall được 7. [Hướng dẫn chạy lại](./README.md#diễn-tập-và-phục-hồi-cấu-hình-mô-phỏng).
+
+- [ ] **F09 và nghiệm thu P01/P05.** Còn RTSP, SRT listener, RTP/UDP, profile camera HTTP thật, đối chiếu OSD với thiết bị, 4/9 feed lab và chuyển động thật.
+- [ ] **P03, P07, P09 và UI-06.** Còn endpoint giao thức thật, discovery, ONVIF, RC-IP300/1000, đối chiếu HDMI, SDI UltraStudio, dịch vụ RTSP và ngắt đầu nhận.
 - [ ] **P02, P04, P06, P08 và UI-03 đến UI-05 trên thiết bị.** Còn adapter và readback thật, log chuyển động, profile/hiệu chuẩn, dung lượng và clip ghi, trình đọc màn hình, nền sáng/tối và DPI vật lý. Các ca AT-P vẫn mở.
-- [ ] **Đợt 6.** Chờ mẫu di trú 4.2.0, diễn tập, máy sạch, kiểm phát hành và phục hồi.
+- [ ] **Đợt 6.** Còn mẫu và đường nhập 4.2.0, diễn tập thiết bị và clip, hồi quy khi tắt Pro, máy sạch, kiểm phát hành và quay lại bộ cài cũ.
 
 Chạy lại theo [README](./README.md). [Test hình](./desktop/tests/views.test.mjs) in log JSON từng lưới. Để tạo lại clip, đặt `GRID_FFMPEG` trỏ tới FFmpeg hỗ trợ MJPEG và libvpx trước khi chạy. [Test controller](./desktop/tests/lab.test.mjs) kiểm hai tiến trình dùng cùng cấu hình.
 

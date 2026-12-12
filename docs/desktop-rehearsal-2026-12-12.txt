@@ -1,0 +1,132 @@
+Windows x64 build 26300 · 12/12/2026 · NSIS debug
+Build 3fb77dd536f83c3bb8be7c96746ab3767addabef · checkout sạch · dùng lại CARGO_TARGET_DIR
+Node 24.22.1 · npm 11.19.1 · Rust 1.100.1 stable-x86_64-pc-windows-gnu
+WinLibs GCC 16.2.0 UCRT · Tauri 2.13.0 · WebView2 159.0.4402.55
+AMD Radeon Graphics 32.0.21045.20006 · WebView2 canvas · không có SDK media ngoài
+SHA-256 của checkout CRLF và bộ cài
+package-lock.json BEFD1BC480F45A6CDE50E3F4950F77C911E88CCD16C3660A83A35FEE77A505FA
+src-tauri/Cargo.lock 7228D9E7546E1FBA4420A4A0C9D1542DA5BC00A7B62A31F6C33F1787D29AD300
+NSIS 738A405587AFEF2957E967EC9D810EC9C69FAFB04D5C9C3C4C5086F9E2975AAA
+MIDDLE_CONTROL_EXE F02EBAAE1FB6E9CDE1DA805E43D0B0B5EFCD5CE68B6B288A06F5734E16482137
+MIDDLE_CONTROL_PREVIOUS_EXE 6355A8A5D35535A4A055510E990705A1725AB9876BA3464B126DF4B9BAD4A30E
+
+npm ci --no-audit --no-fund
+cargo test --manifest-path src-tauri/Cargo.toml --locked
+npm run tauri build -- --debug --bundles nsis
+
+added 21 packages in 2s
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+   Compiling middle-control v0.1.0 (%TEMP%\mc-verify-3fb77dd\desktop\src-tauri)
+warning: linker stderr: %TEMP%/middle-winlibs/mingw64/bin/../lib/gcc/x86_64-w64-mingw32/16.2.0/../../../../x86_64-w64-mingw32/bin/ld.exe: .rsrc merge failure: multiple non-default manifests
+  |
+  = note: `#[warn(linker_messages)]` on by default
+
+warning: `middle-control` (bin "middle-control" test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 13.42s
+     Running unittests src\main.rs (%CARGO_TARGET_DIR%\debug\build\middle-control/aa5a5716222f9211\out\middle_control-aa5a5716222f9211.exe)
+
+running 13 tests
+test studio::lab::tests::switcher_loss_invalidates_inflight_commands_for_atem_only ... ok
+test studio::shading::tests::link_drops_stale_panel_reply_and_tally_is_independent ... ok
+test studio::lab::tests::mapping_disconnect_and_usb_paths ... ok
+test studio::lab::tests::recall_groups_stop_and_target_isolation ... ok
+test studio::lab::tests::swap_invalidates_both_sessions_and_follows_physical_switcher ... ok
+test studio::cue::tests::shake_requires_apcr_and_releases_on_takeover ... ok
+test studio::lab::tests::master_and_fixed_ownership ... ok
+test studio::lab::tests::unrelated_feeds_survive_pair_swap ... ok
+test studio::tests::invalid_commands_leave_state_unchanged ... ok
+test studio::shading::tests::retry_only_failed_field_and_check_rounding ... ok
+test studio::cue::tests::sequence_stops_mid_transition_while_zoom_continues ... ok
+test studio::tests::replies_in_reverse_order_keep_their_targets ... ok
+test studio::tests::stale_and_duplicate_replies_cannot_clear_new_work ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+> middle-control-desktop@0.1.0 tauri
+> tauri build --debug --bundles nsis
+
+        Info Looking up installed tauri packages to check mismatched versions...
+     Running beforeBuildCommand `npm run build`
+
+> middle-control-desktop@0.1.0 build
+> vite build
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 37 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                         0.36 kB │ gzip:  0.26 kB
+dist/assets/frame-worker-CQdKafsa.js    2.30 kB
+dist/assets/index-PEhTUhDb.css          3.54 kB │ gzip:  1.39 kB
+dist/assets/index-CHrv7Jtf.js         269.90 kB │ gzip: 83.16 kB
+✓ built in 951ms
+   Compiling middle-control v0.1.0 (%TEMP%\mc-verify-3fb77dd\desktop\src-tauri)
+warning: linker stderr: %TEMP%/middle-winlibs/mingw64/bin/../lib/gcc/x86_64-w64-mingw32/16.2.0/../../../../x86_64-w64-mingw32/bin/ld.exe: .rsrc merge failure: multiple non-default manifests
+  |
+  = note: `#[warn(linker_messages)]` on by default
+
+warning: `middle-control` (bin "middle-control") generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 14.49s
+       Built application at: %CARGO_TARGET_DIR%\debug\middle-control.exe
+        Info Patching %CARGO_TARGET_DIR%\debug\middle-control.exe with bundle type information: nsis
+        Info Target: x64
+     Running makensis to produce %CARGO_TARGET_DIR%\debug\bundle\nsis\Middle Control_0.1.0_x64-setup.exe
+    Finished 1 bundle at:
+        %CARGO_TARGET_DIR%\debug\bundle\nsis\Middle Control_0.1.0_x64-setup.exe (28.42 MiB)
+
+7-Zip · trích EXE cùng WebView2Loader.dll từ NSIS, chạy với hồ sơ tạm
+npm run test:desktop
+
+> middle-control-desktop@0.1.0 test:desktop
+> node --test --test-concurrency=1 tests/overview.test.mjs tests/lab.test.mjs tests/views.test.mjs tests/pro.test.mjs
+
+✔ Master, Fixed ID, reconnect and explicit takeover (4247.6863ms)
+✔ camera pairing, tally, controllers, persistent presets and TCP feedback (6590.1447ms)
+✔ Companion cue start/stop, saved banks and arm without automatic restart (2901.8102ms)
+Overview: Frame 50 · 25 FPS · Rơi 0 · Frame đầu 62 ms Monitor: Frame 64 · 26 FPS · Rơi 0 · Frame đầu 17 ms
+✔ Overview routes delayed replies, recovers after reload and rejects a stale session (14579.1505ms)
+✔ UI-03 independent cues, conflict and keyboard Stop (2339.8787ms)
+✔ Link readback and copy preview reject stale source, skip auto iris (3269.5937ms)
+✔ Record Center preserves membership across reload and queries lost reply (2069.3231ms)
+✔ UI-06 panel details track the assigned CAM and restore keyboard focus (1805.5153ms)
+✔ Output follows active CAM, locks and recovers after video loss (5223.6317ms)
+✔ Panel retarget stops old CAM and keeps independent feedback (1909.1009ms)
+✔ JPEG polling receives, disconnects and recovers on HTTP (5266.1433ms)
+✔ MJPEG receives, disconnects and recovers on HTTP (5027.0157ms)
+✔ Narrow layout keeps controls and Stop within viewport at three scales (1672.6238ms)
+✔ UI-04 retry after reconnect is restricted to one field (1631.3044ms)
+✔ HTTP 4/9 sources, isolated recovery, UI-05 labels and OSD pixels (6563.1697ms)
+✔ Live View, tile routing, independent video loss and UI-02 (27268.5354ms)
+ℹ {"size":4,"log":[{"operation":11,"camera":4,"session":1,"message":"Đã xác nhận"},{"operation":11,"camera":4,"session":1,"message":"Đã gửi"}],"stats":["#143 · 05:07:15.995 UTC · 25 FPS · Rơi 0","#71 · 05:07:16.004 UTC · 25 FPS · Rơi 0","Chưa có frame","#71 · 05:07:16.011 UTC · 25 FPS · Rơi 0"]}
+ℹ {"size":9,"log":[{"operation":15,"camera":4,"session":1,"message":"Đã xác nhận"},{"operation":15,"camera":4,"session":1,"message":"Đã gửi"},{"operation":11,"camera":4,"session":1,"message":"Đã xác nhận"},{"operation":11,"camera":4,"session":1,"message":"Đã gửi"}],"stats":["#247 · 05:07:20.156 UTC · 25 FPS · Rơi 0","#175 · 05:07:20.171 UTC · 25 FPS · Rơi 0","Chưa có frame","#175 · 05:07:20.171 UTC · 25 FPS · Rơi 0","#69 · 05:07:20.171 UTC · 25 FPS · Rơi 0","#68 · 05:07:20.132 UTC · 25 FPS · Rơi 0","#69 · 05:07:20.172 UTC · 25 FPS · Rơi 0","#69 · 05:07:20.172 UTC · 25 FPS · Rơi 0","#69 · 05:07:20.172 UTC · 25 FPS · Rơi 0"]}
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 93720.5449
+
+node --test --test-concurrency=1 tests/rehearsal.mjs tests/rollback.mjs
+cams = [CAM, WB, iris, tốc độ APC-R, tốc độ zoom, bank cue, REC, video]
+✔ Studio rehearsal with four simulated CAMs and one Windows output (4355.0564ms)
+ℹ {"time":"2026-12-12T05:06:34.576Z","step":"copy","revision":5,"pgm":1,"cams":[[1,5500,7,0,0,null,false,true],[2,5500,7,0,0,null,false,true],[3,5600,4,0,0,null,false,true],[4,5600,4,0,0,null,false,true]]}
+ℹ {"time":"2026-12-12T05:06:35.401Z","step":"cut","revision":24,"pgm":2,"cams":[[1,5500,7,50,0,null,true,true],[2,5500,7,0,50,null,false,true],[3,5600,4,0,0,1,false,true],[4,5600,4,50,50,null,false,true]]}
+ℹ {"time":"2026-12-12T05:06:35.431Z","step":"loss","revision":25,"pgm":2,"cams":[[1,5500,7,50,0,null,true,false],[2,5500,7,0,50,null,false,true],[3,5600,4,0,0,1,false,true],[4,5600,4,50,50,null,false,true]]}
+ℹ Recovery ms 101
+ℹ {"time":"2026-12-12T05:06:35.758Z","step":"stop","revision":34,"pgm":2,"cams":[[1,5500,7,0,0,null,false,true],[2,5500,7,0,0,null,false,true],[3,5600,4,0,0,null,false,true],[4,5600,4,0,0,null,false,true]]}
+✔ Back up simulation-v1, change a preset on the new build and restore the previous build (5877.7567ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10900.1777
