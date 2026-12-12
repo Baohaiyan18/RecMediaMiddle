@@ -1,6 +1,10 @@
 use serde::Serialize;
 use std::collections::VecDeque;
+pub mod cue;
 pub mod lab;
+pub mod panel;
+pub mod recorder;
+pub mod shading;
 
 #[derive(Clone, Serialize)]
 struct CameraProfile {
@@ -25,6 +29,8 @@ pub struct Camera {
     pending: Option<u64>,
     #[serde(skip)]
     pending_position: bool,
+    #[serde(skip)]
+    pending_link: bool,
     iris: u8,
     gimbal: bool,
     pan: i16,
@@ -38,8 +44,16 @@ pub struct Camera {
     zoom_owner: Option<u8>,
     speed: i8,
     owner: Option<u8>,
+    cue: Option<cue::Run>,
+    motor: bool,
+    tint: i16,
+    focus: i16,
+    link: Option<shading::Link>,
+    iris_auto: bool,
+    shutter: u16,
     recording: bool,
     video: bool,
+    feed: Option<(String, bool)>,
 }
 
 #[derive(Clone, Serialize)]
@@ -53,6 +67,9 @@ pub struct Entry {
 #[derive(Clone, Serialize)]
 pub struct Studio {
     pub lab: lab::Lab,
+    panels: [panel::Panel; 2],
+    recorders: recorder::Center,
+    copy: Option<shading::Preview>,
     revision: u64,
     cameras: Vec<Camera>,
     log: VecDeque<Entry>,
@@ -74,6 +91,9 @@ impl Default for Studio {
     fn default() -> Self {
         Self {
             lab: lab::Lab::default(),
+            panels: Default::default(),
+            recorders: Default::default(),
+            copy: None,
             revision: 0,
             cameras: (1..=CAMERA_COUNT)
                 .map(|id| Camera {
@@ -120,11 +140,13 @@ impl Default for Studio {
                         "192.0.2.19",
                     ][usize::from(id - 1)],
                     video: true,
+                    feed: None,
                     session: 1,
                     online: true,
                     wb: 5600,
                     pending: None,
                     pending_position: false,
+                    pending_link: false,
                     iris: 4,
                     gimbal: true,
                     pan: 0,
@@ -138,6 +160,13 @@ impl Default for Studio {
                     zoom_owner: None,
                     speed: 0,
                     owner: None,
+                    cue: None,
+                    motor: true,
+                    tint: 0,
+                    focus: 500,
+                    link: None,
+                    iris_auto: false,
+                    shutter: 50,
                     recording: false,
                 })
                 .collect(),
@@ -166,6 +195,8 @@ impl Studio {
             return Err("ATEM mất kết nối".into());
         }
         if camera.online != online {
+            camera.cue = None;
+            camera.link = None;
             camera.online = online;
             camera.session += 1;
             camera.pending = None;
@@ -184,7 +215,7 @@ impl Studio {
         if !camera.online {
             return Err("CAM mất kết nối".into());
         }
-        if camera.pending.is_some() {
+        if camera.pending.is_some() || camera.cue.as_ref().is_some_and(|r| r.sequence()) {
             return Err("CAM đang chờ phản hồi".into());
         }
         let profile = &camera.profile;
@@ -194,6 +225,7 @@ impl Studio {
             return Err("WB ngoài miền mô phỏng".into());
         }
         camera.pending = Some(operation);
+        camera.pending_link = false;
         camera.pending_position = false;
         let request = Request {
             id,
@@ -224,6 +256,7 @@ impl Studio {
             }
             _ => "Bỏ qua phản hồi cũ",
         };
+        self.sync_links();
         self.record(request, message);
     }
 

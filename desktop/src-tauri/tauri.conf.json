@@ -11,7 +11,7 @@
   },
   "app": {
     "windows": [{"title":"Middle Control","width":960,"height":680,"minWidth":480,"minHeight":480}],
-    "security": {"csp":"default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; style-src 'self'"}
+    "security": {"csp":"default-src 'self'; connect-src 'self' ipc: http://ipc.localhost http: https:; style-src 'self'"}
   },
   "bundle": {"active":true,"targets":["nsis"],"icon":["icons/icon.ico"]}
 }

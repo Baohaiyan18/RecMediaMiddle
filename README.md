@@ -32,9 +32,18 @@ Mở **Live View** để theo dõi CAM đang chọn hoặc **Multi View** để 
 
 Trong **Controller và gimbal**, chọn thiết bị, operator, chế độ và trục rồi bấm **Gán controller**. Fixed ID giữ CAM đã gán. Master lấy CAM đang chọn khi gửi input mới. Mỗi CAM có một trục APC-R được cấu hình và một trục zoom riêng. Khi có tranh quyền, nút **Tiếp quản** dừng nguồn cũ và gửi ngay mẫu +50% từ nguồn mới.
 
-Trong Overview, chọn CAM rồi mở các điều khiển dưới mục **Thiết bị mô phỏng**. Quét để xem serial và endpoint, ghép bằng mã `SIM`, chọn input ATEM để chuyển Program/Preview. Controller mô phỏng phát từng mẫu trục 100 ms. Rút controller hoặc tháo gimbal để kiểm tra dừng. Binding, mapping và các slot preset được lưu trong `simulation-v1.json` tại thư mục cấu hình ứng dụng.
+Trong Overview, chọn CAM rồi mở các điều khiển dưới mục **Thiết bị mô phỏng**. Quét để xem serial và endpoint, ghép bằng mã `SIM`, chọn input ATEM để chuyển Program/Preview. Controller mô phỏng phát từng mẫu trục 100 ms. Rút controller hoặc tháo gimbal để kiểm tra dừng. Binding, mapping, các slot preset, bank cue và arm theo serial được lưu trong `simulation-v1.json` tại thư mục cấu hình ứng dụng.
 
-Nút **Mở TCP mô phỏng** hiển thị cổng loopback được cấp cho phiên hiện tại. Mỗi lệnh là một dòng JSON UTF-8 kết thúc bằng LF. Client có thể gửi nhiều lệnh liên tiếp trên cùng kết nối. Gửi `{"command":"snapshot"}` để đọc CAM và session, sau đó dùng ví dụ `{"command":"act","id":1,"session":1,"action":{"type":"record","on":true}}` với session vừa đọc. Các action hỗ trợ là `record`, `recall` (slot, shading, position) và `stop`. Đọc snapshot sau thời gian recall để lấy kết quả xác nhận. Giao thức này phục vụ kiểm thử tích hợp cục bộ.
+Nút **Mở TCP mô phỏng** hiển thị cổng loopback được cấp cho phiên hiện tại. Mỗi lệnh là một dòng JSON UTF-8 kết thúc bằng LF. Client có thể gửi nhiều lệnh liên tiếp trên cùng kết nối. Gửi `{"command":"snapshot"}` để đọc CAM và session, sau đó dùng ví dụ `{"command":"act","id":1,"session":1,"action":{"type":"record","on":true}}` với session vừa đọc. Các action hỗ trợ là `record`, `recall` (slot, shading, position), `stop`, `start_cue` (bank 1–7), `stop_cue` và `panel_session` (xc, online). Đọc snapshot sau thời gian recall để lấy kết quả xác nhận. Giao thức này phục vụ kiểm thử tích hợp cục bộ.
+
+### Thử các luồng Pro trên desktop
+
+- **Automations** lưu cue theo CAM và bank. Với Sequence, lưu preset trước rồi nhập thứ tự như 1,2,1. Lưu cue trước khi Start. Có thể chạy cue khác trên CAM khác. Stop cue giữ các trục đang do controller khác điều khiển. Khi mở lại ứng dụng cần Start mới.
+- **Panel mô phỏng** có hai phiên VISCA và Canon XC. Gán lại đích để nhả trục cũ. Companion có thể chuyển đích bằng action `panel_session` cùng ID và phiên CAM mới (`xc=false` cho VISCA, `xc=true` cho Canon, `online=true` để kết nối). Các nút phát mẫu điều khiển cục bộ. Kết nối panel vật lý và discovery còn mở.
+- **ATEM Link** mô phỏng WB bước 100 K và iris nguyên. Bật lại Link sau khi ngắt switcher. **Replicate Settings** lấy CAM đang chọn làm nguồn. CAM 3 mô phỏng bước 10 cho mẫu số shutter. Kiểm bảng trước khi áp dụng. Nếu thay lựa chọn, bấm Xem trước để lập bản mới.
+- **Record Center** chốt các serial đã arm cùng ATEM Master khi Start. Bật Đầy hoặc Mất phản hồi trước khi thử. Dùng Đọc lại khi chưa rõ transport. Stop nhóm giữ nguyên phạm vi lúc Start. Bàn thử mô phỏng trạng thái, chưa tạo clip.
+- Trong **Nguồn và OSD**, nhập URL HTTP(S) trực tiếp, không chứa thông tin đăng nhập hoặc token. Máy chủ cần cho phép CORS từ WebView2. Chọn MJPEG cho luồng JPEG liên tiếp hoặc bỏ chọn để lấy từng JPEG cách khoảng 250 ms. Giới hạn 8 MiB mỗi ảnh nén. URL chỉ dùng trong phiên và có trong snapshot Companion. Chọn Nguồn SIM để trở về mô phỏng.
+- **Video Output** mở toàn màn hình trên display Windows đã chọn, dùng chung nguồn với Live View. Chọn theo Live View hoặc khóa CAM trước khi xuất. Nhấn Esc tại cửa sổ xuất để đóng. Đã có bài thử tự động trên một display. Đối chiếu tại đầu nhận vẫn cần lab.
 
 ## Mở demo trên Windows
 

@@ -1,1 +1,1 @@
-{"identifier":"overview","description":"Snapshot events for Overview and monitor","windows":["main","monitor"],"permissions":["core:event:allow-listen","core:event:allow-unlisten"]}
+{"identifier":"overview","description":"Snapshot events for Overview and monitor","windows":["main","monitor","output"],"permissions":["core:event:allow-listen","core:event:allow-unlisten"]}

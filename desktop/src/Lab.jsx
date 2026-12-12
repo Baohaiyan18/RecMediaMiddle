@@ -1,3 +1,7 @@
+import Panels from './Panels'
+import Shading from './Shading'
+import RecordCenter from './RecordCenter'
+import Automations from './Automations'
 import React, { useEffect, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 
@@ -45,7 +49,7 @@ export default function Lab({ camera, studio }) {
       <label>Endpoint<input placeholder={camera.endpoint} value={endpoint} onChange={e => endpointTo(e.target.value)}/></label>
       <label>Mã ghép (SIM)<input value={code} onChange={e => codeTo(e.target.value)}/></label>
       <button onClick={() => act('pair',{endpoint,code})}>Ghép CAM {camera.id}</button>
-      <label>Iris đọc lại<select disabled={!camera.online} value={camera.iris} onChange={e => act('iris',{value:+e.target.value})}>
+      <label>Iris đọc lại<select disabled={!camera.online||camera.iris_auto} value={camera.iris} onChange={e => act('iris',{value:+e.target.value})}>
         {Array.from({length:camera.profile.iris_max-camera.profile.iris_min+1},(_,i) => <option key={i}>{i+camera.profile.iris_min}</option>)}</select></label>
       <label>Input ATEM<select value={tallyCam} onChange={e => tallyTo(+e.target.value)}>{studio.cameras.map(c=><option value={c.id} key={c.id}>CAM {c.id}</option>)}</select></label>
       <button onClick={() => act('tally',{program:true},studio.cameras[tallyCam-1])}>Program CAM {tallyCam}</button>
@@ -72,9 +76,10 @@ export default function Lab({ camera, studio }) {
       <button onClick={() => act('map',{device,master,zoom,operator,deadband,invert,center,button_slot:buttonSlot})}>Gán controller vào CAM {camera.id}</button>
       <button onClick={() => act('controller',{device,online:!lab.controllers[device]})}>{lab.controllers[device] ? 'Rút controller' : 'Nối controller'}</button>
       {studio.cameras.filter(c=>c.owner!=null || c.zoom_owner!=null).map(c=>
-        <p key={c.id}>CAM {c.id} · {[[c.owner,c.motion_axis,c.speed],[c.zoom_owner,'zoom',c.zoom_speed]]
+        <p key={c.id}>CAM {c.id} · {[[c.owner,c.owner>=3?studio.panels[c.owner-3].axis:c.motion_axis,c.speed],[c.zoom_owner,'zoom',c.zoom_speed]]
           .filter(([id])=>id!=null).map(([id,axis,speed])=>
-            axis+' '+speed+'% · Operator '+'ABC'[lab.settings.mappings[id].operator]+' · controller '+(id+1)).join(' / ')}</p>)}
+            axis+' '+speed+'% · '+(id>=3?['VISCA','Canon XC'][id-3]:'Operator '+'ABC'[lab.settings.mappings[id].operator]+' · controller '+(id+1))).join(' / ')}</p>)}
+      {target.cue && <button onClick={()=>input('axis',{value:50,takeover:true})}>Tiếp quản cue CAM {target.id}</button>}
       {owner!=null && owner!==device && <button onClick={()=>input('axis',{value:50,takeover:true})}>
         Tiếp quản {mapping.zoom?'zoom':target.motion_axis} CAM {target.id} · controller {owner+1} → {device+1} (+50%)</button>}
       <p>Đích CAM {target.id} · deadband {mapping.deadband}% · {mapping.invert ? 'đảo trục' : 'thuận trục'} · Pan {target.pan/10}° · Tilt {target.tilt/10}° · Roll {target.roll/10}° · tốc độ {target.speed}% · Zoom {target.zoom/10}% · {mapping.master?'Master':'Fixed ID'}</p>
@@ -94,5 +99,9 @@ export default function Lab({ camera, studio }) {
       <button onClick={() => invoke('open_companion').then(portTo).catch(e => errorTo(String(e)))}>Mở TCP mô phỏng</button>
       {port && <output>127.0.0.1:{port}</output>}
     </fieldset>
+    <Panels camera={camera} studio={studio} act={act}/>
+    <Automations camera={camera} studio={studio} act={act}/>
+    <Shading camera={camera} studio={studio} act={act}/>
+    <RecordCenter studio={studio} act={act}/>
   </section>
 }

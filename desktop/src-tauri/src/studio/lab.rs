@@ -4,9 +4,9 @@ use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
 pub struct Preset {
-    wb: u16,
-    iris: u8,
-    position: [i16; 3],
+    pub(super) wb: u16,
+    pub(super) iris: u8,
+    pub(super) position: [i16; 3],
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
@@ -36,12 +36,17 @@ pub struct Mapping {
 pub struct Settings {
     #[serde(default)]
     pub swapped: bool,
+    #[serde(default)]
+    pub cues: BTreeMap<String, super::cue::Cue>,
+    #[serde(default)]
+    pub armed: std::collections::BTreeSet<String>,
     pub mappings: [Mapping; 3],
     pub slots: BTreeMap<String, Preset>,
 }
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            armed: Default::default(),
             mappings: [Mapping {
                 cam: 1,
                 master: false,
@@ -54,6 +59,7 @@ impl Default for Settings {
             }; 3],
             slots: BTreeMap::new(),
             swapped: false,
+            cues: BTreeMap::new(),
         }
     }
 }
@@ -82,6 +88,71 @@ impl Default for Lab {
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Action {
+    Feed {
+        url: String,
+        mjpeg: bool,
+    },
+    PanelSession {
+        xc: bool,
+        online: bool,
+    },
+    PanelInput {
+        xc: bool,
+        generation: u64,
+        command: super::panel::Command,
+        value: i8,
+    },
+    Arm {
+        serial: String,
+        on: bool,
+    },
+    Group {
+        on: bool,
+        master: bool,
+    },
+    Transport {
+        serial: String,
+        on: bool,
+    },
+    Media {
+        serial: String,
+        full: bool,
+        drop_reply: bool,
+    },
+    Query {
+        serial: String,
+    },
+    Link {
+        on: bool,
+    },
+    Panel {
+        wb: u16,
+        iris: u8,
+    },
+    Exposure {
+        auto: bool,
+        shutter: u16,
+    },
+    Preview {
+        targets: Vec<u8>,
+        fields: Vec<super::shading::Field>,
+        round: bool,
+    },
+    ApplyCopy {
+        token: u64,
+        row: Option<usize>,
+    },
+    SaveCue {
+        bank: u8,
+        cue: super::cue::Cue,
+    },
+    StartCue {
+        bank: u8,
+    },
+    StopCue,
+    Motor {
+        online: bool,
+    },
     Video {
         on: bool,
     },
@@ -369,7 +440,7 @@ impl Studio {
         }
         Ok(mapping)
     }
-    fn release_device(&mut self, device: u8) {
+    pub(super) fn release_device(&mut self, device: u8) {
         for c in &mut self.cameras {
             if c.zoom_owner == Some(device) {
                 c.zoom_owner = None;
@@ -385,12 +456,60 @@ impl Studio {
     pub fn act(&mut self, id: u8, session: u64, action: Action) -> Result<Option<Request>, String> {
         self.camera(id, session)?;
         match action {
+            Action::PanelSession { xc, online } => {
+                self.release_device(3 + u8::from(xc));
+                let p = &mut self.panels[usize::from(xc)];
+                p.cam = id;
+                p.online = online;
+                p.generation += 1;
+                p.last = super::panel::Command::Stop;
+            }
+            Action::PanelInput {
+                xc,
+                generation,
+                command,
+                value,
+            } => self.panel_input(id, xc, generation, command, value)?,
+            Action::Arm { serial, on } => {
+                self.validate_device(&serial)?;
+                if on {
+                    self.lab.settings.armed.insert(serial);
+                } else {
+                    self.lab.settings.armed.remove(&serial);
+                }
+            }
+            Action::Group { on, master } => self.group(on, master)?,
+            Action::Transport { serial, on } => self.transport(&serial, on)?,
+            Action::Media {
+                serial,
+                full,
+                drop_reply,
+            } => self.media(&serial, full, drop_reply)?,
+            Action::Query { serial } => self.query(&serial)?,
+            Action::Feed { url, mjpeg } => {
+                let c = self.camera(id, session)?;
+                if url.is_empty() {
+                    c.feed = None;
+                } else {
+                    let parsed = tauri::Url::parse(&url).map_err(|_| "URL không hợp lệ")?;
+                    if !matches!(parsed.scheme(), "http" | "https")
+                        || !parsed.username().is_empty()
+                        || parsed.password().is_some()
+                        || url.len() > 2048
+                    {
+                        return Err("Dùng HTTP(S) không kèm tài khoản".into());
+                    }
+                    c.feed = Some((url, mjpeg));
+                }
+            }
             Action::Video { on } => self.camera(id, session)?.video = on,
             Action::SwapBindings => {
                 self.lab.settings.swapped = !self.lab.settings.swapped;
                 let session = self.cameras.iter().map(|c| c.session).max().unwrap() + 1;
                 self.cameras.swap(0, 1);
                 for (i, c) in self.cameras[..2].iter_mut().enumerate() {
+                    c.link = None;
+                    c.cue = None;
                     c.id = (i + 1) as u8;
                     c.session = session;
                     c.zoom_owner = None;
@@ -494,6 +613,70 @@ impl Studio {
                     return Err("CAM mất kết nối".into());
                 }
                 match other {
+                    Action::Link { on } => {
+                        if on && (!self.lab.switcher || c.id == 9) {
+                            return Err(
+                                "Cần ATEM và profile shading · generic VISCA không hỗ trợ".into()
+                            );
+                        }
+                        let c = self.camera(id, session)?;
+                        if !on && c.pending_link {
+                            c.pending = None;
+                        }
+                        c.link = on.then(super::shading::Link::default);
+                    }
+                    Action::Panel { wb, iris } => {
+                        if c.link.is_none()
+                            || !self.lab.switcher
+                            || c.iris_auto
+                            || !(1..=16).contains(&iris)
+                            || !(2500..=10000).contains(&wb)
+                        {
+                            return Err("Kiểm tra Link, WB và iris manual".into());
+                        }
+                        let quantized = ((wb + 50) / 100) * 100;
+                        if quantized == c.wb && iris == c.iris {
+                            return Ok(None);
+                        }
+                        let mut request = self.begin(id, session, quantized)?;
+                        self.camera(id, session)?.pending_link = true;
+                        request.iris = Some(iris);
+                        return Ok(Some(request));
+                    }
+                    Action::Exposure { auto, shutter } => {
+                        if c.pending.is_some()
+                            || c.cue.as_ref().is_some_and(|r| r.sequence())
+                            || !(1..=10000).contains(&shutter)
+                        {
+                            return Err("Kiểm tra shutter hoặc lệnh đang chờ".into());
+                        }
+                        let c = self.camera(id, session)?;
+                        c.iris_auto = auto;
+                        c.shutter = shutter;
+                    }
+                    Action::Preview {
+                        targets,
+                        fields,
+                        round,
+                    } => self.preview(id, targets, fields, round)?,
+                    Action::ApplyCopy { token, row } => self.apply_copy(id, token, row)?,
+                    Action::SaveCue { bank, cue } => {
+                        cue.validate(bank)?;
+                        self.lab.settings.cues.insert(format!("{id}/{bank}"), cue);
+                    }
+                    Action::StartCue { bank } => self.start_cue(id, bank)?,
+                    Action::StopCue => self.camera(id, session)?.cue = None,
+                    Action::Motor { online } => {
+                        let c = self.camera(id, session)?;
+                        c.motor = online;
+                        if !online {
+                            c.zoom_speed = 0;
+                            c.zoom_owner = None;
+                            if c.cue.as_ref().is_some_and(|r| r.zoom()) {
+                                c.cue = None;
+                            }
+                        }
+                    }
                     Action::Button { device, generation } => {
                         let mapping = self.mapped_input(device, generation, id)?;
                         let action = if mapping.button_slot == 0 {
@@ -531,7 +714,8 @@ impl Studio {
                         takeover,
                     } => {
                         let mapping = self.mapped_input(device, generation, id)?;
-                        if (!mapping.zoom && (!c.gimbal || !c.apcr_lan))
+                        if (mapping.zoom && !c.motor)
+                            || (!mapping.zoom && (!c.gimbal || !c.apcr_lan))
                             || value.unsigned_abs() > 100
                         {
                             return Err("Kiểm tra gimbal, APC-R LAN và giá trị trục".into());
@@ -549,6 +733,23 @@ impl Studio {
                         } else {
                             adjusted
                         };
+                        if speed != 0
+                            && c.cue.as_ref().is_some_and(|r| {
+                                if mapping.zoom {
+                                    r.zoom()
+                                } else {
+                                    r.gimbal()
+                                }
+                            })
+                        {
+                            if !takeover {
+                                return Err(format!(
+                                    "CAM {id} · cue đang giữ trục, từ chối controller {}",
+                                    device + 1
+                                ));
+                            }
+                            self.camera(id, session)?.cue = None;
+                        }
                         if let Some(old) = owner.filter(|o| *o != device && speed != 0 && !takeover)
                         {
                             return Err(format!(
@@ -561,7 +762,11 @@ impl Studio {
                         if speed != 0 {
                             if let Some(old) = owner.filter(|o| *o != device) {
                                 self.release_device(old);
-                                self.lab.generations[index(old)?] += 1;
+                                if old < 3 {
+                                    self.lab.generations[index(old)?] += 1;
+                                } else {
+                                    self.panels[usize::from(old - 3)].generation += 1;
+                                }
                             }
                             let c = self.camera(id, session)?;
                             if mapping.zoom {
@@ -584,7 +789,9 @@ impl Studio {
                         }
                     }
                     Action::Iris { value } => {
-                        if !(c.profile.iris_min..=c.profile.iris_max).contains(&value)
+                        if c.iris_auto
+                            || c.cue.as_ref().is_some_and(|r| r.sequence())
+                            || !(c.profile.iris_min..=c.profile.iris_max).contains(&value)
                             || c.pending.is_some()
                         {
                             return Err("Kiểm tra iris và lệnh đang chờ".into());
@@ -593,6 +800,9 @@ impl Studio {
                     }
                     Action::Gimbal { online } => {
                         let c = self.camera(id, session)?;
+                        if !online && c.cue.as_ref().is_some_and(|r| r.gimbal()) {
+                            c.cue = None;
+                        }
                         c.gimbal = online;
                         if !online {
                             c.owner = None;
@@ -614,6 +824,9 @@ impl Studio {
                     }
                     Action::Apcr { online } => {
                         let c = self.camera(id, session)?;
+                        if !online && c.cue.as_ref().is_some_and(|r| r.gimbal()) {
+                            c.cue = None;
+                        }
                         c.apcr_lan = online;
                         if !online {
                             c.speed = 0;
@@ -647,7 +860,9 @@ impl Studio {
                             .slots
                             .get(&slot_key(id, slot)?)
                             .ok_or("Slot trống")?;
-                        if (!shading && !position)
+                        if (shading && c.iris_auto)
+                            || (position && c.cue.as_ref().is_some_and(|r| r.gimbal()))
+                            || (!shading && !position)
                             || (position && (!c.gimbal || !c.apcr_lan || c.owner.is_some()))
                         {
                             return Err("Nhóm recall không khả dụng".into());
@@ -661,17 +876,19 @@ impl Studio {
                     }
                     Action::Stop => {
                         let c = self.camera(id, session)?;
+                        c.cue = None;
                         c.pending = None;
                         c.zoom_owner = None;
                         c.zoom_speed = 0;
                         c.owner = None;
                         c.speed = 0;
                     }
-                    Action::Record { on } => self.camera(id, session)?.recording = on,
+                    Action::Record { on } => self.transport(c.serial, on)?,
                     _ => unreachable!(),
                 }
             }
         }
+        self.sync_links();
         self.revision += 1;
         Ok(None)
     }

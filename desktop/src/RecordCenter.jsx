@@ -1,0 +1,27 @@
+import React from 'react'
+
+export default function RecordCenter({studio,act}){
+ const {recorders:r,lab,cameras}=studio
+ const rows=['ATEM Master','ATEM Aux','HyperDeck A','HyperDeck B',...cameras.map(c=>c.serial)].map(serial=>{
+   const cam=cameras.find(c=>c.serial===serial)
+   const online=cam?.online??(serial!=='ATEM Master'||lab.switcher)
+   return {serial,cam,online,...r.devices[serial]}
+ })
+ return <fieldset><legend>Record Center · mô phỏng</legend>
+ {['UI','Master'].map((source,i)=><React.Fragment key={source}>
+ <button disabled={!!r.members.length} onClick={()=>act('group',{master:!!i,on:true})}>Start nhóm từ {source}</button>
+ <button disabled={!r.members.length} onClick={()=>act('group',{master:!!i,on:false})}>Stop nhóm từ {source}</button>
+ </React.Fragment>)}
+ <p>#{r.operation} · {r.master?'Master':'UI'} · {rows.filter(d=>d.online&&d.recording).length} REC · {rows.filter(d=>d.unknown||!d.online).length} chưa xác nhận · {rows.filter(d=>d.error).length} lỗi</p>
+ {rows.map(({serial,cam,online,recording,unknown,error,full=false,drop_reply=false})=>
+ <div className="recorder" key={serial}>
+ <strong>{cam?'CAM '+cam.id+' · ':''}{serial}</strong>
+ {serial!=='ATEM Master'&&<label><input type="checkbox" checked={lab.settings.armed.includes(serial)} onChange={e=>act('arm',{serial,on:e.target.checked})}/>Arm {serial}</label>}
+ <span>{r.members.includes(serial)&&'Nhóm · '}{!online||unknown?'Chưa xác nhận':recording?'REC':'Idle'} {error}</span>
+ <label><input type="checkbox" checked={full} onChange={()=>act('media',{serial,full:!full,drop_reply})}/>Đầy {serial}</label>
+ <label><input type="checkbox" checked={drop_reply} onChange={()=>act('media',{serial,full,drop_reply:!drop_reply})}/>Mất phản hồi {serial}</label>
+ {unknown?<button onClick={()=>act('query',{serial})}>Đọc lại {serial}</button>:
+ <button disabled={!online} onClick={()=>act('transport',{serial,on:!recording})}>{recording?'Stop':'Start'} {serial}</button>}
+ </div>)}
+ </fieldset>
+}

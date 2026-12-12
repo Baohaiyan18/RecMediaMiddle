@@ -1,0 +1,49 @@
+Windows x64 · NSIS debug · 12/12/2026
+Rust stable-x86_64-pc-windows-gnu · WinLibs
+GNU ld warning: .rsrc merge failure: multiple non-default manifests
+npm run tauri build -- --debug --bundles nsis
+Setup SHA-256 46DFEFE28114252DBF364F7E44C7AD067BF1D8F1F54706ABC9A35F80662D194C
+Extracted middle-control.exe SHA-256 6355A8A5D35535A4A055510E990705A1725AB9876BA3464B126DF4B9BAD4A30E
+
+cargo test --manifest-path src-tauri/Cargo.toml --locked
+running 13 tests
+test studio::lab::tests::mapping_disconnect_and_usb_paths ... ok
+test studio::lab::tests::master_and_fixed_ownership ... ok
+test studio::cue::tests::shake_requires_apcr_and_releases_on_takeover ... ok
+test studio::lab::tests::swap_invalidates_both_sessions_and_follows_physical_switcher ... ok
+test studio::lab::tests::recall_groups_stop_and_target_isolation ... ok
+test studio::cue::tests::sequence_stops_mid_transition_while_zoom_continues ... ok
+test studio::lab::tests::switcher_loss_invalidates_inflight_commands_for_atem_only ... ok
+test studio::lab::tests::unrelated_feeds_survive_pair_swap ... ok
+test studio::shading::tests::link_drops_stale_panel_reply_and_tally_is_independent ... ok
+test studio::shading::tests::retry_only_failed_field_and_check_rounding ... ok
+test studio::tests::invalid_commands_leave_state_unchanged ... ok
+test studio::tests::replies_in_reverse_order_keep_their_targets ... ok
+test studio::tests::stale_and_duplicate_replies_cannot_clear_new_work ... ok
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+MIDDLE_CONTROL_EXE = extracted middle-control.exe (WebView2Loader.dll alongside)
+npm run test:desktop
+✔ Master, Fixed ID, reconnect and explicit takeover (4155.6899ms)
+✔ camera pairing, tally, controllers, persistent presets and TCP feedback (6453.8315ms)
+✔ Companion cue start/stop, saved banks and arm without automatic restart (2955.9126ms)
+Overview: Frame 50 · 25 FPS · Rơi 0 · Frame đầu 64 ms Monitor: Frame 65 · 25 FPS · Rơi 0 · Frame đầu 47 ms
+✔ Overview routes delayed replies, recovers after reload and rejects a stale session (14947.3694ms)
+✔ UI-03 independent cues, conflict and keyboard Stop (2372.3458ms)
+✔ Link readback and copy preview reject stale source, skip auto iris (3104.748ms)
+✔ Record Center preserves membership across reload and queries lost reply (1865.9183ms)
+✔ Output follows active CAM, locks and recovers after video loss (2076.4438ms)
+✔ Panel retarget stops old CAM and keeps independent feedback (1821.9229ms)
+✔ JPEG polling receives, disconnects and recovers on HTTP (5247.6127ms)
+✔ MJPEG receives, disconnects and recovers on HTTP (5007.5968ms)
+✔ Narrow layout keeps controls and Stop within viewport at three scales (1675.4594ms)
+✔ UI-04 retry after reconnect is restricted to one field (1621.4994ms)
+✔ Live View, tile routing, independent video loss and UI-02 (27360.6353ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 81994.8857

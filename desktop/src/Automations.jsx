@@ -1,0 +1,37 @@
+import React, { useState } from 'react'
+
+const defaults = {
+  sequence:{kind:'sequence',slots:[1],hold:1,speed:50},
+  zoom:{kind:'zoom',reverse:false,seconds:10,rest:1,speed:50},
+  shake:{kind:'shake',axes:[true,false,false,false],amplitude:10,speed:30}
+}
+
+export default function Automations({camera,studio,act}) {
+  const [bank,select]=useState(1)
+  const saved=i=>studio.lab.settings.cues[camera.id+'/'+i]??defaults.sequence
+  const [cue,set]=useState(()=>saved(1))
+  const field=(key,label,min,max)=><label>{label}<input type="number" min={min} max={max} value={cue[key]} onChange={e=>set({...cue,[key]:+e.target.value})}/></label>
+  const run=camera.cue
+  const stored=studio.lab.settings.cues[camera.id+'/'+bank]
+  return <fieldset><legend>Automations · CAM {camera.id}</legend>
+    <label>Bank<select value={bank} onChange={e=>{select(+e.target.value);set(saved(+e.target.value))}}>
+      {[1,2,3,4,5,6,7].map(i=><option key={i}>{i}</option>)}</select></label>
+    <label>Loại cue<select value={cue.kind} onChange={e=>set(defaults[e.target.value])}>
+      <option value="sequence">Preset Sequence</option><option value="zoom">Zoom Loop</option><option value="shake">Camera Shake</option>
+    </select></label>
+    {field('speed','Tốc độ cue (%)',1,100)}
+    {cue.kind==='sequence' && <>
+      <label>Thứ tự preset<input value={cue.slots.map(n=>n||'').join(',')} onChange={e=>set({...cue,slots:e.target.value.split(',').map(Number)})}/></label>
+      {field('hold','Giữ (s)',0,60)}</>}
+    {cue.kind==='zoom' && <>
+      {field('seconds','Vòng (s)',1,60)}{field('rest','Nghỉ (s)',0,60)}
+      <label><input type="checkbox" checked={cue.reverse} onChange={()=>set({...cue,reverse:!cue.reverse})}/>Thu nhỏ trước</label></>}
+    {cue.kind==='shake' && <>{field('amplitude','Biên độ (0,1° / 0,1%)',1,100)}
+      {['Pan','Tilt','Roll','Zoom'].map((axis,i)=><label key={axis}><input type="checkbox" checked={cue.axes[i]} onChange={()=>set({...cue,axes:cue.axes.map((v,j)=>i===j?!v:v)})}/>{axis}</label>)}</>}
+    <button onClick={()=>act('motor',{online:!camera.motor})}>{camera.motor?'Tháo':'Gắn'} zoom motor</button>
+    <button onClick={()=>act('save_cue',{cue,bank})}>Lưu cue</button>
+    <button disabled={!!run || !stored || Object.keys(cue).some(k=>JSON.stringify(stored[k])!==JSON.stringify(cue[k]))} onClick={()=>act('start_cue',{bank})}>Start cue</button>
+    <button onClick={()=>act('stop_cue')}>Stop cue CAM {camera.id}</button>
+    {studio.cameras.filter(c=>c.cue).map(({id,cue:r})=><p key={id}>CAM {id} · {r.cue.kind} · bank {r.bank} · bước {r.step} · {r.resting?'nghỉ':'chạy'} {(r.remaining_ms/1000).toFixed(1)} s · giữ {r.cue.kind==='sequence'?'pan, tilt, roll':r.cue.kind==='zoom'?'zoom':['pan','tilt','roll','zoom'].filter((_,i)=>r.cue.axes[i]).join(', ')}</p>)}
+  </fieldset>
+}

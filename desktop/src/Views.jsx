@@ -1,3 +1,4 @@
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import React, { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 
@@ -41,6 +42,7 @@ function Feed({ camera, profile, effects, refresh }) {
   const [stats, report] = useState(null)
   const [failed, fail] = useState(false)
   const { serial, video } = camera
+  const feed=camera.feed?encodeURIComponent(JSON.stringify(camera.feed)):''
   useEffect(() => {
     if (!video) return
     fail(false)
@@ -53,7 +55,7 @@ function Feed({ camera, profile, effects, refresh }) {
     let worker
     function connect(version) {
       worker = new SharedWorker(new URL('./frame-worker.js', import.meta.url),
-      { type: 'module', name: serial + '/' + profile + '/' + version })
+      { type: 'module', name: serial + '/' + profile + '/' + version + '/' + feed })
       worker.onerror = () => fail(true)
       worker.port.onmessage = paint
     }
@@ -68,7 +70,7 @@ function Feed({ camera, profile, effects, refresh }) {
     const watchdog = setInterval(() => {
       if (performance.now()-last <= 2000) return
       fail(true)
-      if (retried) return
+      if (feed || retried) return
       retried = true
       disconnect()
       let next = localStorage.getItem(key) || '0'
@@ -102,7 +104,7 @@ function Feed({ camera, profile, effects, refresh }) {
     }
     window.addEventListener('pagehide', close, { once:true })
     return () => { window.removeEventListener('pagehide', close); close() }
-  }, [serial, video, profile, refresh])
+  }, [serial, video, profile, refresh, feed])
   return <>
     <div className="picture">
       {video && <canvas ref={canvas} width={profile*16/9} height={profile} hidden={failed}/>}
@@ -118,6 +120,9 @@ function Tile({ studio, camera, active, select, assign }) {
   const { id, name, online, recording, session } = camera
   const { pgm, pvw, switcher } = studio.lab
   const [profile, setProfile] = useState(() => Number(localStorage.getItem('profile/'+camera.serial))===180 ? 180 : 360)
+  const [url,setUrl]=useState(camera.feed?.[0]??'')
+  const [mjpeg,setMjpeg]=useState(camera.feed?.[1]??false)
+  useEffect(()=>{setUrl(camera.feed?.[0]??'');setMjpeg(camera.feed?.[1]??false)},[camera.feed?.[0],camera.feed?.[1]])
   const [effects, setEffects] = useState({})
   const [slot, setSlot] = useState(1)
   const [refresh, restart] = useState(0)
@@ -147,7 +152,11 @@ function Tile({ studio, camera, active, select, assign }) {
     </footer>
     {error && <p role="alert">{error}</p>}
     <details><summary>Nguồn và OSD</summary><div>
-      <small>{camera.model} · {camera.serial}</small>
+      <small>{camera.model} · {camera.serial} · {camera.feed?(camera.feed[1]?'MJPEG':'JPEG'):'SIM'}</small>
+      <input aria-label="URL video" type="url" placeholder="HTTP(S) · cần CORS" value={url} onChange={e=>setUrl(e.target.value)}/>
+      <label><input type="checkbox" checked={mjpeg} onChange={()=>setMjpeg(!mjpeg)}/>MJPEG</label>
+      <button disabled={!url} onClick={()=>send({type:'feed',url,mjpeg})}>Nhận HTTP</button>
+      <button onClick={()=>send({type:'feed',url:'',mjpeg:false})}>Nguồn SIM</button>
       {assign && <select aria-label="Nguồn" value={id} onChange={e => assign(+e.target.value)}>
         {studio.cameras.map(c => <option key={c.id} value={c.id}>CAM {c.id}</option>)}
       </select>}
@@ -184,4 +193,50 @@ export default function Views({ studio, selected, select }) {
       <Tile key={studio.cameras[id-1].serial} studio={studio} camera={studio.cameras[id-1]} active={selected===id}
         select={select} assign={count>1 ? target => assign(i,target) : select}/>)}</div>
   </section>
+}
+
+export function OutputControls({selected,studio}){
+  const [locked,lock]=useState(0)
+  const [screens,list]=useState([])
+  const [display,choose]=useState('')
+  const [error,report]=useState('')
+  const id=locked||selected
+  const refresh=()=>invoke('displays').then(names=>{
+    list(names)
+    choose(old=>names.includes(old)?old:names[0]??'')
+  }).catch(e=>report(String(e)))
+  useEffect(()=>{refresh()},[])
+  useEffect(()=>{localStorage.setItem('output-cam',String(id))},[id])
+  return <fieldset className="video-route"><legend>Video Output · Windows · Esc để đóng</legend>
+    <select aria-label="Nguồn xuất" value={locked} onChange={e=>lock(+e.target.value)}>
+      <option value={0}>Theo Live View</option>
+      {studio.cameras.map(c=><option key={c.id} value={c.id}>Khóa CAM {c.id}</option>)}
+    </select>
+    <select aria-label="Màn hình xuất" value={display} onChange={e=>choose(e.target.value)}>
+      {screens.map(s=><option key={s}>{s}</option>)}
+    </select>
+    <button onClick={refresh}>Quét màn hình</button>
+    <button disabled={!display} onClick={()=>{report('');invoke('open_output',{display}).catch(e=>report(String(e)))}}>Xuất toàn màn hình</button>
+    <p>CAM {id} · {studio.cameras[id-1].video?(studio.cameras[id-1].feed?'Nguồn HTTP':'Nguồn mô phỏng · 25 FPS mục tiêu'):'Mất hình'}</p>
+    {error&&<p role="alert">{error}</p>}
+  </fieldset>
+}
+
+export function Output({studio}){
+  const source=()=>studio.cameras.find(c=>String(c.id)===localStorage.getItem('output-cam'))?.id??1
+  const [id,set]=useState(source)
+  const camera=studio.cameras[id-1]
+  const profile=()=>localStorage.getItem('profile/'+camera.serial)==='180'?180:360
+  const [height,resize]=useState(profile)
+  useEffect(()=>{
+    function update(){set(source());resize(profile())}
+    function close(e){if(e.key==='Escape')getCurrentWindow().close()}
+    update()
+    window.addEventListener('storage',update)
+    window.addEventListener('keydown',close)
+    return ()=>{window.removeEventListener('storage',update);window.removeEventListener('keydown',close)}
+  },[camera.serial])
+  return <div className="playout" data-cam={id}>
+    <Feed key={camera.serial} camera={camera} profile={height} effects={{}} refresh={0}/>
+  </div>
 }

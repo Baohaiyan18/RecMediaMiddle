@@ -42,8 +42,24 @@ Chạy `cargo test --manifest-path src-tauri/Cargo.toml --locked` và `npm run t
 - [x] **P01 trên lưới mô phỏng.** CAM 1 active, CAM 3 mất hình, gọi slot 2 trên CAM 4. Cả hai bố cục ghi nhận đúng cặp gửi/xác nhận của CAM 4, mã 11 và 15. Các ô còn hình đạt 25 FPS và bộ đếm rơi bằng 0 tại thời điểm lấy mẫu. Đã đổi nguồn ô đầu sang CAM 9, đặt nhãn và làm mới. Xem [log theo thứ tự CAM](./docs/grid-2026-12-12.jsonl), [lưới 4](./docs/grid-4.webm) và [lưới 9](./docs/grid-9.webm). Mỗi clip ghép 12 ảnh chụp ở nhịp phát 6 FPS, chỉ dùng đối chiếu giao diện.
 - [x] **UI-02 trên mô phỏng.** Kiểm lưới 9 ô với CAM 1 PGM mất hình và CAM 2 active PVW. Cả hai vẫn có nhãn REC. Recall CAM 2 đưa iris từ 11 về 4 và log xác nhận đúng đích.
 - [x] **P05 trên controller mô phỏng.** Kiểm Master và Fixed ID, pan CAM 1 đồng thời zoom CAM 2, rút/nối controller A, giữ tốc độ B, từ chối tranh quyền, tiếp quản và nhả. Test Rust kiểm input cũ bị từ chối. Mở tiến trình mới đọc lại mapping và kiểm zoom đã dừng. Mỗi CAM có một trục APC-R được chọn và một trục zoom độc lập.
-- [ ] **F09 với nguồn ngoài và nghiệm thu P01/P05.** Còn thiếu ca nhận/ngắt/khôi phục riêng cho RTSP, SRT listener, MJPEG/HTTP, RTP/UDP và JPEG polling, đối chiếu OSD với camera, tải 4/9 feed lab và chuyển động thật khi đổi operator.
-- [ ] **Các phần desktop còn lại.** P02, P03, P04, P06, P07, P08, P09 và UI-03 đến UI-06 chưa đủ triển khai và kiểm thử. Đợt 6 còn di trú dữ liệu, diễn tập, kiểm bản phát hành và phục hồi. Các mục nghiệm thu thiết bị ở đầu tài liệu vẫn mở.
+
+### Kiểm thử desktop đợt 3–5 và HTTP · 12/12/2026
+
+Bản debug Windows x64 đã qua 13 test Rust và 14 kịch bản WebView2. Chạy ứng dụng trích từ bộ cài NSIS cùng WebView2Loader.dll trên máy phát triển. [Nhật ký chạy và SHA-256](./docs/desktop-pro-2026-12-12.txt) · [test giao diện](./desktop/tests/pro.test.mjs) · [test Companion](./desktop/tests/lab.test.mjs). Các dấu tích dưới đây chỉ áp dụng cho phạm vi ghi trên từng dòng.
+
+- [x] **F09 · HTTP cục bộ.** Chạy riêng JPEG polling và MJPEG với ảnh 320 × 180. Kiểm pixel đỏ, số frame và số yêu cầu HTTP. Ngắt máy chủ, kiểm báo mất hình, đổi iris thành 9 rồi phát lại và kiểm pixel. Cần CORS, không dùng tài khoản.
+- [x] **P04 và UI-03 · cue mô phỏng.** Dừng Sequence khi đang chuyển slot, kiểm Zoom Loop trên CAM khác vẫn chạy. Kiểm Shake, thiếu APC-R, tháo motor, tranh quyền, tiếp quản, Tab và Enter tại Stop. Companion Start/Stop, khởi động tiến trình khác đọc lại bank và arm, không tự chạy cue.
+- [x] **P02 · Link mô phỏng.** Panel gửi 5549 K và iris 7, đọc lại 5500 K và 7. Kiểm WB chiều về, không phát lặp, hủy phản hồi cũ khi ngắt switcher và đổi tally khi Link tắt.
+- [x] **P06 và phần sao chép UI-04 · mô phỏng.** Từ chối bản xem trước khi nguồn thay đổi, bỏ qua iris Auto, kiểm làm tròn shutter 1/125 → 1/130. Ngắt CAM 4 trước khi áp dụng, nối lại và thử riêng iris, giữ shutter 1/50.
+- [x] **P08 và phần recorder UI-04 · mô phỏng.** Thử nhóm từ UI và Master, recorder riêng, media đầy, mất phản hồi sau Start và đọc lại. Reload trong khi ghi, đổi arm rồi Stop đúng nhóm ban đầu.
+- [x] **P03/P09 · định tuyến mẫu input trong ứng dụng.** VISCA đổi WB/Tint, đổi CAM khi đang pan và nhả đích cũ. Canon XC nhận zoom, focus và iris. Ngắt VISCA giữ zoom của Canon. Kiểm Stop và phân biệt panel online khi CAM offline.
+- [x] **P07 · cửa sổ xuất Windows tại trạm.** Theo CAM 1 → 2, khóa CAM 3, đổi active, ngắt và nối hình rồi đóng bằng Esc.
+- [x] **UI-05 · một phần trên WebView2.** Cửa sổ 480 × 560 ở DPR giả lập 1 / 1,5 / 2. Kiểm cạnh phải của nút, ô nhập, danh sách và canvas cùng focus tại Stop VISCA.
+
+- [ ] **F09 và nghiệm thu P01/P05.** Còn RTSP, SRT listener, RTP/UDP, profile camera HTTP thật, đối chiếu OSD, 4/9 feed lab và chuyển động thật.
+- [ ] **P03, P07, P09 và UI-06.** Còn endpoint giao thức thật, discovery, ONVIF, RC-IP300/1000, đối chiếu HDMI, SDI UltraStudio, dịch vụ RTSP, ngắt đầu nhận và kiểm focus flyout.
+- [ ] **P02, P04, P06, P08 và UI-03 đến UI-05 trên thiết bị.** Còn adapter và readback thật, log chuyển động, profile/hiệu chuẩn, dung lượng và clip ghi, trình đọc màn hình, nền sáng/tối và DPI vật lý. Các ca AT-P vẫn mở.
+- [ ] **Đợt 6.** Chờ mẫu di trú 4.2.0, diễn tập, máy sạch, kiểm phát hành và phục hồi.
 
 Chạy lại theo [README](./README.md). [Test hình](./desktop/tests/views.test.mjs) in log JSON từng lưới. Để tạo lại clip, đặt `GRID_FFMPEG` trỏ tới FFmpeg hỗ trợ MJPEG và libvpx trước khi chạy. [Test controller](./desktop/tests/lab.test.mjs) kiểm hai tiến trình dùng cùng cấu hình.
 

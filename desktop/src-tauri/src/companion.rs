@@ -75,7 +75,12 @@ async fn serve(app: AppHandle, socket: TcpStream) -> std::io::Result<()> {
                         action,
                     } if matches!(
                         action,
-                        Action::Recall { .. } | Action::Stop | Action::Record { .. }
+                        Action::PanelSession { .. }
+                            | Action::StartCue { .. }
+                            | Action::StopCue
+                            | Action::Recall { .. }
+                            | Action::Stop
+                            | Action::Record { .. }
                     ) =>
                     {
                         apply(&app, id, session, action)

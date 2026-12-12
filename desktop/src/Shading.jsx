@@ -1,0 +1,39 @@
+import React,{useEffect,useState} from 'react'
+
+const labels={wb:'WB (K)',iris:'Iris',shutter:'Shutter (1/s)'}
+export default function Shading({camera:c,studio,act}){
+ const [wb,setWb]=useState(c.wb)
+ const [iris,setIris]=useState(c.iris)
+ useEffect(()=>{setWb(c.wb);setIris(c.iris)},[c.wb,c.iris,c.link?.updates])
+ const [targets,setTargets]=useState([])
+ const [fields,setFields]=useState(['wb'])
+ const [round,setRound]=useState(false)
+ const p=studio.copy
+ function check(key,title,items,set){
+   return <label key={key}><input type="checkbox" checked={items.includes(key)} onChange={e=>set(e.target.checked?[...items,key]:items.filter(x=>x!==key))}/>{title}</label>
+ }
+ return <>
+ <fieldset><legend>ATEM Link · ATEM-SIM / input {c.id} ↔ {c.serial}</legend>
+ {c.id===9 ? <p>Generic VISCA · thiếu profile shading</p> :
+ <button disabled={!studio.lab.switcher||!c.online} onClick={()=>act('link',{on:!c.link})}>{c.link?'Tắt':'Bật'} Link</button>}
+ {c.link?<><label>Panel WB (K)<input type="number" value={wb} onChange={e=>setWb(+e.target.value)}/></label>
+ <label>Panel iris<input type="number" value={iris} onChange={e=>setIris(+e.target.value)}/></label>
+ <button disabled={c.pending!=null} onClick={()=>act('panel',{wb,iris})}>Gửi từ panel</button>
+ <p>ATEM · {c.link.wb} K · iris {c.link.iris} · {c.link.updates} lần cập nhật {c.pending!=null && '· đang chờ camera'}</p></>:<p>Chưa đồng bộ · bật Link để đọc lại</p>}
+ </fieldset>
+ <fieldset><legend>Replicate Settings · nguồn CAM {c.id}</legend>
+ <label><input type="checkbox" checked={c.iris_auto} onChange={()=>act('exposure',{auto:!c.iris_auto,shutter:c.shutter})}/>Iris Auto</label>
+ <label>Shutter (1/s)<select value={c.shutter} onChange={e=>act('exposure',{auto:c.iris_auto,shutter:+e.target.value})}>
+ {[...new Set([50,60,125,130,250,c.shutter])].map(n=><option key={n}>{n}</option>)}</select></label>
+ <p>Máy nhận</p>
+ {studio.cameras.filter(t=>t.id!==c.id).map(t=>check(t.id,'Đích '+t.id,targets,setTargets))}
+ <p>Trường cần sao chép</p>
+ {Object.entries(labels).map(([key,label])=>check(key,'Chép '+label,fields,setFields))}
+ <label><input type="checkbox" checked={round} onChange={()=>setRound(!round)}/>Cho phép làm tròn</label>
+ <button onClick={()=>act('preview',{targets,fields,round})}>Xem trước</button>
+ {p?.source===c.id && <><p>Bản #{p.token} · trước → dự kiến → đọc lại</p>
+ {p.rows.map((r,i)=><p key={i}>CAM {r.id} · {labels[r.field]} · {r.before} → {r.value} → {r.actual??r.reason??'chờ áp dụng'}
+ {r.retry&&<button onClick={()=>act('apply_copy',{token:p.token,row:i})}>Thử lại CAM {r.id} {r.field}</button>}</p>)}
+ {!p.applied && <button onClick={()=>act('apply_copy',{token:p.token})}>Áp dụng bản #{p.token}</button>}</>}
+ </fieldset></>
+}
