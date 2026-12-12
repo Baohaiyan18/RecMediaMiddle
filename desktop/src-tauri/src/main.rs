@@ -118,7 +118,8 @@ fn main() {
                 Ok(file) => {
                     let settings = serde_json::from_reader::<_, Settings>(file)?;
                     if settings.mappings.iter().any(|m| {
-                        !(1..=2).contains(&m.cam)
+                        !(1..=studio::CAMERA_COUNT).contains(&m.cam)
+                            || m.operator > 2
                             || m.deadband > 99
                             || m.center.unsigned_abs() > 50
                             || m.button_slot > 8

@@ -1,0 +1,187 @@
+import React, { useEffect, useRef, useState } from 'react'
+import { invoke } from '@tauri-apps/api/core'
+
+// Inspect the original pixels before applying any display-only adjustments.
+function overlay(ctx, width, height, { focus, zebra, lut, scope }) {
+  if (!focus && !zebra && !lut && !scope) return
+  const image = ctx.getImageData(0, 0, width, height)
+  const pixels = image.data
+  const bins = new Uint32Array(32)
+  const luma = i => (54 * pixels[i] + 183 * pixels[i+1] + 19 * pixels[i+2]) >> 8
+  for (let i = 0; i < pixels.length; i += 4) {
+    const y = luma(i)
+    bins[y >> 3]++
+    const x = (i / 4) % width
+    const row = Math.floor(i / 4 / width)
+    if (focus && ((x+1 < width && Math.abs(y-luma(i+4)) > 65) ||
+      (row+1 < height && Math.abs(y-luma(i+4*width)) > 65))) {
+      pixels[i] = 255; pixels[i+1] = 60; pixels[i+2] = 50
+    } else if (zebra && y >= 230 && (x+row)%6 < 3) {
+      pixels.fill(0, i, i+3)
+    } else if (lut) {
+      pixels.fill(contrast[y], i, i+3)
+    }
+  }
+  ctx.putImageData(image, 0, 0)
+  if (scope) {
+    ctx.fillStyle = '#000c'
+    ctx.fillRect(width-108, height-56, 108, 56)
+    ctx.fillStyle = '#c0ed96'
+    const max = Math.log1p(Math.max(...bins))
+    bins.forEach((n,i) => ctx.fillRect(width-102+i*3, height-4, 2, -48*Math.log1p(n)/max))
+  }
+}
+
+const contrast = Uint8ClampedArray.from({ length: 256 }, (_, y) => (y-128)*1.25+128)
+
+function Feed({ camera, profile, effects, refresh }) {
+  const canvas = useRef(null)
+  const options = useRef(effects)
+  options.current = effects
+  const [stats, report] = useState(null)
+  const [failed, fail] = useState(false)
+  const { serial, video } = camera
+  useEffect(() => {
+    if (!video) return
+    fail(false)
+    report(null)
+    // WebView2 can retain an unresponsive named worker after a reload.
+    // Share its replacement with other windows, retrying only once per subscription.
+    const key = 'feed/'+serial+'/'+profile
+    const epoch = localStorage.getItem(key) || '0'
+    let retried = false
+    let worker
+    function connect(version) {
+      worker = new SharedWorker(new URL('./frame-worker.js', import.meta.url),
+      { type: 'module', name: serial + '/' + profile + '/' + version })
+      worker.onerror = () => fail(true)
+      worker.port.onmessage = paint
+    }
+    const ctx = canvas.current.getContext('2d', { willReadFrequently: true })
+    let start = performance.now(), count = 0, last = start, fps = 0
+    function disconnect() {
+      worker.port.onmessage = null
+      worker.port.postMessage('close')
+      worker.port.close()
+    }
+    connect(epoch)
+    const watchdog = setInterval(() => {
+      if (performance.now()-last <= 2000) return
+      fail(true)
+      if (retried) return
+      retried = true
+      disconnect()
+      let next = localStorage.getItem(key) || '0'
+      if (epoch === next) {
+        next = String(Date.now())
+        localStorage.setItem(key, next)
+      }
+      connect(next)
+    }, 500)
+    function paint({ data: { bitmap, number, timestamp, dropped } }) {
+      fail(false)
+      try {
+        ctx.drawImage(bitmap, 0, 0)
+        overlay(ctx, bitmap.width, bitmap.height, options.current)
+        last = performance.now()
+        count++
+        if (last-start >= 1000) {
+          fps = Math.round(count*1000/(last-start))
+          count = 0
+          start = last
+        }
+        report({ number, timestamp, dropped, fps })
+      } finally {
+        bitmap.close()
+        worker.port.postMessage('ready')
+      }
+    }
+    function close() {
+      clearInterval(watchdog)
+      disconnect()
+    }
+    window.addEventListener('pagehide', close, { once:true })
+    return () => { window.removeEventListener('pagehide', close); close() }
+  }, [serial, video, profile, refresh])
+  return <>
+    <div className="picture">
+      {video && <canvas ref={canvas} width={profile*16/9} height={profile} hidden={failed}/>}
+      {(!video || failed) && <strong>Mất hình</strong>}
+    </div>
+    <output data-frame={stats?.number}>{stats
+      ? `#${stats.number} · ${new Date(stats.timestamp).toISOString().slice(11,23)} UTC · ${video && !failed ? stats.fps : 0} FPS · Rơi ${stats.dropped}`
+      : video && !failed ? 'Đang nhận hình…' : 'Chưa có frame'}</output>
+  </>
+}
+
+function Tile({ studio, camera, active, select, assign }) {
+  const { id, name, online, recording, session } = camera
+  const { pgm, pvw, switcher } = studio.lab
+  const [profile, setProfile] = useState(() => Number(localStorage.getItem('profile/'+camera.serial))===180 ? 180 : 360)
+  const [effects, setEffects] = useState({})
+  const [slot, setSlot] = useState(1)
+  const [refresh, restart] = useState(0)
+  const [label, setLabel] = useState('')
+  const [error, setError] = useState('')
+  async function send(action) {
+    setError('')
+    try { await invoke('lab_action', { id, session, action }) }
+    catch (e) { setError(String(e)) }
+  }
+  return <article data-cam={id} className={'tile ' + (!switcher ? '' : pgm===id ? 'pgm' : pvw===id ? 'pvw' : '')}>
+    <button className="source secondary" aria-pressed={active} onClick={() => select(id)}>
+      CAM {id} · {label || name} {active && '◇ ACTIVE'}
+    </button>
+    <div>{pgm===id && 'PGM '}{pvw===id && 'PVW '}{!switcher && 'Tally cũ '}
+      {recording && (online ? '● REC ' : 'REC chưa xác nhận ')}
+      {online ? 'Điều khiển OK' : 'Mất điều khiển'} · Iris {camera.iris} · {profile}p</div>
+    <Feed key={camera.serial} camera={camera} profile={profile} effects={effects} refresh={refresh}/>
+    <footer>
+      <select aria-label="Slot" value={slot} onChange={e => setSlot(+e.target.value)}>
+        {Array.from({length:8},(_,i) => <option key={i} value={i+1}>#{i+1}</option>)}
+      </select>
+      <button disabled={!online || camera.pending!=null}
+        onClick={() => send({type:'recall',slot,shading:true,position:true})}>◎ Preset</button>
+      <button className="secondary" onClick={() => send({type:'video',on:!camera.video})}>
+        {camera.video ? 'Ngắt hình' : 'Nối hình'}</button>
+    </footer>
+    {error && <p role="alert">{error}</p>}
+    <details><summary>Nguồn và OSD</summary><div>
+      <small>{camera.model} · {camera.serial}</small>
+      {assign && <select aria-label="Nguồn" value={id} onChange={e => assign(+e.target.value)}>
+        {studio.cameras.map(c => <option key={c.id} value={c.id}>CAM {c.id}</option>)}
+      </select>}
+      <input aria-label="Nhãn" placeholder={name} value={label} onChange={e => setLabel(e.target.value)}/>
+      <select aria-label="Profile" value={profile} onChange={e => { localStorage.setItem('profile/'+camera.serial,e.target.value); setProfile(+e.target.value) }}>
+        <option value="360">640 × 360</option><option value="180">320 × 180</option>
+      </select>
+      <button onClick={() => restart(refresh+1)}>Làm mới</button>
+      {Object.entries({focus:'Viền nét',zebra:'Zebra',lut:'LUT đơn sắc',scope:'Scope'}).map(([key,text]) =>
+        <button key={key} className="secondary" aria-pressed={!!effects[key]}
+          onClick={() => setEffects({...effects,[key]:!effects[key]})}>{text}</button>)}
+      <button disabled={!online} onClick={() => send({type:'record',on:!recording})}>{recording?'Dừng REC':'Bật REC'}</button>
+    </div></details>
+  </article>
+}
+
+export default function Views({ studio, selected, select }) {
+  const [count, layout] = useState(0)
+  const [order, reorder] = useState(() => studio.cameras.map(c => c.id))
+  const ids = count===1 ? [selected] : order.slice(0,count)
+  function assign(index, id) {
+    const next = [...order]
+    next[next.indexOf(id)] = next[index]
+    next[index] = id
+    reorder(next)
+  }
+  return <section className="views">
+    <div className="viewbar">{['Live View','Multi View · 4','Multi View · 9'].map((title,i) => {
+      const size = (i+1)**2
+      return <button className="secondary" key={size} aria-pressed={count===size}
+        onClick={() => layout(count===size ? 0 : size)}>{title}</button>
+    })}</div>
+    <div className={'grid count'+count}>{ids.map((id,i) =>
+      <Tile key={studio.cameras[id-1].serial} studio={studio} camera={studio.cameras[id-1]} active={selected===id}
+        select={select} assign={count>1 ? target => assign(i,target) : select}/>)}</div>
+  </section>
+}

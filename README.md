@@ -4,7 +4,7 @@
 
 RecMediaMiddle mô phỏng cách vận hành một giàn camera nhiều máy trên Windows, từ gán bàn điều khiển và cân hình đến xuất chương trình và kiểm tra từng recorder đã ghi hay chưa.
 
-**Có thể chạy ngay** bản demo HTML với chín màn hình Pro và thiết bị mô phỏng. Ứng dụng desktop mới nằm trong `desktop/`. Overview gọi lõi Rust qua Tauri để gửi WB tới hai camera mô phỏng và theo dõi kết quả theo CAM, phiên và mã thao tác.
+**Có thể chạy ngay** bản demo HTML với chín màn hình Pro và thiết bị mô phỏng. Ứng dụng desktop nằm trong `desktop/`. Overview gọi lõi Rust qua Tauri để điều khiển chín camera mô phỏng và theo dõi kết quả theo CAM, phiên và mã thao tác.
 
 ## Chạy bản desktop trên Windows
 
@@ -27,6 +27,10 @@ npm run test:desktop
 Test desktop chạy file `src-tauri/target/debug/middle-control.exe` với profile WebView2 tạm. Có thể đặt `MIDDLE_CONTROL_EXE` trỏ tới file đã cài để chạy cùng kịch bản. Bộ cài debug nằm trong `src-tauri/target/debug/bundle/nsis/`. Xem các mục đã kiểm và điều kiện lab còn chờ trong [kế hoạch triển khai](./Ke-hoach-trien-khai-Middle-Control-Windows.md).
 
 ### Bàn thử thiết bị mô phỏng
+
+Mở **Live View** để theo dõi CAM đang chọn hoặc **Multi View** để xem 4/9 nguồn. Bấm tên CAM để chọn. Trong **Nguồn và OSD**, đổi nguồn, đặt nhãn, chọn 180p/360p, bật viền nét, zebra, LUT đơn sắc hoặc histogram. Profile lưu theo serial trong WebView2. Nút **Ngắt hình** chỉ ngắt video mô phỏng. Để thử preset, lưu slot ở phần điều khiển của CAM đó trước rồi gọi slot ngay trên ô hình. Bấm lại nút bố cục để đóng.
+
+Trong **Controller và gimbal**, chọn thiết bị, operator, chế độ và trục rồi bấm **Gán controller**. Fixed ID giữ CAM đã gán. Master lấy CAM đang chọn khi gửi input mới. Mỗi CAM có một trục APC-R được cấu hình và một trục zoom riêng. Khi có tranh quyền, nút **Tiếp quản** dừng nguồn cũ và gửi ngay mẫu +50% từ nguồn mới.
 
 Trong Overview, chọn CAM rồi mở các điều khiển dưới mục **Thiết bị mô phỏng**. Quét để xem serial và endpoint, ghép bằng mã `SIM`, chọn input ATEM để chuyển Program/Preview. Controller mô phỏng phát từng mẫu trục 100 ms. Rút controller hoặc tháo gimbal để kiểm tra dừng. Binding, mapping và các slot preset được lưu trong `simulation-v1.json` tại thư mục cấu hình ứng dụng.
 

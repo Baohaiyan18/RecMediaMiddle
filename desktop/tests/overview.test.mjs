@@ -9,7 +9,7 @@ test('Overview routes delayed replies, recovers after reload and rejects a stale
   const wb = page.getByLabel('Cân bằng trắng (K)', { exact: true })
   assert.match(await a.innerText(), /Toàn cảnh/)
   assert.match(await b.innerText(), /Cận cảnh/)
-  assert.equal(await page.getByText('Studio Sim', { exact: false }).count(), 2)
+  assert.equal(await page.getByText('Studio Sim', { exact: false }).count(), 9)
   assert.equal(await a.locator('.glyph').isVisible(), true)
   await b.focus()
   await page.keyboard.press('Enter')

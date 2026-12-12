@@ -34,6 +34,19 @@
 
 Chạy `cargo test --manifest-path src-tauri/Cargo.toml --locked` và `npm run test:desktop` trong `desktop/`. Bộ test gồm 7 ca Rust và 2 kịch bản WebView2; dùng EXE và WebView2Loader.dll trích từ bộ cài NSIS x64 SHA-256 `3396daf1c248e1a735a6628a460848802b70271612d7e590bda08483e72001ab`. Bảng phụ thuộc bên dưới ghi phần nghiệm thu vật lý của từng mã.
 
+### Đợt 2 và phần Multi-Operator đợt 3 trên bàn thử mô phỏng
+
+Đã chạy 9/9 test Rust và 4/4 kịch bản WebView2 trên Windows x64. Test desktop dùng EXE và WebView2Loader.dll trích từ bộ cài NSIS debug có SHA-256 `f31f2e9ef057367c06c05bd5d7c1ac188e14c10ccf81cd13c814316a6c6dbabb`. Linker GNU vẫn cảnh báo trùng manifest. Chưa kiểm cài đặt trên máy sạch.
+
+- [x] **F09 và tally F05 trên nguồn hình mô phỏng.** Live View chuyển từ 360p sang 180p, giữ profile theo serial sau reload. Bật viền nét, zebra, LUT đơn sắc và histogram, kiểm pixel viền nét và so snapshot Rust trước/sau. Ngắt video CAM 1, đổi iris từ 4 sang 7, nối lại và kiểm tally cũ khi ngắt ATEM. Kiểm lại sau khi sửa lỗi nguồn hình không trả frame sau reload. Mở cùng CAM trên Monitor, ngắt/nối hình từ hai cửa sổ, đóng Monitor và kiểm frame tại cửa sổ chính.
+- [x] **P01 trên lưới mô phỏng.** CAM 1 active, CAM 3 mất hình, gọi slot 2 trên CAM 4. Cả hai bố cục ghi nhận đúng cặp gửi/xác nhận của CAM 4, mã 11 và 15. Các ô còn hình đạt 25 FPS và bộ đếm rơi bằng 0 tại thời điểm lấy mẫu. Đã đổi nguồn ô đầu sang CAM 9, đặt nhãn và làm mới. Xem [log theo thứ tự CAM](./docs/grid-2026-12-12.jsonl), [lưới 4](./docs/grid-4.webm) và [lưới 9](./docs/grid-9.webm). Mỗi clip ghép 12 ảnh chụp ở nhịp phát 6 FPS, chỉ dùng đối chiếu giao diện.
+- [x] **UI-02 trên mô phỏng.** Kiểm lưới 9 ô với CAM 1 PGM mất hình và CAM 2 active PVW. Cả hai vẫn có nhãn REC. Recall CAM 2 đưa iris từ 11 về 4 và log xác nhận đúng đích.
+- [x] **P05 trên controller mô phỏng.** Kiểm Master và Fixed ID, pan CAM 1 đồng thời zoom CAM 2, rút/nối controller A, giữ tốc độ B, từ chối tranh quyền, tiếp quản và nhả. Test Rust kiểm input cũ bị từ chối. Mở tiến trình mới đọc lại mapping và kiểm zoom đã dừng. Mỗi CAM có một trục APC-R được chọn và một trục zoom độc lập.
+- [ ] **F09 với nguồn ngoài và nghiệm thu P01/P05.** Còn thiếu ca nhận/ngắt/khôi phục riêng cho RTSP, SRT listener, MJPEG/HTTP, RTP/UDP và JPEG polling, đối chiếu OSD với camera, tải 4/9 feed lab và chuyển động thật khi đổi operator.
+- [ ] **Các phần desktop còn lại.** P02, P03, P04, P06, P07, P08, P09 và UI-03 đến UI-06 chưa đủ triển khai và kiểm thử. Đợt 6 còn di trú dữ liệu, diễn tập, kiểm bản phát hành và phục hồi. Các mục nghiệm thu thiết bị ở đầu tài liệu vẫn mở.
+
+Chạy lại theo [README](./README.md). [Test hình](./desktop/tests/views.test.mjs) in log JSON từng lưới. Để tạo lại clip, đặt `GRID_FFMPEG` trỏ tới FFmpeg hỗ trợ MJPEG và libvpx trước khi chạy. [Test controller](./desktop/tests/lab.test.mjs) kiểm hai tiến trình dùng cùng cấu hình.
+
 ## 1. Mốc bàn giao và người phụ trách
 
 ### Phụ thuộc đợt 0 và buổi lab đợt 1

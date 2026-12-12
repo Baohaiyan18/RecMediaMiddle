@@ -19,17 +19,22 @@ export default function Lab({ camera, studio }) {
   const [position, positionTo] = useState(true)
   const [port, portTo] = useState(null)
   const [error, errorTo] = useState('')
+  const [master, setMaster] = useState(false)
+  const [zoom, setZoom] = useState(false)
+  const [operator, setOperator] = useState(0)
   const mapping = lab.settings.mappings[device]
   useEffect(() => {
+    setMaster(mapping.master); setZoom(mapping.zoom); setOperator(mapping.operator)
     deadbandTo(mapping.deadband); invertTo(mapping.invert)
     centerTo(mapping.center); buttonSlotTo(mapping.button_slot)
-  }, [device,mapping.deadband,mapping.invert,mapping.center,mapping.button_slot])
+  }, [device,mapping.master,mapping.zoom,mapping.operator,mapping.deadband,mapping.invert,mapping.center,mapping.button_slot])
   async function act(type, fields = {}, target = camera) {
     errorTo('')
     try { await invoke('lab_action', { id: target.id, session: target.session, action: {type, ...fields} }) }
     catch (e) { errorTo(String(e)) }
   }
-  const target = studio.cameras.find(c => c.id === mapping.cam)
+  const target = mapping.master ? camera : studio.cameras.find(c => c.id === mapping.cam)
+  const owner = mapping.zoom ? target.zoom_owner : target.owner
   const input = (type, fields = {}) => act(type, { device, generation:lab.generations[device], ...fields }, target)
   return <section className="lab"><h2>Thiết bị mô phỏng · CAM {camera.id}</h2>
     {error && <p role="alert">{error}</p>}
@@ -54,13 +59,25 @@ export default function Lab({ camera, studio }) {
       <button onClick={()=>act('apcr',{online:!camera.apcr_lan})}>{camera.apcr_lan?'Ngắt':'Nối'} LAN APC-R</button>
       <label>Thiết bị<select aria-label="Thiết bị" value={device} onChange={e => deviceTo(+e.target.value)}>
         {['Gamepad','Middle Remote · Direct','Remote Pro · Glue'].map((name,i) => <option key={i} value={i}>{name}</option>)}</select></label>
+      <label>Operator<select value={operator} onChange={e=>setOperator(+e.target.value)}>
+        {['A','B','C'].map((name,i)=><option key={i} value={i}>{name}</option>)}</select></label>
+      <label>Chế độ đích<select value={+master} onChange={e=>setMaster(e.target.value==='1')}>
+        <option value="0">Fixed ID</option><option value="1">Master</option></select></label>
+      <label>Trục điều khiển<select value={+zoom} onChange={e=>setZoom(e.target.value==='1')}>
+        <option value="0">Trục APC-R</option><option value="1">Zoom</option></select></label>
       <label>Deadband (%)<input type="number" min="0" max="99" value={deadband} onChange={e => deadbandTo(+e.target.value)}/></label>
       <label><input type="checkbox" checked={invert} onChange={e => invertTo(e.target.checked)}/> Đảo trục</label>
       <label>Tâm trục (%)<input type="number" min="-50" max="50" value={center} onChange={e=>centerTo(+e.target.value)}/></label>
       <label>Nút controller<select value={buttonSlot} onChange={e=>buttonSlotTo(+e.target.value)}>{Array.from({length:9},(_,i)=><option value={i} key={i}>{i ? `Recall slot ${i}` : 'Stop'}</option>)}</select></label>
-      <button onClick={() => act('map',{device,deadband,invert,center,button_slot:buttonSlot})}>Gán controller vào CAM {camera.id}</button>
+      <button onClick={() => act('map',{device,master,zoom,operator,deadband,invert,center,button_slot:buttonSlot})}>Gán controller vào CAM {camera.id}</button>
       <button onClick={() => act('controller',{device,online:!lab.controllers[device]})}>{lab.controllers[device] ? 'Rút controller' : 'Nối controller'}</button>
-      <p>Đích CAM {target.id} · deadband {mapping.deadband}% · {mapping.invert ? 'đảo trục' : 'thuận trục'} · Pan {target.pan/10}° · Tilt {target.tilt/10}° · Roll {target.roll/10}° · tốc độ {target.speed}%</p>
+      {studio.cameras.filter(c=>c.owner!=null || c.zoom_owner!=null).map(c=>
+        <p key={c.id}>CAM {c.id} · {[[c.owner,c.motion_axis,c.speed],[c.zoom_owner,'zoom',c.zoom_speed]]
+          .filter(([id])=>id!=null).map(([id,axis,speed])=>
+            axis+' '+speed+'% · Operator '+'ABC'[lab.settings.mappings[id].operator]+' · controller '+(id+1)).join(' / ')}</p>)}
+      {owner!=null && owner!==device && <button onClick={()=>input('axis',{value:50,takeover:true})}>
+        Tiếp quản {mapping.zoom?'zoom':target.motion_axis} CAM {target.id} · controller {owner+1} → {device+1} (+50%)</button>}
+      <p>Đích CAM {target.id} · deadband {mapping.deadband}% · {mapping.invert ? 'đảo trục' : 'thuận trục'} · Pan {target.pan/10}° · Tilt {target.tilt/10}° · Roll {target.roll/10}° · tốc độ {target.speed}% · Zoom {target.zoom/10}% · {mapping.master?'Master':'Fixed ID'}</p>
       {[-50,5,50,0].map(value => <button key={value} onClick={() => input('axis',{value})}>{value ? `Input ${value}%` : 'Nhả cần'}</button>)}
       <button onClick={() => input('button')}>Phát nút controller</button>
       {device > 0 && <><button onClick={() => input('encoder',{step:1})}>Encoder + iris</button>

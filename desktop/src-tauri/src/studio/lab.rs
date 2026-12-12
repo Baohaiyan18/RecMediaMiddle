@@ -20,6 +20,12 @@ pub enum AxisName {
 #[derive(Clone, Copy, Serialize, Deserialize)]
 pub struct Mapping {
     pub cam: u8,
+    #[serde(default)]
+    pub master: bool,
+    #[serde(default)]
+    pub zoom: bool,
+    #[serde(default)]
+    pub operator: u8,
     pub deadband: u8,
     pub invert: bool,
     pub center: i8,
@@ -38,6 +44,9 @@ impl Default for Settings {
         Self {
             mappings: [Mapping {
                 cam: 1,
+                master: false,
+                zoom: false,
+                operator: 0,
                 deadband: 10,
                 invert: false,
                 center: 0,
@@ -73,6 +82,9 @@ impl Default for Lab {
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Action {
+    Video {
+        on: bool,
+    },
     SwapBindings,
     Pair {
         endpoint: String,
@@ -97,6 +109,9 @@ pub enum Action {
     },
     Map {
         device: u8,
+        master: bool,
+        zoom: bool,
+        operator: u8,
         deadband: u8,
         invert: bool,
         center: i8,
@@ -106,6 +121,8 @@ pub enum Action {
         device: u8,
         generation: u64,
         value: i8,
+        #[serde(default)]
+        takeover: bool,
     },
     Button {
         device: u8,
@@ -151,6 +168,7 @@ mod tests {
         Action::Axis {
             device: 0,
             value,
+            takeover: false,
             generation,
         }
     }
@@ -162,6 +180,9 @@ mod tests {
             1,
             Action::Map {
                 device: 0,
+                master: false,
+                zoom: false,
+                operator: 0,
                 deadband: 10,
                 invert: true,
                 center: 5,
@@ -251,6 +272,67 @@ mod tests {
         assert_eq!(s.cameras[1].session, 3);
     }
     #[test]
+    fn master_and_fixed_ownership() {
+        let mut s = Studio::default();
+        s.lab.settings.mappings[0].master = true;
+        s.lab.settings.mappings[1].cam = 2;
+        s.lab.settings.mappings[1].zoom = true;
+        let axis = |device, generation, takeover| Action::Axis {
+            device,
+            generation,
+            value: 50,
+            takeover,
+        };
+        s.act(1, 1, input(50, 1)).unwrap();
+        s.act(2, 1, axis(1, 1, false)).unwrap();
+        s.act(2, 1, input(50, 1)).unwrap();
+        assert_eq!(s.cameras[0].speed, 0);
+        assert_eq!(s.cameras[1].owner, Some(0));
+        assert_eq!(s.cameras[1].zoom_owner, Some(1));
+        s.act(
+            2,
+            1,
+            Action::Controller {
+                device: 0,
+                online: false,
+            },
+        )
+        .unwrap();
+        s.act(
+            2,
+            1,
+            Action::Controller {
+                device: 0,
+                online: true,
+            },
+        )
+        .unwrap();
+        assert_eq!(s.cameras[1].zoom_speed, 50);
+        assert_eq!(s.cameras[1].speed, 0);
+        assert!(s.act(1, 1, input(50, 1)).is_err());
+        s.act(1, 1, input(50, 3)).unwrap();
+        assert!(s.act(1, 1, axis(2, 1, false)).is_err());
+        assert_eq!(s.cameras[0].owner, Some(0));
+        s.act(1, 1, axis(2, 1, true)).unwrap();
+        assert_eq!(s.cameras[0].owner, Some(2));
+        assert!(s.act(1, 1, input(50, 3)).is_err());
+        s.act(2, 1, Action::Stop).unwrap();
+        assert_eq!(s.cameras[1].zoom_speed, 0);
+    }
+
+    #[test]
+    fn unrelated_feeds_survive_pair_swap() {
+        let mut s = Studio::default();
+        s.act(9, 1, Action::Tally { program: true }).unwrap();
+        s.act(3, 1, Action::Video { on: false }).unwrap();
+        let r = s.begin(4, 1, 3200).unwrap();
+        s.act(1, 1, Action::SwapBindings).unwrap();
+        s.finish(r);
+        assert_eq!(s.lab.pgm, 9);
+        assert!(!s.cameras[2].video && s.cameras[2].online);
+        assert_eq!(s.cameras[3].wb, 3200);
+    }
+    #[test]
     fn swap_invalidates_both_sessions_and_follows_physical_switcher() {
         let mut s = Studio::default();
         let old = s.begin(1, 1, 4300).unwrap();
@@ -279,13 +361,20 @@ impl Studio {
     fn mapped_input(&self, device: u8, generation: u64, id: u8) -> Result<Mapping, String> {
         let i = index(device)?;
         let mapping = self.lab.settings.mappings[i];
-        if !self.lab.controllers[i] || self.lab.generations[i] != generation || mapping.cam != id {
+        if !self.lab.controllers[i]
+            || self.lab.generations[i] != generation
+            || (!mapping.master && mapping.cam != id)
+        {
             return Err("Kiểm tra kết nối, phiên và mapping controller".into());
         }
         Ok(mapping)
     }
     fn release_device(&mut self, device: u8) {
         for c in &mut self.cameras {
+            if c.zoom_owner == Some(device) {
+                c.zoom_owner = None;
+                c.zoom_speed = 0;
+            }
             if c.owner == Some(device) {
                 c.owner = None;
                 c.speed = 0;
@@ -296,19 +385,25 @@ impl Studio {
     pub fn act(&mut self, id: u8, session: u64, action: Action) -> Result<Option<Request>, String> {
         self.camera(id, session)?;
         match action {
+            Action::Video { on } => self.camera(id, session)?.video = on,
             Action::SwapBindings => {
                 self.lab.settings.swapped = !self.lab.settings.swapped;
                 let session = self.cameras.iter().map(|c| c.session).max().unwrap() + 1;
                 self.cameras.swap(0, 1);
-                for (i, c) in self.cameras.iter_mut().enumerate() {
+                for (i, c) in self.cameras[..2].iter_mut().enumerate() {
                     c.id = (i + 1) as u8;
                     c.session = session;
+                    c.zoom_owner = None;
+                    c.zoom_speed = 0;
                     c.pending = None;
                     c.speed = 0;
                     c.owner = None;
                 }
-                self.lab.pgm = 3 - self.lab.pgm;
-                self.lab.pvw = 3 - self.lab.pvw;
+                for tally in [&mut self.lab.pgm, &mut self.lab.pvw] {
+                    if *tally <= 2 {
+                        *tally = 3 - *tally;
+                    }
+                }
                 for epoch in &mut self.lab.generations {
                     *epoch += 1;
                 }
@@ -343,12 +438,18 @@ impl Studio {
             }
             Action::Map {
                 device,
+                master,
+                zoom,
+                operator,
                 deadband,
                 invert,
                 center,
                 button_slot,
             } => {
                 let i = index(device)?;
+                if operator > 2 {
+                    return Err("Operator không hợp lệ".into());
+                }
                 if deadband > 99 {
                     return Err("Deadband phải nhỏ hơn 100".into());
                 }
@@ -359,6 +460,9 @@ impl Studio {
                 self.lab.generations[i] += 1;
                 self.lab.settings.mappings[i] = Mapping {
                     cam: id,
+                    master,
+                    zoom,
+                    operator,
                     deadband,
                     invert,
                     center,
@@ -374,6 +478,15 @@ impl Studio {
                     self.lab.generations[i] += 1;
                 }
                 self.lab.controllers[i] = online;
+            }
+            Action::Axis {
+                device,
+                generation,
+                value: 0,
+                ..
+            } => {
+                self.mapped_input(device, generation, id)?;
+                self.release_device(device);
             }
             other => {
                 let c = &self.cameras[(id - 1) as usize];
@@ -415,15 +528,16 @@ impl Studio {
                         device,
                         generation,
                         value,
+                        takeover,
                     } => {
                         let mapping = self.mapped_input(device, generation, id)?;
-                        if !c.gimbal || !c.apcr_lan || value.unsigned_abs() > 100 {
+                        if (!mapping.zoom && (!c.gimbal || !c.apcr_lan))
+                            || value.unsigned_abs() > 100
+                        {
                             return Err("Kiểm tra gimbal, APC-R LAN và giá trị trục".into());
                         }
-                        if c.owner.is_some_and(|owner| owner != device) {
-                            return Err("Trục đang có người điều khiển".into());
-                        }
-                        if c.pending.is_some() && value != 0 {
+                        let owner = if mapping.zoom { c.zoom_owner } else { c.owner };
+                        if c.pending.is_some() {
                             return Err("CAM đang chờ phản hồi".into());
                         }
                         let adjusted =
@@ -435,17 +549,39 @@ impl Studio {
                         } else {
                             adjusted
                         };
-                        let c = self.camera(id, session)?;
-                        let speed = (i16::from(speed) * i16::from(c.motion_limit) / 100) as i8;
-                        c.speed = speed;
-                        c.owner = (speed != 0).then_some(device);
-                        // Each injected joystick sample represents 100 ms at up to 100 tenths of a degree/s.
-                        let position = match c.motion_axis {
-                            AxisName::Pan => &mut c.pan,
-                            AxisName::Tilt => &mut c.tilt,
-                            AxisName::Roll => &mut c.roll,
-                        };
-                        *position = (*position + i16::from(speed) / 10).clamp(-1800, 1800);
+                        if let Some(old) = owner.filter(|o| *o != device && speed != 0 && !takeover)
+                        {
+                            return Err(format!(
+                                "CAM {id} · controller {} đang giữ trục, từ chối controller {}",
+                                old + 1,
+                                device + 1
+                            ));
+                        }
+                        self.release_device(device);
+                        if speed != 0 {
+                            if let Some(old) = owner.filter(|o| *o != device) {
+                                self.release_device(old);
+                                self.lab.generations[index(old)?] += 1;
+                            }
+                            let c = self.camera(id, session)?;
+                            if mapping.zoom {
+                                c.zoom_speed = speed;
+                                c.zoom_owner = Some(device);
+                                c.zoom = (c.zoom + i16::from(speed) / 10).clamp(0, 1000);
+                            } else {
+                                let speed =
+                                    (i16::from(speed) * i16::from(c.motion_limit) / 100) as i8;
+                                c.speed = speed;
+                                c.owner = (speed != 0).then_some(device);
+                                // Each injected joystick sample represents 100 ms at up to 100 tenths of a degree/s.
+                                let position = match c.motion_axis {
+                                    AxisName::Pan => &mut c.pan,
+                                    AxisName::Tilt => &mut c.tilt,
+                                    AxisName::Roll => &mut c.roll,
+                                };
+                                *position = (*position + i16::from(speed) / 10).clamp(-1800, 1800);
+                            }
+                        }
                     }
                     Action::Iris { value } => {
                         if !(c.profile.iris_min..=c.profile.iris_max).contains(&value)
@@ -526,6 +662,8 @@ impl Studio {
                     Action::Stop => {
                         let c = self.camera(id, session)?;
                         c.pending = None;
+                        c.zoom_owner = None;
+                        c.zoom_speed = 0;
                         c.owner = None;
                         c.speed = 0;
                     }

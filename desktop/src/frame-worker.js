@@ -1,6 +1,9 @@
-// One synthetic source per WebView2 profile; consumers acknowledge each bitmap after paint.
-const canvas = new OffscreenCanvas(640, 360)
+// Each named worker serves one camera/profile; consumers acknowledge each bitmap after paint.
+const [serial, profile] = self.name.split('/')
+const width = profile === '180' ? 320 : 640
+const canvas = new OffscreenCanvas(width, width * 9 / 16)
 const ctx = canvas.getContext('2d')
+ctx.scale(width / 640, width / 640)
 const outputs = new Map()
 let sequence = 0
 let timer
@@ -20,6 +23,11 @@ function frame() {
   ctx.fillRect(number * 4 % 640, 0, 8, 360)
   ctx.font = '48px monospace'
   ctx.fillText(String(number).padStart(6, '0'), 32, 180)
+  if (profile) {
+    ctx.font = '28px monospace'
+    ctx.fillStyle = '#ffffff'
+    ctx.fillText(serial, 32, 235)
+  }
   for (const [port, client] of outputs) {
     if (now - client.lastSeen > 30000) { remove(port); continue }
     if (client.busy) { client.dropped++; continue }
@@ -28,7 +36,7 @@ function frame() {
     createImageBitmap(canvas).then(bitmap => {
       if (!outputs.has(port)) { bitmap.close(); return }
       const ready = performance.now()
-      port.postMessage({ bitmap, number, dropped: client.dropped, prepareMs: ready - start,
+      port.postMessage({ bitmap, number, timestamp: performance.timeOrigin + now, dropped: client.dropped, prepareMs: ready - start,
         readyAt: performance.timeOrigin + ready }, [bitmap])
     }).catch(() => { client.busy = false; client.dropped++ })
   }

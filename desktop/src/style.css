@@ -31,3 +31,25 @@ figcaption { padding: 8px 0 }
 .lab label { display: grid; gap: 5px }
 .lab p { flex-basis: 100% }
 @media(max-width: 680px) { .workspace { grid-template-columns: 1fr } .rack { grid-template-columns: 1fr 1fr } }
+
+.rack { max-height: 480px; overflow: auto }
+.views { margin-bottom: 24px }
+.viewbar, .tile footer, .tile details[open] > div { display: flex; gap: 6px; align-items: center; flex-wrap: wrap }
+.views :is(button,select,input) { padding: 6px; min-width: 0; max-width: 100% }
+.views [aria-pressed=true] { color: #121917; background: #c0ed96 }
+.grid { display: grid; gap: 10px; margin-top: 12px }
+.grid.count4 { grid-template-columns: repeat(2,minmax(0,1fr)) }
+.grid.count9 { grid-template-columns: repeat(3,minmax(0,1fr)) }
+.tile { background: #202a24; padding: 7px; min-width: 0; font-size: 14px; border: 2px solid #46504b }
+.tile.pgm { border-color: #ff7068 }
+.tile.pvw { border-color: #53cd92 }
+.tile button.source { width: 100%; text-align: left; overflow-wrap: anywhere }
+.tile .picture { display: grid; place-items: center; background: #090f0d; aspect-ratio: 16/9; color: #ffbc99 }
+.tile canvas { width: 100% }
+.tile canvas[hidden] { display: none }
+.tile output { display: block; padding: 5px 0; font-variant-numeric: tabular-nums }
+.tile summary { cursor: pointer; padding: 6px 0 }
+@media (max-width: 680px) {
+  .workspace { grid-template-columns: 1fr }
+  .grid.count9 { grid-template-columns: repeat(2,minmax(0,1fr)) }
+}

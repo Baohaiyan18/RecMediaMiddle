@@ -33,9 +33,13 @@ pub struct Camera {
     apcr_lan: bool,
     motion_axis: lab::AxisName,
     motion_limit: u8,
+    zoom: i16,
+    zoom_speed: i8,
+    zoom_owner: Option<u8>,
     speed: i8,
     owner: Option<u8>,
     recording: bool,
+    video: bool,
 }
 
 #[derive(Clone, Serialize)]
@@ -64,19 +68,27 @@ pub struct Request {
     position: Option<[i16; 3]>,
 }
 
+pub const CAMERA_COUNT: u8 = 9;
+
 impl Default for Studio {
     fn default() -> Self {
         Self {
             lab: lab::Lab::default(),
             revision: 0,
-            cameras: (1..=2)
+            cameras: (1..=CAMERA_COUNT)
                 .map(|id| Camera {
                     id,
-                    name: if id == 1 {
-                        "Toàn cảnh"
-                    } else {
-                        "Cận cảnh"
-                    },
+                    name: [
+                        "Toàn cảnh",
+                        "Cận cảnh",
+                        "Trái",
+                        "Phải",
+                        "Sân khấu",
+                        "Khán giả",
+                        "Trên cao",
+                        "Hậu trường",
+                        "Dự phòng",
+                    ][usize::from(id - 1)],
                     model: "Studio Sim",
                     profile: CameraProfile {
                         wb_min: 2500,
@@ -85,8 +97,29 @@ impl Default for Studio {
                         iris_min: 1,
                         iris_max: 16,
                     },
-                    serial: if id == 1 { "IP-SIM-01" } else { "ATEM-SIM-02" },
-                    endpoint: if id == 1 { "192.0.2.11" } else { "atem-sim/2" },
+                    serial: [
+                        "IP-SIM-01",
+                        "ATEM-SIM-02",
+                        "IP-SIM-03",
+                        "IP-SIM-04",
+                        "IP-SIM-05",
+                        "IP-SIM-06",
+                        "IP-SIM-07",
+                        "IP-SIM-08",
+                        "IP-SIM-09",
+                    ][usize::from(id - 1)],
+                    endpoint: [
+                        "192.0.2.11",
+                        "atem-sim/2",
+                        "192.0.2.13",
+                        "192.0.2.14",
+                        "192.0.2.15",
+                        "192.0.2.16",
+                        "192.0.2.17",
+                        "192.0.2.18",
+                        "192.0.2.19",
+                    ][usize::from(id - 1)],
+                    video: true,
                     session: 1,
                     online: true,
                     wb: 5600,
@@ -100,6 +133,9 @@ impl Default for Studio {
                     apcr_lan: true,
                     motion_axis: lab::AxisName::Pan,
                     motion_limit: 100,
+                    zoom: 500,
+                    zoom_speed: 0,
+                    zoom_owner: None,
                     speed: 0,
                     owner: None,
                     recording: false,
@@ -133,6 +169,8 @@ impl Studio {
             camera.online = online;
             camera.session += 1;
             camera.pending = None;
+            camera.zoom_speed = 0;
+            camera.zoom_owner = None;
             camera.speed = 0;
             camera.owner = None;
             self.revision += 1;
@@ -238,7 +276,7 @@ mod tests {
     #[test]
     fn invalid_commands_leave_state_unchanged() {
         let mut s = Studio::default();
-        for (id, wb) in [(3, 5600), (1, 2400), (2, 5601), (2, 10100)] {
+        for (id, wb) in [(10, 5600), (1, 2400), (2, 5601), (2, 10100)] {
             assert!(s.begin(id, 1, wb).is_err());
         }
         assert_eq!(s.revision, 0);
