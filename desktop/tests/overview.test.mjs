@@ -79,6 +79,21 @@ test('Overview routes delayed replies, recovers after reload and rejects a stale
   await monitor.getByText(/^Frame \d+ ·/).waitFor()
   console.log('Overview:', await stats.innerText(), 'Monitor:', await monitor.locator('figcaption').innerText())
   const frameNumber = async surface => Number((await surface.innerText()).match(/^Frame (\d+)/)[1])
+  const display = await context.newCDPSession(monitor)
+  for (const scale of [1, 1.5, 2]) {
+    const previous = await frameNumber(monitor.locator('figcaption'))
+    await display.send('Emulation.setDeviceMetricsOverride', {
+      width: 500, height: 640, deviceScaleFactor: scale, mobile: false,
+    })
+    await monitor.waitForFunction(n => Number(document.querySelector('figcaption')?.textContent.match(/^Frame (\d+)/)?.[1]) > n, previous)
+    const layout = await monitor.locator('canvas').evaluate(canvas => ({
+      dpr: devicePixelRatio, width: canvas.clientWidth, viewport: innerWidth,
+    }))
+    assert.equal(layout.dpr, scale)
+    assert.ok(layout.width > 0 && layout.width <= layout.viewport)
+  }
+  await display.send('Emulation.clearDeviceMetricsOverride')
+  await display.detach()
   const before = await frameNumber(stats)
   const closedMonitor = monitor.waitForEvent('close')
   await monitor.getByRole('button', { name: 'Đóng Monitor' }).click()
