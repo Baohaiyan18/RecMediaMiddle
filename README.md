@@ -1,5 +1,7 @@
 # RecMediaMiddle
 
+**[Chạy thử Middle Control Pro trên trình duyệt](https://baohaiyan18.github.io/RecMediaMiddle/)**
+
 RecMediaMiddle mô phỏng cách vận hành một giàn camera nhiều máy trên Windows, từ gán bàn điều khiển và cân hình đến xuất chương trình và kiểm tra từng recorder đã ghi hay chưa.
 
 **Có thể chạy ngay** bản demo HTML với chín màn hình Pro và thiết bị mô phỏng. Kho cũng chứa đặc tả 18 nhóm tính năng và thiết kế xây dựng ứng dụng desktop bằng React, Tauri và Rust. Windows 4.2.0 Beta 6 là bản tham chiếu cho chín tính năng nền. Bản desktop mới đang ở giai đoạn thiết kế.
