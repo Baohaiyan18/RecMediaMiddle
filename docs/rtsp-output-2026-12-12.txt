@@ -1,0 +1,78 @@
+Kiểm thử Windows x64 ngày 12/12/2026
+Mã nguồn từ f2c1d5e cùng thay đổi RTSP và thời gian phản hồi trong commit chứa báo cáo này.
+Rust GNU x64, Node 24.22.1, FFmpeg 9.1 essentials và MediaMTX v1.22.1 ngoài bộ cài.
+Chạy từ desktop/ với Cargo, WinLibs, FFmpeg, MediaMTX và PowerShell 7 trong PATH.
+
+cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+cargo test --manifest-path src-tauri/Cargo.toml --locked    14/14
+npm run tauri build -- --debug --bundles nsis
+GNU ld cảnh báo .rsrc merge failure: multiple non-default manifests.
+Lần đầu đóng gói gặp lỗi 32 khi EXE đang chạy test. Chạy lại sau khi đóng EXE thành công.
+NSIS SHA-256 15458105EFABA4F0B0922BB459BB9E7FF360776DAAEF61165AA15F4A7C766376
+Trích middle-control.exe và WebView2Loader.dll bằng 7-Zip. Đặt MIDDLE_CONTROL_EXE trỏ tới EXE trích ra.
+SHA-256 374ED244125FE8B988A09A0A2AF48516AECF5C771EC60FB1A915A549151FDCB5
+MIDDLE_CONTROL_PREVIOUS_EXE dùng EXE trong direct-video-2026-12-12.txt
+SHA-256 4BA9121F55005D79083E76FBBBACBEAE217EBA7B39E85EC388D8F30E05362F5E
+
+node --test tests/rehearsal.mjs
+Mỗi lượt có hai controller, cue, hai panel, ghi nhóm giả lập, cửa sổ xuất Windows khóa CAM 1, không phát RTSP.
+Làm nóng 2 giây. Lấy 8 mẫu GPU cách nhau 1 giây của cây tiến trình ứng dụng và WebView2.
+Chỉ dùng mẫu hợp lệ cho các PID trong phép đo. GPU tính theo engine bận nhất trên mỗi mẫu.
+GPU Process Memory cộng Dedicated Usage và Shared Usage riêng theo PID, có thể tính lặp vùng dùng chung.
+CAM 2 luân phiên 5400 và 5500 K. P95 lấy mẫu thứ 38 sau khi sắp xếp 40 thời gian từ Rust nhận set_wb đến khi ghi xác nhận.
+Đối chiếu operation và WB đọc lại, timeout 1 giây. Bộ đếm thời gian đơn điệu, đơn vị micro giây, gồm trễ mô phỏng 50 ms.
+4 ô, CPU 4,79%, GPU trung bình 5,50%, tăng 241 frame mỗi ô và đầu xuất, phục hồi trong 110 ms.
+9 ô, CPU 5,52%, GPU trung bình 8,15%, tăng 239 frame mỗi ô và đầu xuất, phục hồi trong 101 ms.
+Cả hai lượt đọc cuối đều 25 FPS và rơi 0 trên từng ô. Dữ liệu gốc ở load-wb-2026-12-12.jsonl.
+Đây là số đo phát triển trên nguồn SIM, chưa có ngưỡng duyệt hoặc xác nhận bằng phần cứng.
+
+npm run test:desktop
+node --test --test-concurrency=1 tests/rollback.mjs tests/rtsp-output.mjs tests/transports.mjs
+RTSP chỉ trên loopback. Mỗi client giải mã H.264 sang PPM, kiểm 640 × 360 và pixel giữa khung.
+Thứ tự kiểm là CAM 1, CAM 2, khóa CAM 1, mất hình, nối lại, phát lại bằng nút, phát lại sau khi mở lại MediaMTX.
+Kết quả trích từ hai bộ test
+✔ Master, Fixed ID, reconnect and explicit takeover (3448.9002ms)
+✔ camera pairing, tally, controllers, persistent presets and TCP feedback · Pro true (6709.1801ms)
+✔ camera pairing, tally, controllers, persistent presets and TCP feedback · Pro false (6528.0256ms)
+✔ Companion cue start/stop, saved banks and arm without automatic restart (3003.3793ms)
+✔ Pro off blocks privileged routes and preserves saved Pro settings (4530.2669ms)
+✔ Overview routes delayed replies, recovers after reload and rejects a stale session (14656.2419ms)
+✔ UI-03 independent cues, conflict and keyboard Stop (2293.6095ms)
+✔ Link readback and copy preview reject stale source, skip auto iris (3205.2367ms)
+✔ Record Center preserves membership across reload and queries lost reply (1933.1368ms)
+✔ UI-06 panel details track the assigned CAM and restore keyboard focus (1829.8976ms)
+✔ Output follows active CAM, locks and recovers after video loss (5674.4014ms)
+✔ Panel retarget stops old CAM and keeps independent feedback (1897.6252ms)
+✔ JPEG polling receives, disconnects and recovers on HTTP (5269.4666ms)
+✔ MJPEG receives, disconnects and recovers on HTTP (5030.4087ms)
+✔ Narrow layout keeps controls and Stop within viewport at three scales (1864.0744ms)
+✔ UI-04 retry after reconnect is restricted to one field (1647.026ms)
+✔ HTTP 4/9 sources, isolated recovery, UI-05 labels and OSD pixels (6652.7255ms)
+✔ Pro off · Live View, OSD, tally and recovery (5698.0017ms)
+✔ Live View, tile routing, independent video loss and UI-02 (27284.0305ms)
+ℹ pass 19
+ℹ fail 0
+✔ Back up simulation-v1, change a preset on the new build and restore the previous build (5878.0582ms)
+✔ Pro off rejects RTSP publishing (1380.8374ms)
+✔ RTSP follows Live View, holds a lock, blacks out on loss and isolates disconnections (20995.5595ms)
+ℹ {"color":[255,0,0],"pixel":[254,0,0]}
+ℹ {"color":[0,0,255],"pixel":[0,0,254]}
+ℹ {"color":[255,0,0],"pixel":[254,0,0]}
+ℹ {"color":[0,0,0],"pixel":[0,0,0]}
+ℹ {"color":[255,0,0],"pixel":[254,0,0]}
+ℹ {"color":[255,0,0],"pixel":[254,0,0]}
+ℹ {"color":[255,0,0],"pixel":[254,0,0]}
+✔ Only explicit media sources, no credentials or listener options (1.1656ms)
+✔ desktop udp · receive red, lose video, change iris and recover blue (7135.9123ms)
+✔ desktop rtp · receive red, lose video, change iris and recover blue (8044.0741ms)
+✔ desktop srt · receive red, lose video, change iris and recover blue (7723.707ms)
+✔ desktop rtsp · receive red, lose video, change iris and recover blue (8522.4368ms)
+✔ bridge udp · receive red, lose video, change iris and recover blue (7100.2124ms)
+✔ bridge rtp · receive red, lose video, change iris and recover blue (8204.272ms)
+✔ bridge srt · receive red, lose video, change iris and recover blue (6911.969ms)
+✔ bridge rtsp · receive red, lose video, change iris and recover blue (8956.5826ms)
+✔ Missing FFmpeg reports recovery steps and SIM still works (1753.2479ms)
+✔ Closing desktop releases the waiting UDP listener (1782.6586ms)
+✔ Direct UDP grids preserve CAM identity and isolate loss (8561.9468ms)
+ℹ pass 15
+ℹ fail 0

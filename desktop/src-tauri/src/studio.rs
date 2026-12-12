@@ -4,6 +4,7 @@ pub mod cue;
 pub mod lab;
 pub mod panel;
 pub mod recorder;
+pub mod rtsp;
 pub mod shading;
 pub mod video;
 
@@ -61,6 +62,7 @@ pub struct Camera {
 
 #[derive(Clone, Serialize)]
 pub struct Entry {
+    elapsed_us: u64,
     operation: u64,
     camera: u8,
     session: u64,
@@ -81,6 +83,7 @@ pub struct Studio {
 
 #[derive(Clone, Copy)]
 pub struct Request {
+    received: std::time::Instant,
     id: u8,
     session: u64,
     operation: u64,
@@ -216,6 +219,16 @@ impl Studio {
     }
 
     pub fn begin(&mut self, id: u8, session: u64, wb: u16) -> Result<Request, String> {
+        self.begin_at(id, session, wb, std::time::Instant::now())
+    }
+
+    pub fn begin_at(
+        &mut self,
+        id: u8,
+        session: u64,
+        wb: u16,
+        received: std::time::Instant,
+    ) -> Result<Request, String> {
         let operation = self.revision + 1;
         let camera = self.camera(id, session)?;
         if !camera.online {
@@ -234,6 +247,7 @@ impl Studio {
         camera.pending_link = false;
         camera.pending_position = false;
         let request = Request {
+            received,
             id,
             session,
             operation,
@@ -269,6 +283,7 @@ impl Studio {
     fn record(&mut self, request: Request, message: &'static str) {
         self.revision += 1;
         self.log.push_front(Entry {
+            elapsed_us: request.received.elapsed().as_micros() as u64,
             operation: request.operation,
             camera: request.id,
             session: request.session,

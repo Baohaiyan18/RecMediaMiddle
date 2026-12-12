@@ -150,11 +150,12 @@ fn set_wb(
     wb: u16,
     delay_ms: u64,
 ) -> Result<(), String> {
+    let received = std::time::Instant::now();
     if delay_ms > 5000 {
         return Err("Độ trễ tối đa 5000 ms".into());
     }
     let mut studio = state.lock().unwrap();
-    let request = studio.begin(id, session, wb)?;
+    let request = studio.begin_at(id, session, wb, received)?;
     let sent = app.emit("studio", &*studio);
     schedule(app, request, delay_ms);
     sent.map_err(|e| e.to_string())
@@ -205,6 +206,7 @@ fn main() {
             }
             app.manage(ConfigFile(path));
             app.manage(Shared::new(studio));
+            app.manage(studio::rtsp::Output::default());
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 loop {
@@ -229,6 +231,8 @@ fn main() {
             open_monitor,
             lab_action,
             studio::video::video_frame,
+            studio::rtsp::rtsp_output,
+            studio::rtsp::rtsp_frame,
             companion::open_companion
         ])
         .run(tauri::generate_context!())

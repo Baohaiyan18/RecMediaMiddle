@@ -5,6 +5,33 @@ import { setTimeout as delay } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { openDesktop } from './desktop-session.mjs'
 
+async function measureWb(page){
+  const samples=[]
+  let timeouts=0
+  for(let i=0;i<40;i++){
+    const wb=i%2?5500:5400
+    const reply=await page.evaluate(async wb=>{
+      const invoke=window.__TAURI_INTERNALS__.invoke
+      const before=await invoke('snapshot')
+      await invoke('set_wb',{id:2,session:before.cameras[1].session,wb,delayMs:50})
+      const deadline=performance.now()+1000
+      while(performance.now()<deadline){
+        await new Promise(resolve=>setTimeout(resolve,10))
+        const s=await invoke('snapshot')
+        const ack=s.log.find(e=>e.operation>before.revision && e.camera===2 && e.message==='Đã xác nhận')
+        if(ack)return {operation:ack.operation,us:ack.elapsed_us,wb:s.cameras[1].wb}
+      }
+    },wb)
+    if(!reply){timeouts++;break}
+    assert.equal(reply.wb,wb)
+    assert.ok(Number.isFinite(reply.us) && reply.us>0)
+    samples.push(reply)
+    await delay(100)
+  }
+  const sorted=samples.map(s=>s.us).sort((a,b)=>a-b)
+  return {samples,timeouts,count:samples.length,p95Us:sorted[Math.ceil(sorted.length*.95)-1]}
+}
+
 for (const size of [4,9]) test('Studio rehearsal with '+size+' tiles and one Windows output',async t=>{
   const {page,context,child}=await openDesktop(t)
   const click=name=>page.getByRole('button',{name,exact:true}).click()
@@ -67,12 +94,19 @@ for (const size of [4,9]) test('Studio rehearsal with '+size+' tiles and one Win
   const counters=()=>page.locator('.tile output').evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.frame)))
   const before=await counters()
   const startOutput=Number(await frames.getAttribute('data-frame'))
-  const {stdout}=await promisify(execFile)('pwsh.exe',['-NoProfile','-File','tests/load-samples.ps1','-RootProcess',String(child.pid)])
+  const [{stdout},wb]=await Promise.all([
+    promisify(execFile)('pwsh.exe',['-NoProfile','-File','tests/load-samples.ps1','-RootProcess',String(child.pid)]),
+    measureWb(page)
+  ])
   const load=JSON.parse(stdout)
   const received=(await counters()).map((count,i)=>count-before[i])
   const outputFrames=Number(await frames.getAttribute('data-frame'))-startOutput
   const stats=await page.locator('.tile output').allTextContents()
-  t.diagnostic(JSON.stringify({size,load,received,outputFrames,stats}))
+  t.diagnostic(JSON.stringify({size,load,wb,received,outputFrames,stats}))
+  assert.equal(wb.timeouts,0)
+  assert.equal(wb.count,40)
+  assert.equal(load.gpuMemoryBytes.length,8)
+  assert.ok(load.gpuMemoryBytes.every(m=>m.Dedicated>=0 && m.Shared>=0 && m.Dedicated+m.Shared>0))
   assert.equal(received.length,size)
   assert.ok(received.every(count=>count>0) && outputFrames>0)
   assert.ok(Number.isFinite(load.cpuPercent) && load.gpuPercent.length===8)

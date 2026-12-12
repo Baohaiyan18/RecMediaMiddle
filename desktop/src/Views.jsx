@@ -40,7 +40,7 @@ function transport(url) {
   return url?.match(/^(rtsp|srt|rtp|udp):/i)?.[1].toUpperCase()
 }
 
-function Feed({ camera, profile, effects, refresh, playout }) {
+function Feed({ camera, profile, effects, refresh, playout, rtsp }) {
   const canvas = useRef(null)
   const options = useRef(effects)
   options.current = effects
@@ -51,6 +51,29 @@ function Feed({ camera, profile, effects, refresh, playout }) {
   const source=transport(camera.feed?.[0]) && camera.feed[0]
   const feed=camera.feed?encodeURIComponent(JSON.stringify(camera.feed)):''
   const status=!video || failed ? 'Mất hình' : stats ? 'Đang hiển thị' : 'Đang nhận hình'
+  const ready=!!stats && video && !failed
+  useEffect(()=>{
+    if(!rtsp)return
+    const black=document.createElement('canvas')
+    black.width=640
+    black.height=360
+    black.getContext('2d').fillRect(0,0,640,360)
+    let active=true, busy=false
+    const timer=setInterval(()=>{
+      if(busy)return
+      busy=true
+      const frame=ready?canvas.current:black
+      frame.toBlob(async blob=>{
+        try {
+          const bytes=await blob.arrayBuffer()
+          if(active)await invoke('rtsp_frame',bytes)
+        } catch(e) {
+          if(active)rtsp(String(e))
+        } finally { busy=false }
+      },'image/jpeg',0.9)
+    },40)
+    return ()=>{active=false;clearInterval(timer)}
+  },[rtsp,ready])
   useEffect(()=>{
     if(!playout) return
     const channel=new BroadcastChannel('video-output')
@@ -148,6 +171,11 @@ function Feed({ camera, profile, effects, refresh, playout }) {
     window.addEventListener('pagehide', close, { once:true })
     return () => { window.removeEventListener('pagehide', close); close() }
   }, [serial, video, profile, refresh, feed, id, session, source])
+  if(rtsp)return <>
+    <canvas ref={canvas} width={640} height={360} hidden/>
+    <span role="status">CAM {id} · {status}{!ready && ' · Xuất nền đen'}</span>
+    {error && <span role="alert">{error}</span>}
+  </>
   return <>
     <div className="picture">
       {video && <canvas ref={canvas} width={profile*16/9} height={profile} hidden={failed}/>}
@@ -240,6 +268,22 @@ export default function Views({ studio, selected, select }) {
 }
 
 export function OutputControls({selected,studio}){
+  const [streaming,stream]=useState(false)
+  const [pending,busy]=useState(false)
+  const [failure,fail]=useState('')
+  const stopOnError=React.useCallback(message=>{
+    stream(false)
+    fail(message)
+  },[])
+  async function toggle(){
+    busy(true)
+    fail('')
+    try {
+      await invoke('rtsp_output',{on:!streaming})
+      stream(!streaming)
+    } catch(e){stopOnError(String(e))}
+    finally {busy(false)}
+  }
   const [locked,lock]=useState(0)
   const [screens,list]=useState([])
   const [display,choose]=useState('')
@@ -273,6 +317,11 @@ export function OutputControls({selected,studio}){
     </select>
     <button onClick={refresh}>Quét màn hình</button>
     <button disabled={!display} onClick={()=>{report('');invoke('open_output',{display}).catch(e=>report('CAM '+id+' → '+display+' · '+e))}}>Xuất toàn màn hình</button>
+    <button disabled={pending} onClick={toggle}>{streaming?'Dừng RTSP':'Phát RTSP'}</button>
+    <span>rtsp://127.0.0.1:8554/live · H.264 640 × 360 · 25 FPS mục tiêu</span>
+    {streaming && <Feed key={JSON.stringify([camera.serial,camera.session,camera.feed,camera.video])}
+      camera={camera} profile={360} effects={{}} refresh={0} rtsp={stopOnError}/>}
+    {failure && <span role="alert">{failure}</span>}
     <RouteDetails name="Video Output">
       <p>Nguồn chọn · CAM {id} · {camera.serial} · {camera.feed?transport(camera.feed[0]) || new URL(camera.feed[0]).origin:'Mô phỏng'}</p>
       <p>Đích chọn · {display||'Không có màn hình'}</p>

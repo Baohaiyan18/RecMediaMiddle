@@ -46,6 +46,12 @@ Nút **Mở TCP mô phỏng** hiển thị cổng loopback được cấp cho ph
 - **Video Output** mở toàn màn hình trên display Windows đã chọn, dùng chung nguồn với Live View. Chọn theo Live View hoặc khóa CAM trước khi xuất. Nhấn Esc tại cửa sổ xuất để đóng. Đã có bài thử tự động trên một display. Đối chiếu tại đầu nhận vẫn cần lab.
 - **Chi tiết VISCA / Canon XC / Video Output** mở bằng Enter. Nhấn Esc hoặc chọn Đóng để quay lại nút mở. Panel đã ngắt vẫn hiện đích cuối. Video Output hiển thị riêng màn hình đã chọn và màn hình Windows báo về từ cửa sổ xuất. Sau 3 giây thiếu phản hồi, trạm bỏ trạng thái cũ. Phản hồi chỉ xác nhận tại cửa sổ Windows.
 
+### Phát RTSP cục bộ từ Video Output (Pro)
+
+1. Cài riêng MediaMTX và FFmpeg có libx264. Đưa cả hai vào PATH hoặc đặt `MIDDLE_FFMPEG` trỏ đến ffmpeg.exe. Từ `desktop/`, chạy `mediamtx mediamtx-local.yml`. Cấu hình thử chỉ nghe TCP trên 127.0.0.1, cổng 8554. Các ứng dụng trên cùng máy có thể đọc luồng mà không cần mật khẩu.
+2. Trong **Video Output**, chọn **Theo Live View** hoặc **Khóa CAM**, bấm **Phát RTSP**. Mở `rtsp://127.0.0.1:8554/live` qua RTSP/TCP ở đầu nhận cùng máy. Đầu ra dùng chung lựa chọn nguồn với cửa sổ toàn màn hình, phát H.264 640 × 360 với mục tiêu 25 FPS, không âm thanh và không có lớp OSD. Nguồn chậm có thể lặp khung. Khi ứng dụng báo mất hình, đầu ra chuyển sang đen.
+3. Bấm **Dừng RTSP** để ngừng phát. Nếu mất MediaMTX, chạy lại dịch vụ rồi bấm **Phát RTSP**. Để kiểm tự động, dừng dịch vụ trước rồi chạy `node --test tests/rtsp-output.mjs`. Bài thử tự mở MediaMTX, dùng FFmpeg đọc lại màu từng nguồn và kiểm Live View sau khi ngắt. Chưa kiểm OBS hoặc panel qua LAN.
+
 ### Kiểm tra khi tắt Pro
 
 Trong PowerShell, đặt `$env:MIDDLE_CONTROL_PRO='0'` trước khi mở EXE. Đóng ứng dụng, chạy `Remove-Item Env:MIDDLE_CONTROL_PRO` rồi mở lại để trở về mặc định bật Pro. Đây là cờ QA cho từng tiến trình. Khi tắt, mỗi controller dùng CAM đã gán, kể cả mapping Master đã lưu. Nhả cần trước khi chuyển sang controller khác. Gán lại sẽ lưu mapping Fixed ID của thiết bị đó. Các bài `npm run test:desktop` tự chọn chế độ cho từng tiến trình.
@@ -74,7 +80,7 @@ Chạy `node --test tests/transports.mjs` với FFmpeg có libx264 và MediaMTX 
 
 ### Diễn tập và phục hồi cấu hình mô phỏng
 
-Từ `desktop/`, chạy `node --test tests/rehearsal.mjs` để thử bốn CAM trên lưới 4 và 9 ô, hai controller, cue, panel, ghi nhóm và mất hình khi xuất toàn màn hình. Cần PowerShell 7 và bộ đếm GPU Engine của Windows. Bài thử ghi trạng thái theo thời điểm UTC, dùng thư mục tạm và không tạo clip.
+Từ `desktop/`, chạy `node --test tests/rehearsal.mjs` để thử bốn CAM trên lưới 4 và 9 ô, hai controller, cue, panel, ghi nhóm và mất hình khi xuất toàn màn hình. Cần PowerShell 7 và bộ đếm GPU Engine, GPU Process Memory của Windows. Bài thử ghi trạng thái theo UTC, bộ nhớ GPU riêng và dùng chung theo tiến trình, cùng p95 của 40 lệnh WB tới CAM 2 mỗi lượt. Thời gian tính từ lúc Rust nhận lệnh đến khi ghi xác nhận, gồm 50 ms trễ mô phỏng. Bài thử dừng nếu không thấy xác nhận trong 1 giây. Dữ liệu lưu trong thư mục tạm, không tạo clip.
 
 Trước khi đổi bản, đóng ứng dụng và chép `%APPDATA%\studio.recmedia.middlecontrol\simulation-v1.json` vào thư mục riêng cùng bản cài tương ứng. Nếu dùng `MIDDLE_CONTROL_SIM_DIR`, lấy file tại thư mục đã chỉ định. Khi quay lại, đóng ứng dụng, giữ riêng file mới, chép bản sao về đúng vị trí rồi mở bản cũ và kiểm tra CAM, mapping, slot trước khi recall. Bản sao này không chứa profile hiển thị của WebView2 hay URL nguồn trong phiên.
 

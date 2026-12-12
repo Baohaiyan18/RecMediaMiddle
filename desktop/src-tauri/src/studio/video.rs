@@ -157,7 +157,9 @@ impl Receiver {
 
 // A listener can block without writing to stdout. End it even on abrupt app exit.
 #[cfg(windows)]
-fn decoder_job(child: &std::process::Child) -> std::io::Result<std::os::windows::io::OwnedHandle> {
+pub(super) fn decoder_job(
+    child: &std::process::Child,
+) -> std::io::Result<std::os::windows::io::OwnedHandle> {
     use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
     use windows_sys::Win32::System::JobObjects::*;
     let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();

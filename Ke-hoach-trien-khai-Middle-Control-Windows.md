@@ -81,8 +81,16 @@ NSIS debug x64 trên máy phát triển. Đạt 13 test Rust, 19 ca desktop, 5 c
 
 [Kiểm thử video](./desktop/tests/transports.mjs) · [Lệnh, kết quả và SHA-256](./docs/direct-video-2026-12-12.txt) · [Cách nhập URL](./README.md#nhận-video-qua-ffmpeg-ngoài-bộ-cài)
 
+### Đầu ra RTSP và đo tải trên Windows · 12/12/2026
+
+- [x] **P07 · xuất RTSP/TCP trên cùng máy.** Từ EXE trích trong NSIS, [test đầu nhận](./desktop/tests/rtsp-output.mjs) giải mã H.264 640 × 360 bằng FFmpeg qua MediaMTX. Kiểm CAM 1 đỏ, theo Live View sang CAM 2 xanh, khóa lại CAM 1 khi CAM 2 vẫn active. Ngắt hình cho khung đen, nối lại cho khung đỏ. Đóng client và dừng relay vẫn thấy Live View tăng số frame. Kiểm phát lại sau khi dừng bằng nút và sau khi mở lại relay. Lõi từ chối phát khi tắt Pro. [Cách chạy](./README.md#phát-rtsp-cục-bộ-từ-video-output-pro).
+- [x] **Mục 7 · đo bộ nhớ GPU và p95 WB trên mô phỏng.** Lưới 4/9 với một cửa sổ xuất Windows, mỗi lượt 40 xác nhận CAM 2, không timeout. P95 gồm 50 ms trễ mô phỏng lần lượt là 66,556 và 65,335 ms. Bộ nhớ GPU riêng cao nhất theo tiến trình là 134,82 và 153,14 MiB, bộ nhớ dùng chung cao nhất 34,21 MiB cả hai lượt. [Mẫu thô](./docs/load-wb-2026-12-12.jsonl) · [Bản dựng và cách đo](./docs/rtsp-output-2026-12-12.txt). Chờ PO duyệt ngưỡng và đo trên thiết bị thật.
+- [x] **Mục 8.6 · phục hồi cấu hình mô phỏng với bản trước f2c1d5e.** Đã đọc slot iris 7 ở bản mới, lưu 9, phục hồi đúng từng byte và đọc lại 7 bằng EXE cũ. Chưa thử hạ phiên bản bằng bộ cài.
+
+### Các ca còn chờ
+
 - [ ] **F09 và nghiệm thu P01/P05.** Còn profile camera thật, đối chiếu OSD với thiết bị, 4/9 feed lab và chuyển động thật.
-- [ ] **P03, P07, P09 và UI-06.** Còn endpoint giao thức thật, discovery, ONVIF, RC-IP300/1000, đối chiếu HDMI, SDI UltraStudio, dịch vụ RTSP và ngắt đầu nhận.
+- [ ] **P03, P07, P09 và UI-06.** Còn endpoint giao thức thật, discovery, ONVIF, RC-IP300/1000, đối chiếu HDMI, SDI UltraStudio và thử RTSP trên OBS/panel qua LAN với hình chuyển động, đo trễ và ngắt đầu nhận thật.
 - [ ] **P02, P04, P06, P08 và UI-03 đến UI-05 trên thiết bị.** Còn adapter và readback thật, log chuyển động, profile/hiệu chuẩn, dung lượng và clip ghi, trình đọc màn hình, nền sáng/tối và DPI vật lý. Các ca AT-P vẫn mở.
 - [ ] **Đợt 6.** Còn mẫu và đường nhập 4.2.0, diễn tập thiết bị và clip, hồi quy F01–F09 trên thiết bị khi tắt Pro (gồm F06), máy sạch, kiểm phát hành và quay lại bộ cài cũ.
 
