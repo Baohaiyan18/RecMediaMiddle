@@ -65,7 +65,7 @@ function Overview() {
         <span><span className="glyph" aria-hidden="true">&#xE722;</span> {c.model}</span>
         <span>{c.online ? 'Đã kết nối' : 'Mất kết nối'}</span>
         <span className="readback">WB {c.wb} K · Phiên {c.session}</span>
-        <span>{[studio.lab.pgm === c.id && 'PGM', studio.lab.pvw === c.id && 'PVW', !studio.lab.switcher && 'Tally cũ', c.recording && (c.online ? 'REC' : 'REC chưa xác nhận')].filter(Boolean).join(' · ')}</span>
+        <span>{[studio.lab.pgm === c.id && 'PGM', studio.lab.pvw === c.id && 'PVW', !studio.lab.switcher && 'Tally cũ', studio.recorders.devices[c.serial]?.unknown ? 'REC chưa xác nhận' : c.recording && 'REC'].filter(Boolean).join(' · ')}</span>
         {c.pending != null && <span>Chờ phản hồi #{c.pending}</span>}
       </button>)}
     </div><Controls key={camera.id + '/' + camera.session} camera={camera} command={invoke}/></div>

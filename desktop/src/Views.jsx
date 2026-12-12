@@ -204,6 +204,7 @@ function Feed({ camera, profile, effects, refresh, playout, rtsp }) {
 
 function Tile({ studio, camera, active, select, assign }) {
   const { id, name, online, recording, session } = camera
+  const unknown = studio.recorders.devices[camera.serial]?.unknown
   const { pgm, pvw, switcher } = studio.lab
   const [profile, setProfile] = useState(() => Number(localStorage.getItem('profile/'+camera.serial))===180 ? 180 : 360)
   const [url,setUrl]=useState(camera.feed?.[0]??'')
@@ -224,7 +225,7 @@ function Tile({ studio, camera, active, select, assign }) {
       CAM {id} · {label || name} {active && '◇ ACTIVE'}
     </button>
     <div>{pgm===id && 'PGM '}{pvw===id && 'PVW '}{!switcher && 'Tally cũ '}
-      {recording && (online ? '● REC ' : 'REC chưa xác nhận ')}
+      {unknown ? 'REC chưa xác nhận ' : recording && '● REC '}
       {online ? 'Điều khiển OK' : 'Mất điều khiển'} · Iris {camera.iris} · {profile}p</div>
     <Feed key={camera.serial} camera={camera} profile={profile} effects={effects} refresh={refresh}/>
     <footer>
@@ -254,7 +255,9 @@ function Tile({ studio, camera, active, select, assign }) {
       {Object.entries({focus:'Viền nét',zebra:'Zebra',lut:'LUT đơn sắc',scope:'Scope'}).map(([key,text]) =>
         <button key={key} className="secondary" aria-pressed={!!effects[key]}
           onClick={() => setEffects({...effects,[key]:!effects[key]})}>{text}</button>)}
-      <button disabled={!online} onClick={() => send({type:'record',on:!recording})}>{recording?'Dừng REC':'Bật REC'}</button>
+      {unknown
+        ? <button disabled={!online} onClick={() => send({type:'query',serial:camera.serial})}>Đọc lại REC</button>
+        : <button disabled={!online} onClick={() => send({type:'record',on:!recording})}>{recording?'Dừng REC':'Bật REC'}</button>}
     </div></details>
   </article>
 }

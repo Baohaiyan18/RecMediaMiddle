@@ -562,6 +562,7 @@ impl Studio {
             Action::Switcher { online } => {
                 if self.lab.switcher != online {
                     self.lab.switcher = online;
+                    self.recorder_connection(super::recorder::MASTER, online)?;
                     let c = self
                         .cameras
                         .iter()

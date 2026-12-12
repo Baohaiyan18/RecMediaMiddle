@@ -132,7 +132,7 @@ impl Studio {
         Ok(())
     }
     pub fn tick(&mut self, now: Instant) -> bool {
-        let mut changed = false;
+        let mut changed = self.tick_recorders(now);
         for c in &mut self.cameras {
             if c.receiver
                 .as_ref()

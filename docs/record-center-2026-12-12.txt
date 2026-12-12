@@ -1,0 +1,67 @@
+Windows x64 · 12/12/2026 · debug NSIS · nền 121145d
+Rust GNU 1.100.1, GCC 16.2.0, Node 24.22.1, Tauri 2.13.0, WebView2 trên máy phát triển.
+Bộ thử dùng recorder mô phỏng, mỗi thiết bị có 3.600 giây khi trống. Không tạo clip thật.
+
+SHA-256
+898E5FF8BF2BBAE94DAB4E9DF06C97DDBEA9D3E4CE6A8FF586CCC80BBE29D7A0  Middle-Control-QA-P08-20261212.zip
+B67071386DF5B075F4E78C9224EAAEDD5DBE81888E9F2BBB276F17DEC4ECF2CF  installer/Middle Control_0.1.0_x64-setup.exe
+8E0C290B1F27F3A57DACEECC37C1D2BC0EF65D5C10522328BE0527B304D117B4  current/middle-control.exe
+6EBE38B3985E6EE896DB3062D3365E1CBF1B58654A8214EE46AA89D8730AD5E6  previous/middle-control.exe
+
+Chạy trong desktop/ với Rust GNU x64 và WinLibs trong PATH.
+cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+cargo test --manifest-path src-tauri/Cargo.toml --locked
+16 passed, 0 failed. Hai ca mới trong studio/recorder.rs
+  media_exhaustion_stops_only_that_camera
+  switcher_reconnect_reads_transport_without_replaying_start_or_stop
+npm run tauri build -- --debug --bundles nsis
+GNU ld cảnh báo .rsrc merge failure: multiple non-default manifests.
+Lượt đầu gặp lỗi khóa file Windows 32 khi chạy EXE trong lúc đóng gói. Lượt sau đóng gói xong mới giải nén.
+Trích EXE/DLL từ NSIS bằng 7-Zip, đóng gói QA cục bộ, giải nén và đối chiếu đủ 7 tệp theo SHA256SUMS.txt.
+Đặt MIDDLE_CONTROL_EXE và MIDDLE_CONTROL_PREVIOUS_EXE lần lượt tới current và previous trong gói vừa giải nén.
+
+node --test --test-concurrency=1 tests/rollback.mjs tests/rehearsal.mjs
+✔ Studio rehearsal with 4 tiles and one Windows output (17886.6211ms)
+ℹ Recovery ms 117
+✔ Studio rehearsal with 9 tiles and one Windows output (17103.7639ms)
+ℹ Recovery ms 126
+✔ Back up simulation-v1, change a preset on the new build and restore the previous build (6587.1744ms)
+ℹ tests 3
+ℹ pass 3
+ℹ fail 0
+
+Trước sửa trên 121145d, Live View hiện Bật REC sau khi mất phản hồi Start, hàng HyperDeck A thiếu chỉ báo ● REC và đồng hồ.
+Hai lượt hồi quy lần lượt gặp test kiểm Arm và nút Đọc lại trước khi WebView2 cập nhật. Đã chờ trạng thái checked và Mất điều khiển tương ứng.
+node --test --test-name-pattern="UI-04 lost|P08 media|UI-05 Record" tests/pro.test.mjs
+3 lượt liên tiếp, mỗi lượt 3/3 đạt.
+
+npm run test:desktop
+✔ Master, Fixed ID, reconnect and explicit takeover (3290.9235ms)
+✔ camera pairing, tally, controllers, persistent presets and TCP feedback · Pro true (6598.1022ms)
+✔ camera pairing, tally, controllers, persistent presets and TCP feedback · Pro false (6427.2753ms)
+✔ Companion cue start/stop, saved banks and arm without automatic restart (2975.924ms)
+✔ Pro off blocks privileged routes and preserves saved Pro settings (4523.9533ms)
+✔ Overview routes delayed replies, recovers after reload and rejects a stale session (14610.1409ms)
+✔ UI-03 independent cues, conflict and keyboard Stop (2266.2594ms)
+✔ Link readback and copy preview reject stale source, skip auto iris (3234.6248ms)
+✔ Record Center preserves membership across reload and queries lost reply (1886.6584ms)
+✔ UI-06 panel details track the assigned CAM and restore keyboard focus (1853.7433ms)
+✔ Output follows active CAM, locks and recovers after video loss (5674.3624ms)
+✔ Panel retarget stops old CAM and keeps independent feedback (1871.4545ms)
+✔ JPEG polling receives, disconnects and recovers on HTTP (5078.5753ms)
+✔ MJPEG receives, disconnects and recovers on HTTP (5071.6946ms)
+✔ Narrow layout keeps controls and Stop within viewport at three scales (1703.6952ms)
+✔ UI-04 retry after reconnect is restricted to one field (1647.1754ms)
+✔ UI-04 lost REC acknowledgement and reconnect require verified transport (1739.4366ms)
+✔ P08 media fills while recording, retry only the affected device (3081.9097ms)
+✔ UI-05 Record Center identifies pending devices and supports keyboard readback and Stop (1892.4413ms)
+✔ HTTP 4/9 sources, isolated recovery, UI-05 labels and OSD pixels (6585.8141ms)
+✔ Pro off · Live View, OSD, tally and recovery (5731.4925ms)
+✔ Live View, tile routing, independent video loss and UI-02 (27443.2101ms)
+✔ UI-05 · named camera groups, quiet frame counters and keyboard recovery (2152.0037ms)
+ℹ tests 23
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ duration_ms 118590.4756

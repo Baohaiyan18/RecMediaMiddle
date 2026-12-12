@@ -95,6 +95,15 @@ Windows x64 debug, 14/14 test Rust, 20/20 ca desktop và 4/4 ca RTSP và phục 
 - [x] **P07 và mục 7 · đo RTSP/TCP với hình chuyển động trên loopback.** [Đầu nhận FFmpeg](./desktop/tests/rtsp-motion.mjs) giữ kết nối khi theo CAM 1, theo CAM 2 rồi khóa CAM 1. Kiểm mã khung, thanh di chuyển, mức xám và hai biên đen khi đưa nguồn 4:3 lên 640 × 360. Trước sửa có 0 / 13 / 9 khung lặp trên 30 mẫu mỗi bước. Sau khi cho phép chờ khung mới tối đa 20 ms, lượt đo lại không thấy lặp hoặc bỏ số trong 90 mẫu. P95 từ lúc gửi MJPEG đến lúc nhận đủ pixel giải mã là 163 / 165 / 147 ms. Chờ PO duyệt ngưỡng và kiểm LAN.
 - [x] **Mục 8.6 · gói thử cục bộ và phục hồi bằng EXE.** Đã giải nén Middle-Control-QA-20261212.zip và kiểm 7 tệp theo SHA-256, gồm NSIS mới, hai cặp EXE/DLL, cấu hình relay và [hướng dẫn](./docs/windows-qa-2026-12-12.md). Dùng EXE 98ae896 lưu iris 7, bản mới đọc 7 rồi lưu 9, phục hồi file khớp từng byte và bản cũ recall được 7. Chưa chạy hạ phiên bản bằng NSIS.
 
+### Record Center và phục hồi sau mất kết nối · 12/12/2026
+
+Kiểm trên Windows x64 với recorder mô phỏng. [Kết quả và SHA-256](./docs/record-center-2026-12-12.txt) · [test lõi](./desktop/src-tauri/src/studio/recorder.rs) · [test WebView2](./desktop/tests/pro.test.mjs).
+
+- [x] **P08 và UI-04 · trạng thái ghi và dung lượng mô phỏng.** Khi mất phản hồi Start, Overview và Live View báo “REC chưa xác nhận”. Live View thay nút Bật REC bằng Đọc lại REC. Mỗi thiết bị có 60 phút khi trống. Kiểm đồng hồ giảm, hết dung lượng đúng lúc, báo lỗi tại hàng, thay media và ghi lại riêng HyperDeck A trong khi ATEM Master tiếp tục ghi.
+- [x] **Mục 7 · mất switcher khi ghi mô phỏng.** Ngắt ATEM, Stop nhóm qua UI và kiểm deck còn kết nối đã dừng. Cho camera dừng độc lập lúc mất mạng. Khi nối lại, lõi đọc được camera đã dừng và Master vẫn ghi, không tự phát lại lệnh. Stop tiếp theo kết thúc nhóm.
+- [x] **UI-05 · bàn phím trong Record Center.** WebView2 ở 480 × 560, DPR giả lập 1 / 1,5 / 2. Nhận diện 13 nhóm thiết bị, kiểm phạm vi Stop, cạnh phải của nhãn và điều khiển, dùng Space để arm, Enter để đọc lại HyperDeck B và dừng nhóm. Còn kiểm bằng trình đọc màn hình và DPI vật lý.
+- [x] **Mục 7 và 8.6 · diễn tập và phục hồi cấu hình bằng EXE.** Hai lượt 4/9 ô vẫn ghi khi mất riêng hình CAM 1. Hình xuất trở lại sau 117/126 ms. Kiểm đủ 7 tệp trong ZIP QA, dùng EXE cũ của bản 121145d lưu iris 7, bản mới lưu 9, khôi phục cấu hình khớp từng byte và recall lại 7 bằng EXE cũ.
+
 ### Các ca còn chờ
 
 - [ ] **F09 và nghiệm thu P01/P05.** Còn profile camera thật, đối chiếu OSD với thiết bị, 4/9 feed lab và chuyển động thật.

@@ -213,6 +213,8 @@ impl Studio {
             camera.zoom_owner = None;
             camera.speed = 0;
             camera.owner = None;
+            let serial = camera.serial;
+            self.recorder_connection(serial, online)?;
             self.revision += 1;
         }
         Ok(())
