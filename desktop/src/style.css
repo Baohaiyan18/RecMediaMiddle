@@ -13,7 +13,7 @@ h2 { font-size: 24px; margin: .4em 0 }
 .camera, .controls { border: 1px solid #546057; padding: 18px; background: #202a24 }
 button,input,select { font: inherit; padding: 10px 12px; border: 1px solid #637065; border-radius: 3px }
 button { cursor: pointer; color: #182315; background: #c0ed96; font-weight: 600 }
-button:disabled { cursor: default; opacity: .55 }
+button:disabled,button[aria-disabled=true] { cursor: default; opacity: .55 }
 .camera { display: grid; gap: 8px; text-align: left; color: inherit; border-left: 4px solid #546057 }
 .camera[aria-pressed=true] { border-color: #bae68c }
 .camname { font-size: 25px; letter-spacing: -.03em }

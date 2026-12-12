@@ -36,8 +36,10 @@ test('UI-03 independent cues, conflict and keyboard Stop',async t=>{
  assert.ok(s.cameras[1].zoom>500)
  await cam(2)
  await click('Tháo zoom motor')
- await click('Start cue')
- await page.getByText('Cần zoom motor').waitFor()
+ await page.locator('#cues').getByText('CAM 2 · Cần zoom motor').waitFor()
+ assert.ok(await button('Start cue').isDisabled())
+ await button('Start cue').press('Enter')
+ assert.equal((await snap()).cameras[1].cue,null)
 })
 
 test('Link readback and copy preview reject stale source, skip auto iris',async t=>{
@@ -760,4 +762,71 @@ test('UI-06 both connected panels identify a lost CAM and resume without replay'
  }
  const c=(await snap()).cameras[0]
  assert.deepEqual([c.pan,c.speed,c.zoom_speed],[5,0,0])
+})
+
+test('WF-P04 hardware requirements follow the selected axes and reconnect requires Start',async t=>{
+ const {page,button,click,label,snap}=await bench(t)
+ const start=button('Start cue')
+ await label('Loại cue').selectOption('shake')
+ await click('Lưu cue')
+ await click('Start cue')
+ await page.getByText(/CAM 1 · shake · bank 1/).waitFor()
+ for(const [remove,restore,reason] of [
+   ['Ngắt LAN APC-R','Nối LAN APC-R','Cần kết nối LAN APC-R'],
+   ['Tháo gimbal CAM 1','Gắn gimbal CAM 1','Cần gimbal'],
+   ['Tháo zoom motor','Gắn zoom motor','Cần zoom motor']
+ ]){
+   if(remove==='Tháo zoom motor'){
+     await click(remove)
+     assert.ok((await snap()).cameras[0].cue)
+     await click('Stop cue CAM 1')
+     await page.locator('#cues').getByLabel('Zoom',{exact:true}).check()
+     await click('Lưu cue')
+   }else await click(remove)
+   await button(restore).waitFor()
+   await button('Lưu cue').focus()
+   await page.keyboard.press('Tab')
+   await checkFocus(start)
+   assert.equal(await focusedDescription(page),'CAM 1 · '+reason)
+   assert.ok(await start.isDisabled())
+   await page.keyboard.press('Enter')
+   assert.equal((await snap()).cameras[0].cue,null)
+   await click(restore)
+   await button(remove).waitFor()
+   assert.equal((await snap()).cameras[0].cue,null)
+   await start.press('Enter')
+   await page.getByText(/CAM 1 · shake · bank 1/).waitFor()
+   await checkFocus(button('Stop cue CAM 1'))
+ }
+ await page.keyboard.press('Enter')
+ assert.equal((await snap()).cameras[0].cue,null)
+})
+
+test('WF-P08 preview describes the next group and keeps Stop bound to current members',async t=>{
+ const {page,button,label,snap}=await bench(t)
+ await label('Arm HyperDeck B').click()
+ await label('Arm HyperDeck B').and(page.locator(':checked')).waitFor()
+ for(const source of ['UI','Master']){
+   const start=button('Start nhóm từ '+source)
+   await start.focus()
+   assert.equal(await focusedDescription(page),'Start nhóm · 2 đích · ATEM Master, HyperDeck B')
+ }
+ await page.keyboard.press('Enter')
+ const stop=button('Stop nhóm từ Master')
+ await page.locator('#recording-scope').waitFor()
+ await label('Arm HyperDeck B').click()
+ await label('Arm ATEM Aux').click()
+ await label('Arm ATEM Aux').and(page.locator(':checked')).waitFor()
+ await stop.focus()
+ assert.equal(await focusedDescription(page),'Stop nhóm áp dụng cho ATEM Master, HyperDeck B')
+ await page.keyboard.press('Enter')
+ await page.locator('#recording-preview').waitFor()
+ await checkFocus(button('Start nhóm từ Master'))
+ assert.equal(await focusedDescription(page),'Start nhóm · 2 đích · ATEM Master, ATEM Aux')
+ assert.deepEqual((await snap()).recorders.members,[])
+ await button('Start nhóm từ UI').press('Enter')
+ await page.locator('#recording-scope').waitFor()
+ assert.deepEqual((await snap()).recorders.members,['ATEM Aux','ATEM Master'])
+ await button('Stop nhóm từ UI').press('Enter')
+ await page.locator('#recording-preview').waitFor()
 })

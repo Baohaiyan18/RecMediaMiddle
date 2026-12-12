@@ -14,6 +14,13 @@ export default function Automations({camera,studio,act}) {
   const run=camera.cue
   const stop=useRef(null)
   const stored=studio.lab.settings.cues[camera.id+'/'+bank]
+  const missing=[]
+  if(!camera.online) missing.push('Mất kết nối')
+  if(cue.kind!=='zoom'){
+    if(!camera.apcr_lan) missing.push('Cần kết nối LAN APC-R')
+    if(!camera.gimbal) missing.push('Cần gimbal')
+  }
+  if((cue.kind==='zoom'||cue.axes?.[3])&&!camera.motor) missing.push('Cần zoom motor')
   function move(i,j){
     const slots=[...cue.slots]
     ;[slots[i],slots[j]]=[slots[j],slots[i]]
@@ -46,7 +53,9 @@ export default function Automations({camera,studio,act}) {
     <button onClick={()=>act('motor',{online:!camera.motor})}>{camera.motor?'Tháo':'Gắn'} zoom motor</button>
     <button onClick={()=>act('save_cue',{cue,bank})}>Lưu cue</button>
     <button disabled={!!run || !stored || Object.keys(cue).some(k=>JSON.stringify(stored[k])!==JSON.stringify(cue[k]))}
-      onBlur={e=>{if(e.currentTarget.disabled) stop.current.focus()}} onClick={()=>act('start_cue',{bank})}>Start cue</button>
+      aria-disabled={missing.length?true:undefined} aria-describedby={missing.length?'cue-requirements':undefined}
+      onBlur={e=>{if(e.currentTarget.disabled) stop.current.focus()}} onClick={()=>{if(!missing.length) act('start_cue',{bank})}}>Start cue</button>
+    {!!missing.length&&<span id="cue-requirements" role="alert">CAM {camera.id} · {missing.join(' · ')}</span>}
     <button ref={stop} onClick={()=>act('stop_cue')}>Stop cue CAM {camera.id}</button>
     {studio.cameras.filter(c=>c.cue && c.id!==camera.id).map(c=>
       <button key={c.id} onClick={()=>{stop.current.focus();act('stop_cue',{},c)}}>Stop cue CAM {c.id}</button>)}

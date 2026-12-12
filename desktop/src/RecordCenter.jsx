@@ -2,6 +2,7 @@ import React from 'react'
 
 export default function RecordCenter({studio,act}){
  const {recorders:r,lab,cameras}=studio
+ const targets=[...new Set(['ATEM Master',...lab.settings.armed])]
  const rows=['ATEM Master','ATEM Aux','HyperDeck A','HyperDeck B',...cameras.map(c=>c.serial)].map(serial=>{
    const cam=cameras.find(c=>c.serial===serial)
    const online=cam?.online??(serial!=='ATEM Master'||lab.switcher)
@@ -9,12 +10,14 @@ export default function RecordCenter({studio,act}){
  })
  return <fieldset id="recording" tabIndex={-1}><legend>Record Center · mô phỏng</legend>
  {['UI','Master'].map((source,i)=><React.Fragment key={source}>
- <button disabled={!!r.members.length} onBlur={e=>{if(e.currentTarget.disabled) e.currentTarget.nextElementSibling.focus()}}
+ <button disabled={!!r.members.length} aria-describedby={!r.members.length?'recording-preview':undefined}
+   onBlur={e=>{if(e.currentTarget.disabled) e.currentTarget.nextElementSibling.focus()}}
    onClick={()=>act('group',{master:!!i,on:true})}>Start nhóm từ {source}</button>
  <button disabled={!r.members.length} aria-describedby={r.members.length?'recording-scope':undefined}
    onBlur={e=>{if(e.currentTarget.disabled) e.currentTarget.previousElementSibling.focus()}}
    onClick={()=>act('group',{master:!!i,on:false})}>Stop nhóm từ {source}</button>
  </React.Fragment>)}
+ {!r.members.length&&<p id="recording-preview">Start nhóm · {targets.length} đích · {targets.join(', ')}</p>}
  <p>#{r.operation} · {r.master?'Master':'UI'} · {rows.filter(d=>d.online&&d.recording).length} REC · {rows.filter(d=>d.unknown||!d.online).length} chưa xác nhận · {rows.filter(d=>d.error).length} lỗi</p>
  {rows.filter(d=>d.error).map(({serial})=>
  <button key={serial} onClick={()=>document.getElementById('recorder-'+encodeURIComponent(serial)).focus()}>Xem hàng lỗi · {serial}</button>)}

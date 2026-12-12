@@ -166,12 +166,21 @@ Trên nền `19da3e3`, ca thiếu FFmpeg thất bại vì thông báo thiếu CA
 - [x] **Lỗi khởi động và thử lại bằng bàn phím.** [Test WebView2](./desktop/tests/pro.test.mjs) kiểm CAM 1, 2, 3 ở 480 × 560 với DPR giả lập lần lượt 1 / 1,5 / 2. Khi thiếu FFmpeg, nút Phát RTSP giữ focus và có mô tả lỗi kèm CAM, URI. Đổi sang CAM 4 rồi mở Chi tiết vẫn thấy đúng tuyến đã lỗi. Escape trả focus về nút mở.
 - [x] **Mất kết nối và phục hồi trên loopback.** [Test đầu ra](./desktop/tests/rtsp-output.mjs) ngắt MediaMTX khi phát CAM 1, đối chiếu lỗi ở bảng và cửa sổ chi tiết, kiểm Live View vẫn chạy. Sau khi khởi động lại MediaMTX, dùng Enter phát lại, kiểm lỗi cũ biến mất và FFmpeg nhận đúng hình. Dùng Shift+Tab và Enter dừng phát, kiểm trạng thái Đã dừng. [Test hình chuyển động](./desktop/tests/rtsp-motion.mjs) đối chiếu bộ đếm và tỉ lệ hình khi theo CAM 1 → CAM 2 rồi khóa CAM 1. AT-P07 qua LAN và các đầu ra vật lý vẫn chờ lab.
 
+### WF-P04 và WF-P08 · kiểm tra trước khi Start trên Windows · 12/12/2026
+
+Trên bản `0ef905e`, WebView2 trả về mô tả trống khi Tab tới Start cue lúc mất APC-R và khi chọn Start nhóm sau khi Arm HyperDeck B. Đã bổ sung [hai ca kiểm thử giao diện với thiết bị mô phỏng](./desktop/tests/pro.test.mjs).
+
+- [x] **WF-P04 · Automations.** Ngắt LAN APC-R hoặc tháo gimbal khi Camera Shake đang chạy. Kiểm cue dừng, Start nêu đúng CAM và thiết bị thiếu khi nhận focus, Enter không chạy được. Nối lại phải bấm Start mới chạy. Tháo motor không ngắt Shake chỉ dùng pan, nhưng chặn Shake có trục zoom và Zoom Loop.
+- [x] **WF-P08 · Record Center.** Kiểm hai nút Start từ UI và Master đọc được số lượng và tên đích. Đổi Arm từ HyperDeck B sang ATEM Aux trong khi ghi. Stop vẫn áp dụng cho ATEM Master và HyperDeck B. Sau Stop, focus về Start cùng nguồn. Đối chiếu danh sách xem trước với thành viên thực tế của lần Start kế tiếp trong mô phỏng.
+
+Đạt 16/16 test Rust và 43/43 test desktop trên EXE trích từ NSIS lần đầu. Lần đầu báo tệp đang dùng ở bước cuối. Đã đóng gói lại thành công bằng `npm run tauri build -- --debug --bundles nsis`. Trên EXE trích từ bộ cài mới, đạt 4/4 ca gồm UI-03 tranh quyền và Stop, hai ca trên và Windows UI Automation (138 nút). SHA-256 bộ cài debug x64 `46EFF85A1AA178A93507CD9B40E6EC76803EAF19DAFE7D22AE0E86726BB8695C`. GNU ld vẫn cảnh báo trùng manifest.
+
 ### Các ca còn chờ
 
 - [ ] **F09 và nghiệm thu P01/P05.** Còn profile camera thật, đối chiếu OSD với thiết bị, 4/9 feed lab và chuyển động thật.
 - [ ] **P03, P07, P09 và UI-06.** Còn endpoint giao thức thật, discovery, ONVIF, RC-IP300/1000, đối chiếu HDMI, SDI UltraStudio và thử RTSP trên OBS/panel qua LAN với hình chuyển động, đo trễ và ngắt đầu nhận thật.
 - [ ] **P02, P04, P06, P08 và UI-03 đến UI-04 trên thiết bị.** Còn adapter và readback thật, log chuyển động, profile/hiệu chuẩn, dung lượng và clip ghi. Các ca AT-P vẫn mở.
-- [ ] **UI-05 · chờ nghe bằng trình đọc màn hình.** Máy thử không có đầu phát âm thanh hoạt động. Cần nghe tên nút Stop và phạm vi nhóm, tên panel và CAM khi mất kết nối, tên từng HyperDeck khi cả hai báo đầy, lý do lỗi và giá trị đọc lại sau khi thử lại từng trường.
+- [ ] **UI-05 · chờ nghe bằng trình đọc màn hình.** Windows đã nhận tai nghe TWS. Cần nghe lý do khóa Start cue, phạm vi Start và Stop nhóm, tên panel và CAM khi mất kết nối, tên từng HyperDeck khi cả hai báo đầy, lý do lỗi và giá trị đọc lại sau khi thử lại từng trường.
 - [ ] **UI-05 · chờ màn hình thật.** Kiểm focus và Stop với video sáng/tối ở Windows scale 100%, 150%, 200% và khi di chuyển giữa hai màn hình khác DPI.
 - [ ] **Đợt 6 · chờ mẫu 4.2.0.** Xác minh định dạng, xây đường nhập và thử nhập lại, xử lý trùng, lỗi giữa chừng và kiểm cấu hình sau nâng cấp theo mục 8.
 - [ ] **Đợt 6 · chờ thiết bị.** Diễn tập thiết bị và clip, hồi quy F01–F09 khi tắt Pro (gồm F06).
