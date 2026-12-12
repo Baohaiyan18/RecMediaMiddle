@@ -106,6 +106,36 @@ async function details(page,name,check,key='Escape'){
  assert.ok(await trigger.evaluate(e=>e===document.activeElement))
 }
 
+test('UI-06 RTSP startup failure keeps the failed route and keyboard retry focus',async t=>{
+ const previous=process.env.MIDDLE_FFMPEG
+ process.env.MIDDLE_FFMPEG='missing-ffmpeg-for-ui06.exe'
+ t.after(()=>{
+   if(previous===undefined)delete process.env.MIDDLE_FFMPEG
+   else process.env.MIDDLE_FFMPEG=previous
+ })
+ const {page,button,label}=await bench(t)
+ const cdp=await page.context().newCDPSession(page)
+ const start=button('Phát RTSP')
+ const alert=page.locator('#video-output > [role=alert]')
+ for(const [index,scale] of [1,1.5,2].entries()){
+   await cdp.send('Emulation.setDeviceMetricsOverride',{width:480,height:560,deviceScaleFactor:scale,mobile:false})
+   const id=index+1
+   await label('Nguồn xuất').selectOption(String(id))
+   await start.press('Enter')
+   await alert.filter({hasText:'CAM '+id+' →'}).waitFor({timeout:3000})
+   const message=await alert.innerText()
+   assert.ok(message.includes('CAM '+id+' → rtsp://127.0.0.1:8554/live · Không mở được FFmpeg'))
+   await checkFocus(start)
+   assert.equal(await focusedDescription(page),message)
+   await label('Nguồn xuất').selectOption('4')
+   await details(page,'Video Output',async dialog=>{
+     assert.match(await dialog.innerText(),/Nguồn chọn · CAM 4/)
+     assert.equal(await dialog.getByRole('alert').innerText(),message)
+     assert.ok(await dialog.evaluate(e=>e.scrollWidth<=e.clientWidth))
+   })
+ }
+})
+
 test('UI-06 panel details track the assigned CAM and restore keyboard focus',async t=>{
  const {page,click,cam}=await bench(t)
  for(const name of ['VISCA','Canon XC']){

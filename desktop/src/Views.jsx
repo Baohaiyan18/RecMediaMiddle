@@ -297,15 +297,20 @@ export default function Views({ studio, selected, select }) {
   </section>
 }
 
+const rtspEndpoint='rtsp://127.0.0.1:8554/live'
+
 export function OutputControls({selected,studio}){
   const [streaming,stream]=useState(false)
   const [pending,busy]=useState(false)
   const [failure,fail]=useState('')
+  const [locked,lock]=useState(0)
+  const id=locked||selected
   const stopOnError=React.useCallback(message=>{
     stream(false)
-    fail(message)
-  },[])
+    fail('CAM '+id+' → '+rtspEndpoint+' · '+message)
+  },[id])
   async function toggle(){
+    if(pending)return
     busy(true)
     fail('')
     try {
@@ -314,12 +319,10 @@ export function OutputControls({selected,studio}){
     } catch(e){stopOnError(String(e))}
     finally {busy(false)}
   }
-  const [locked,lock]=useState(0)
   const [screens,list]=useState([])
   const [display,choose]=useState('')
   const [error,report]=useState('')
   const [output,update]=useState(null)
-  const id=locked||selected
   const camera=studio.cameras[id-1]
   useEffect(()=>{
     const channel=new BroadcastChannel('video-output')
@@ -347,14 +350,17 @@ export function OutputControls({selected,studio}){
     </select>
     <button onClick={refresh}>Quét màn hình</button>
     <button disabled={!display} onClick={()=>{report('');invoke('open_output',{display}).catch(e=>report('CAM '+id+' → '+display+' · '+e))}}>Xuất toàn màn hình</button>
-    <button disabled={pending} onClick={toggle}>{streaming?'Dừng RTSP':'Phát RTSP'}</button>
-    <span>rtsp://127.0.0.1:8554/live · H.264 640 × 360 · 25 FPS mục tiêu</span>
+    <button aria-disabled={pending} aria-describedby={failure?'rtsp-error':undefined}
+      onClick={toggle}>{streaming?'Dừng RTSP':'Phát RTSP'}</button>
+    <span>{rtspEndpoint} · H.264 640 × 360 · 25 FPS mục tiêu</span>
     {streaming && <Feed key={JSON.stringify([camera.serial,camera.session,camera.feed,camera.video])}
       camera={camera} profile={360} effects={{}} refresh={0} rtsp={stopOnError}/>}
-    {failure && <span role="alert">{failure}</span>}
+    {failure && <span id="rtsp-error" role="alert">{failure}</span>}
     <RouteDetails name="Video Output">
       <p>Nguồn chọn · CAM {id} · {camera.serial} · {camera.feed?transport(camera.feed[0]) || new URL(camera.feed[0]).origin:'Mô phỏng'}</p>
       <p>Đích chọn · {display||'Không có màn hình'}</p>
+      {failure ? <p role="alert">{failure}</p> :
+        <p role="status">RTSP · {pending?'Đang xử lý':streaming?'Đang gửi từ trạm':'Đã dừng'} · {rtspEndpoint}</p>}
       <p role="status">{output?'Cửa sổ xuất · CAM '+output.id+' → '+output.screen+' · '+output.status:'Chưa nhận phản hồi từ cửa sổ xuất'}</p>
       {error&&<p role="alert">{error}</p>}
     </RouteDetails>

@@ -159,6 +159,13 @@ Ba ca kiểm mô tả tại focus trả về chuỗi trống trên bản NSIS c�
 - [x] **UI-04, UI-05 · Replicate Settings mô phỏng.** Ngắt CAM 4 sau khi xem trước WB và iris. Sau Áp dụng, focus tới nút thử lại đầu tiên. Tab tới iris, kiểm mô tả lỗi chuyển từ “Phiên đã đổi” sang “Mất kết nối” khi thử lại. Nối lại và nhấn Enter, focus tới giá trị iris đã đọc lại, WB vẫn chờ thử lại. Kiểm ở 480 × 560 với DPR giả lập 1 / 1,5 / 2.
 - [x] **UI-06 · VISCA và Canon XC mô phỏng.** Khi cả hai panel đang điều khiển CAM 1, ngắt CAM 1 rồi chọn CAM 2. Kiểm tên panel và đích lỗi trong từng thông báo, nhãn dữ liệu cũ, nút pan và Enquiry bị khóa, nút ngắt panel vẫn dùng được. Nối lại CAM 1, gửi Enquiry từ cả hai panel và kiểm tốc độ pan, zoom đều bằng 0.
 
+### UI-05, UI-06 và WF-P07 · lỗi xuất RTSP trên Windows · 12/12/2026
+
+Trên nền `19da3e3`, ca thiếu FFmpeg thất bại vì thông báo thiếu CAM và URI. Sau sửa, đạt 16/16 test Rust, 41/41 test desktop, 1/1 Windows UI Automation (138 nút) và 3/3 ca RTSP cục bộ. SHA-256 EXE trích từ NSIS cho bộ hồi quy là `A2C581D38FA77BE0F15BE146C2A36287FA6C23C1713DF646B8AFD35FFCD1FDDA`. Lần đóng gói đầu báo tệp đang dùng ở bước cuối. Đã đóng gói lại thành công và chạy lại ca thiếu FFmpeg, Windows UI Automation và cả ba ca RTSP trên EXE trích từ bộ cài debug x64 có SHA-256 `F241B9449D2A6E228F9ED707CC3868462DEEC88174420A0D76D7BC4EC8EB4EE3`. GNU ld vẫn cảnh báo trùng manifest.
+
+- [x] **Lỗi khởi động và thử lại bằng bàn phím.** [Test WebView2](./desktop/tests/pro.test.mjs) kiểm CAM 1, 2, 3 ở 480 × 560 với DPR giả lập lần lượt 1 / 1,5 / 2. Khi thiếu FFmpeg, nút Phát RTSP giữ focus và có mô tả lỗi kèm CAM, URI. Đổi sang CAM 4 rồi mở Chi tiết vẫn thấy đúng tuyến đã lỗi. Escape trả focus về nút mở.
+- [x] **Mất kết nối và phục hồi trên loopback.** [Test đầu ra](./desktop/tests/rtsp-output.mjs) ngắt MediaMTX khi phát CAM 1, đối chiếu lỗi ở bảng và cửa sổ chi tiết, kiểm Live View vẫn chạy. Sau khi khởi động lại MediaMTX, dùng Enter phát lại, kiểm lỗi cũ biến mất và FFmpeg nhận đúng hình. Dùng Shift+Tab và Enter dừng phát, kiểm trạng thái Đã dừng. [Test hình chuyển động](./desktop/tests/rtsp-motion.mjs) đối chiếu bộ đếm và tỉ lệ hình khi theo CAM 1 → CAM 2 rồi khóa CAM 1. AT-P07 qua LAN và các đầu ra vật lý vẫn chờ lab.
+
 ### Các ca còn chờ
 
 - [ ] **F09 và nghiệm thu P01/P05.** Còn profile camera thật, đối chiếu OSD với thiết bị, 4/9 feed lab và chuyển động thật.
