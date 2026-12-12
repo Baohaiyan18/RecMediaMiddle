@@ -26,6 +26,12 @@ npm run test:desktop
 
 Test desktop chạy file `src-tauri/target/debug/middle-control.exe` với profile WebView2 tạm. Có thể đặt `MIDDLE_CONTROL_EXE` trỏ tới file đã cài để chạy cùng kịch bản. Bộ cài debug nằm trong `src-tauri/target/debug/bundle/nsis/`. Xem các mục đã kiểm và điều kiện lab còn chờ trong [kế hoạch triển khai](./Ke-hoach-trien-khai-Middle-Control-Windows.md).
 
+### Bàn thử thiết bị mô phỏng
+
+Trong Overview, chọn CAM rồi mở các điều khiển dưới mục **Thiết bị mô phỏng**. Quét để xem serial và endpoint, ghép bằng mã `SIM`, chọn input ATEM để chuyển Program/Preview. Controller mô phỏng phát từng mẫu trục 100 ms. Rút controller hoặc tháo gimbal để kiểm tra dừng. Binding, mapping và các slot preset được lưu trong `simulation-v1.json` tại thư mục cấu hình ứng dụng.
+
+Nút **Mở TCP mô phỏng** hiển thị cổng loopback được cấp cho phiên hiện tại. Mỗi lệnh là một dòng JSON UTF-8 kết thúc bằng LF. Client có thể gửi nhiều lệnh liên tiếp trên cùng kết nối. Gửi `{"command":"snapshot"}` để đọc CAM và session, sau đó dùng ví dụ `{"command":"act","id":1,"session":1,"action":{"type":"record","on":true}}` với session vừa đọc. Các action hỗ trợ là `record`, `recall` (slot, shading, position) và `stop`. Đọc snapshot sau thời gian recall để lấy kết quả xác nhận. Giao thức này phục vụ kiểm thử tích hợp cục bộ.
+
 ## Mở demo trên Windows
 
 Clone kho, mở PowerShell trong thư mục dự án rồi chạy:

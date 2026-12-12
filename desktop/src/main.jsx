@@ -5,6 +5,7 @@ import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import './style.css'
 import MediaProbe from './MediaProbe'
+import Lab from './Lab'
 
 function Controls({ camera, command }) {
   const [wb, setWb] = useState(camera.wb)
@@ -17,7 +18,7 @@ function Controls({ camera, command }) {
   }
   return <section className="controls">
     <div><small>ĐIỀU KHIỂN</small><h2>CAM {camera.id} · {camera.name}</h2></div>
-    <label>Cân bằng trắng (K)<input type="number" min="2500" max="10000" step="100" value={wb} onChange={e => setWb(e.target.value)} /></label>
+    <label>Cân bằng trắng (K)<input type="number" min={camera.profile.wb_min} max={camera.profile.wb_max} step={camera.profile.wb_step} value={wb} onChange={e => setWb(e.target.value)} /></label>
     <label>Độ trễ phản hồi<select value={delay} onChange={e => setDelay(Number(e.target.value))}>
       <option value={0}>0 ms</option><option value={1200}>1.200 ms</option><option value={5000}>5.000 ms</option>
     </select></label>
@@ -62,12 +63,13 @@ function Overview() {
         <span><span className="glyph" aria-hidden="true">&#xE722;</span> {c.model}</span>
         <span>{c.online ? 'Đã kết nối' : 'Mất kết nối'}</span>
         <span className="readback">WB {c.wb} K · Phiên {c.session}</span>
+        <span>{[studio.lab.pgm === c.id && 'PGM', studio.lab.pvw === c.id && 'PVW', !studio.lab.switcher && 'Tally cũ', c.recording && (c.online ? 'REC' : 'REC chưa xác nhận')].filter(Boolean).join(' · ')}</span>
         {c.pending != null && <span>Chờ phản hồi #{c.pending}</span>}
       </button>)}
     </div><Controls key={camera.id + '/' + camera.session} camera={camera} command={invoke}/></div>
     <section><h2>Nhật ký thao tác</h2>{studio.log.length === 0 ? <p>Chưa có lệnh nào được gửi.</p> :
       <ol>{studio.log.map((entry, i) => <li key={studio.revision + '-' + i}><b>#{entry.operation}</b><span>CAM {entry.camera} · Phiên {entry.session}</span><span>{entry.message}</span></li>)}</ol>}
-    </section><MediaProbe/></>}
+    </section><MediaProbe/><Lab key={camera.id} camera={camera} studio={studio}/></>}
   </main>
 }
 createRoot(document.getElementById('root')).render(<Overview/>)

@@ -1,15 +1,41 @@
 use serde::Serialize;
 use std::collections::VecDeque;
+pub mod lab;
+
+#[derive(Clone, Serialize)]
+struct CameraProfile {
+    wb_min: u16,
+    wb_max: u16,
+    wb_step: u16,
+    iris_min: u8,
+    iris_max: u8,
+}
 
 #[derive(Clone, Serialize)]
 pub struct Camera {
     id: u8,
     name: &'static str,
     model: &'static str,
+    serial: &'static str,
+    endpoint: &'static str,
+    profile: CameraProfile,
     session: u64,
     online: bool,
     wb: u16,
     pending: Option<u64>,
+    #[serde(skip)]
+    pending_position: bool,
+    iris: u8,
+    gimbal: bool,
+    pan: i16,
+    tilt: i16,
+    roll: i16,
+    apcr_lan: bool,
+    motion_axis: lab::AxisName,
+    motion_limit: u8,
+    speed: i8,
+    owner: Option<u8>,
+    recording: bool,
 }
 
 #[derive(Clone, Serialize)]
@@ -22,6 +48,7 @@ pub struct Entry {
 
 #[derive(Clone, Serialize)]
 pub struct Studio {
+    pub lab: lab::Lab,
     revision: u64,
     cameras: Vec<Camera>,
     log: VecDeque<Entry>,
@@ -33,21 +60,49 @@ pub struct Request {
     session: u64,
     operation: u64,
     wb: u16,
+    iris: Option<u8>,
+    position: Option<[i16; 3]>,
 }
 
 impl Default for Studio {
     fn default() -> Self {
         Self {
+            lab: lab::Lab::default(),
             revision: 0,
             cameras: (1..=2)
                 .map(|id| Camera {
                     id,
-                    name: if id == 1 { "Toàn cảnh" } else { "Cận cảnh" },
+                    name: if id == 1 {
+                        "Toàn cảnh"
+                    } else {
+                        "Cận cảnh"
+                    },
                     model: "Studio Sim",
+                    profile: CameraProfile {
+                        wb_min: 2500,
+                        wb_max: 10000,
+                        wb_step: 100,
+                        iris_min: 1,
+                        iris_max: 16,
+                    },
+                    serial: if id == 1 { "IP-SIM-01" } else { "ATEM-SIM-02" },
+                    endpoint: if id == 1 { "192.0.2.11" } else { "atem-sim/2" },
                     session: 1,
                     online: true,
                     wb: 5600,
                     pending: None,
+                    pending_position: false,
+                    iris: 4,
+                    gimbal: true,
+                    pan: 0,
+                    tilt: 0,
+                    roll: 0,
+                    apcr_lan: true,
+                    motion_axis: lab::AxisName::Pan,
+                    motion_limit: 100,
+                    speed: 0,
+                    owner: None,
+                    recording: false,
                 })
                 .collect(),
             log: VecDeque::new(),
@@ -69,11 +124,17 @@ impl Studio {
     }
 
     pub fn connect(&mut self, id: u8, session: u64, online: bool) -> Result<(), String> {
+        let switcher = self.lab.switcher;
         let camera = self.camera(id, session)?;
+        if online && camera.serial == "ATEM-SIM-02" && !switcher {
+            return Err("ATEM mất kết nối".into());
+        }
         if camera.online != online {
             camera.online = online;
             camera.session += 1;
             camera.pending = None;
+            camera.speed = 0;
+            camera.owner = None;
             self.revision += 1;
         }
         Ok(())
@@ -88,15 +149,21 @@ impl Studio {
         if camera.pending.is_some() {
             return Err("CAM đang chờ phản hồi".into());
         }
-        if !(2500..=10000).contains(&wb) || wb % 100 != 0 {
+        let profile = &camera.profile;
+        if !(profile.wb_min..=profile.wb_max).contains(&wb)
+            || (wb - profile.wb_min) % profile.wb_step != 0
+        {
             return Err("WB ngoài miền mô phỏng".into());
         }
         camera.pending = Some(operation);
+        camera.pending_position = false;
         let request = Request {
             id,
             session,
             operation,
             wb,
+            iris: None,
+            position: None,
         };
         self.record(request, "Đã gửi");
         Ok(request)
@@ -106,6 +173,14 @@ impl Studio {
         let message = match self.camera(request.id, request.session) {
             Ok(camera) if camera.pending == Some(request.operation) => {
                 camera.wb = request.wb;
+                if let Some(iris) = request.iris {
+                    camera.iris = iris;
+                }
+                if let Some(position) = request.position {
+                    if camera.gimbal && camera.apcr_lan {
+                        [camera.pan, camera.tilt, camera.roll] = position;
+                    }
+                }
                 camera.pending = None;
                 "Đã xác nhận"
             }

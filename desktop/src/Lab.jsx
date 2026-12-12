@@ -1,0 +1,81 @@
+import React, { useEffect, useState } from 'react'
+import { invoke } from '@tauri-apps/api/core'
+
+export default function Lab({ camera, studio }) {
+  const { lab } = studio
+  const [device, deviceTo] = useState(0)
+  const [endpoint, endpointTo] = useState('')
+  const [code, codeTo] = useState('')
+  const [scan, showScan] = useState(false)
+  const [tallyCam, tallyTo] = useState(camera.id)
+  const [axis, axisTo] = useState(camera.motion_axis)
+  const [limit, limitTo] = useState(camera.motion_limit)
+  const [deadband, deadbandTo] = useState(10)
+  const [invert, invertTo] = useState(false)
+  const [center, centerTo] = useState(0)
+  const [buttonSlot, buttonSlotTo] = useState(0)
+  const [slot, slotTo] = useState(1)
+  const [shading, shadingTo] = useState(true)
+  const [position, positionTo] = useState(true)
+  const [port, portTo] = useState(null)
+  const [error, errorTo] = useState('')
+  const mapping = lab.settings.mappings[device]
+  useEffect(() => {
+    deadbandTo(mapping.deadband); invertTo(mapping.invert)
+    centerTo(mapping.center); buttonSlotTo(mapping.button_slot)
+  }, [device,mapping.deadband,mapping.invert,mapping.center,mapping.button_slot])
+  async function act(type, fields = {}, target = camera) {
+    errorTo('')
+    try { await invoke('lab_action', { id: target.id, session: target.session, action: {type, ...fields} }) }
+    catch (e) { errorTo(String(e)) }
+  }
+  const target = studio.cameras.find(c => c.id === mapping.cam)
+  const input = (type, fields = {}) => act(type, { device, generation:lab.generations[device], ...fields }, target)
+  return <section className="lab"><h2>Thiết bị mô phỏng · CAM {camera.id}</h2>
+    {error && <p role="alert">{error}</p>}
+    <fieldset><legend>Camera và ATEM</legend>
+      <button onClick={() => showScan(true)}>Quét thiết bị mô phỏng</button>
+      {scan && <><p>{studio.cameras.map(c=>`${c.serial} · ${c.endpoint} · CAM ${c.id}`).join(' / ')}</p>
+        <button onClick={()=>act('swap_bindings')}>Đổi binding CAM 1 ↔ CAM 2</button></>}
+      <label>Endpoint<input placeholder={camera.endpoint} value={endpoint} onChange={e => endpointTo(e.target.value)}/></label>
+      <label>Mã ghép (SIM)<input value={code} onChange={e => codeTo(e.target.value)}/></label>
+      <button onClick={() => act('pair',{endpoint,code})}>Ghép CAM {camera.id}</button>
+      <label>Iris đọc lại<select disabled={!camera.online} value={camera.iris} onChange={e => act('iris',{value:+e.target.value})}>
+        {Array.from({length:camera.profile.iris_max-camera.profile.iris_min+1},(_,i) => <option key={i}>{i+camera.profile.iris_min}</option>)}</select></label>
+      <label>Input ATEM<select value={tallyCam} onChange={e => tallyTo(+e.target.value)}>{studio.cameras.map(c=><option value={c.id} key={c.id}>CAM {c.id}</option>)}</select></label>
+      <button onClick={() => act('tally',{program:true},studio.cameras[tallyCam-1])}>Program CAM {tallyCam}</button>
+      <button onClick={() => act('tally',{program:false},studio.cameras[tallyCam-1])}>Preview CAM {tallyCam}</button>
+      <button onClick={() => act('switcher',{online:!lab.switcher})}>{lab.switcher ? 'Ngắt ATEM' : 'Nối ATEM'}</button>
+    </fieldset>
+    <fieldset><legend>Controller và gimbal</legend>
+      <label>Trục APC-R<select value={axis} onChange={e=>axisTo(e.target.value)}>{['pan','tilt','roll'].map(x=><option key={x}>{x}</option>)}</select></label>
+      <label>Giới hạn tốc độ (%)<input type="number" value={limit} min="1" max="100" onChange={e=>limitTo(+e.target.value)}/></label>
+      <button onClick={()=>act('usb_setup',{axis,limit})}>Cấu hình USB mô phỏng</button>
+      <button onClick={()=>act('apcr',{online:!camera.apcr_lan})}>{camera.apcr_lan?'Ngắt':'Nối'} LAN APC-R</button>
+      <label>Thiết bị<select aria-label="Thiết bị" value={device} onChange={e => deviceTo(+e.target.value)}>
+        {['Gamepad','Middle Remote · Direct','Remote Pro · Glue'].map((name,i) => <option key={i} value={i}>{name}</option>)}</select></label>
+      <label>Deadband (%)<input type="number" min="0" max="99" value={deadband} onChange={e => deadbandTo(+e.target.value)}/></label>
+      <label><input type="checkbox" checked={invert} onChange={e => invertTo(e.target.checked)}/> Đảo trục</label>
+      <label>Tâm trục (%)<input type="number" min="-50" max="50" value={center} onChange={e=>centerTo(+e.target.value)}/></label>
+      <label>Nút controller<select value={buttonSlot} onChange={e=>buttonSlotTo(+e.target.value)}>{Array.from({length:9},(_,i)=><option value={i} key={i}>{i ? `Recall slot ${i}` : 'Stop'}</option>)}</select></label>
+      <button onClick={() => act('map',{device,deadband,invert,center,button_slot:buttonSlot})}>Gán controller vào CAM {camera.id}</button>
+      <button onClick={() => act('controller',{device,online:!lab.controllers[device]})}>{lab.controllers[device] ? 'Rút controller' : 'Nối controller'}</button>
+      <p>Đích CAM {target.id} · deadband {mapping.deadband}% · {mapping.invert ? 'đảo trục' : 'thuận trục'} · Pan {target.pan/10}° · Tilt {target.tilt/10}° · Roll {target.roll/10}° · tốc độ {target.speed}%</p>
+      {[-50,5,50,0].map(value => <button key={value} onClick={() => input('axis',{value})}>{value ? `Input ${value}%` : 'Nhả cần'}</button>)}
+      <button onClick={() => input('button')}>Phát nút controller</button>
+      {device > 0 && <><button onClick={() => input('encoder',{step:1})}>Encoder + iris</button>
+        <output>{device===2?'OLED mô phỏng':'Feedback nút'} · {lab.controllers[device] ? `CAM ${target.id} · Iris ${target.iris} · ${mapping.button_slot ? 'Recall '+mapping.button_slot : 'Stop'}` : 'Remote mất kết nối'}</output></>}
+      <button onClick={() => act('gimbal',{online:!camera.gimbal})}>{camera.gimbal ? 'Tháo gimbal' : 'Gắn gimbal'} CAM {camera.id}</button>
+    </fieldset>
+    <fieldset><legend>Preset và Companion</legend>
+      <label>Slot<select value={slot} onChange={e => slotTo(+e.target.value)}>{Array.from({length:8},(_,i) => <option key={i+1}>{i+1}</option>)}</select></label>
+      <label><input type="checkbox" checked={shading} onChange={e => shadingTo(e.target.checked)}/> WB / iris</label>
+      <label><input type="checkbox" checked={position} onChange={e => positionTo(e.target.checked)}/> Vị trí gimbal</label>
+      <button onClick={() => act('save',{slot})}>Lưu slot {slot}</button>
+      <button onClick={() => act('recall',{slot,shading,position})}>Recall CAM {camera.id}</button>
+      <button onClick={() => act('stop')}>Stop CAM {camera.id}</button>
+      <button onClick={() => invoke('open_companion').then(portTo).catch(e => errorTo(String(e)))}>Mở TCP mô phỏng</button>
+      {port && <output>127.0.0.1:{port}</output>}
+    </fieldset>
+  </section>
+}

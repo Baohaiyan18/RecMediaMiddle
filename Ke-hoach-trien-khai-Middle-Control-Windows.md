@@ -19,7 +19,33 @@
 
 **Môi trường và cách chạy lại.** Windows build 26300 x64, WebView2 159.0.4402.55, Node 24.22.1, npm 11.19.1, Rust 1.100.1 (GNU x64), GCC 16.2.0 WinLibs x64 UCRT, Tauri 2.13.0. Lần chạy GNU đặt `RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnu` và thêm thư mục bin của Cargo/WinLibs vào PATH. Chạy các lệnh trong [README](./README.md) từ `desktop/`. [Test Desktop](./desktop/tests/overview.test.mjs) mở WebView2 thật và [test Rust](./desktop/src-tauri/src/studio.rs) kiểm trạng thái trước/sau từng lệnh. Linker GNU báo cảnh báo trùng manifest khi gộp tài nguyên Windows. Bộ cài debug của `a0ee3ac` có SHA-256 `3b24fde63b0f125e0f1dd8b2305dd29cde59c17f60928b39f2a30e56fdd09c49`.
 
+### Kết quả đợt 1 trên bàn thử mô phỏng
+
+| Mục đã kiểm | Thao tác và kết quả |
+|---|---|
+| [x] F01 · camera | Hai adapter mô phỏng có serial, endpoint, CAM, profile iris/WB. Quét, thử sai mã ghép, ghép đúng CAM IP, chỉnh và đọc lại iris ở hai đường IP/ATEM. Đổi binding hủy lệnh cũ; sau khi mở ứng dụng mới, binding khớp cấu hình đã lưu. |
+| [x] F02 · APC-R | Mô phỏng cấu hình USB chọn pan/tilt/roll và giới hạn tốc độ. Test từng trục, nhả, ngắt LAN và tháo riêng gimbal. Tháo gimbal khi APC-R online đưa tốc độ về 0, camera vẫn xác nhận WB. |
+| [x] F03 · gamepad | Gán CAM, tâm trục, deadband, chiều và nút theo controller. Input trong deadband giữ trục dừng. Rút khi đang pan thì dừng; nối lại giữ mapping, từ chối input thuộc phiên cũ. |
+| [x] F04 · Remote | Hai fixture Direct/Glue phát mẫu joystick, encoder iris và nút Stop/Recall qua router. Test đổi mapping và kiểm giá trị feedback theo CAM. UI thể hiện phản hồi nút hoặc OLED mô phỏng theo fixture. |
+| [x] F05 · ATEM | Chuyển PVW và PGM sang CAM 2 trong lúc UI vẫn chọn CAM 1. Khi ngắt ATEM, Overview ghi tally cũ và vô hiệu phiên qua switcher, đường IP vẫn trả kết quả. Phần tally trên Live View cần luồng F09 ở đợt 2. |
+| [ ] F06 · firmware | Đã đối chiếu quy trình bàn giao với hướng dẫn hãng. Ca cập nhật, đọc lại phiên bản và điều khiển sau reboot cần APC-R thật. |
+| [x] F07 · Companion | Client TCP thử nghiệm gửi nhiều dòng JSON trên một kết nối, nhận phản hồi theo lệnh, gọi preset và REC đúng session. Client mới đọc được snapshot sau reconnect. Module Companion thương mại và giao thức thiết bị cần đối chiếu riêng. |
+| [x] F08 · preset | Lưu theo CAM/slot; recall riêng shading hoặc vị trí, kiểm trường ngoài lựa chọn. Stop trước khi phản hồi về giữ giá trị cũ. Test cả nút controller, UI, TCP, slot trống, gimbal rời và đọc cấu hình bằng tiến trình desktop mới. |
+
+Chạy `cargo test --manifest-path src-tauri/Cargo.toml --locked` và `npm run test:desktop` trong `desktop/`. Bộ test gồm 7 ca Rust và 2 kịch bản WebView2; dùng EXE và WebView2Loader.dll trích từ bộ cài NSIS x64 SHA-256 `3396daf1c248e1a735a6628a460848802b70271612d7e590bda08483e72001ab`. Bảng phụ thuộc bên dưới ghi phần nghiệm thu vật lý của từng mã.
+
 ## 1. Mốc bàn giao và người phụ trách
+
+### Phụ thuộc đợt 0 và buổi lab đợt 1
+
+| Nhóm | Đầu vào đã xác định | Cần xác nhận tại lab / người phụ trách |
+|---|---|---|
+| Windows và media | WebView2 trên máy phát triển, nguồn bitmap và fixture VP8 cục bộ. [Mô hình phân phối runtime của Microsoft](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/evergreen-vs-fixed-version) | Media/QA ghi profile codec của feed camera, driver, DPI của hai màn hình, runtime trên máy cài sạch. PO duyệt máy tham chiếu, ngưỡng và phương án phân phối. |
+| F01, F05 | Adapter mô phỏng IP và ATEM. [Nguồn SDK ATEM của Blackmagic](https://www.blackmagicdesign.com/developer/products/atem/sdk-and-software) | Tích hợp chuẩn bị camera IP, camera qua input ATEM, switcher, firmware và phiên bản SDK. Kiểm pairing, quyền điều khiển lens, iris/WB đọc lại và đối chiếu PGM/PVW trên monitor ATEM. |
+| F02, F06 | Quy trình Middle Updater cho APC-R/APC-R Mini. [Bộ công cụ chính hãng](https://www.middlethings.co/support/docs/downloads/) | Kỹ thuật viên ghi serial, firmware trước/sau, dùng USB, LAN và gimbal thật; kiểm từng trục, tốc độ, nhả/Stop và chuyển động đối chứng. |
+| F03, F04 | Ba nguồn input mô phỏng có mapping theo thiết bị. | QA cần gamepad thật, Middle Remote, Remote Pro và Glue tương ứng; kiểm nhận diện HID, hiệu chỉnh, rút/cắm, ánh xạ encoder, phản hồi nút và OLED trên từng model. |
+| F07, F08 | TCP loopback dùng hợp đồng JSON thử nghiệm; snapshot, preset và REC mô phỏng. | Tích hợp cần Companion cùng module/version dự kiến triển khai và camera hỗ trợ ghi/preset. Kiểm tương thích giao thức, kết quả recall trên lens/gimbal thật, transport và clip sau Stop. |
+| Mẫu dữ liệu và quyền | Bộ cài tham chiếu 4.2.0 và hồ sơ phân tích đã có trong dự án. | QA cần cấu hình, mapping, preset do operator xuất cùng kết quả mong đợi. Trưởng kỹ thuật và PO ghi phạm vi quyền dùng/phân phối của từng SDK, driver, tài sản trước khi đóng gói. |
 
 Lịch dự kiến **16 tuần kể từ kickoff**, giả định có một trưởng kỹ thuật kiêm phát triển lõi, một kỹ sư tích hợp thiết bị, một kỹ sư media/Windows, một kỹ sư React/Tauri và một QA. Đại diện sản phẩm (PO) và kỹ thuật viên trường quay tham gia xác nhận hành vi, chuẩn bị lab và duyệt kết quả. Tuần là cửa sổ thực hiện của cả nhóm. Sau đợt 0, trưởng kỹ thuật ước lượng lại theo số profile, SDK được phép dùng và lịch mượn thiết bị.
 

@@ -26,4 +26,8 @@ li b { color: #c0ed96 }
 figure { margin: 12px 0 }
 canvas { display: block; width: min(100%, 640px); height: auto }
 figcaption { padding: 8px 0 }
+.lab { margin-top: 32px }
+.lab fieldset { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 14px 0; border: 1px solid #546057; padding: 18px }
+.lab label { display: grid; gap: 5px }
+.lab p { flex-basis: 100% }
 @media(max-width: 680px) { .workspace { grid-template-columns: 1fr } .rack { grid-template-columns: 1fr 1fr } }
