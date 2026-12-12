@@ -8,6 +8,12 @@ test('UI-05 Windows UI Automation exposes panel, preset and Stop buttons',async 
   for(const name of ['Multi View · 9','Gán VISCA vào CAM 1','Gán Canon XC vào CAM 1']){
     await page.getByRole('button',{name,exact:true}).click()
   }
+  await page.getByLabel('Thứ tự preset').fill('1,2,1')
+  await page.getByLabel('Đích 2').press('Space')
+  await page.getByRole('button',{name:'Xem trước',exact:true}).press('Enter')
+  await page.getByRole('button',{name:'Chỉnh lựa chọn'}).waitFor()
+  await page.getByLabel('Đầy HyperDeck A').press('Space')
+  await page.getByRole('button',{name:'Xem hàng lỗi · HyperDeck A'}).waitFor()
   await page.getByRole('button',{name:'Stop Canon XC CAM 1'}).focus()
   const names=JSON.parse(execFileSync('pwsh',['-NoProfile','-Command',`
     $ErrorActionPreference='Stop'
@@ -28,6 +34,7 @@ test('UI-05 Windows UI Automation exposes panel, preset and Stop buttons',async 
   t.diagnostic(names.length+' Windows UIA buttons')
   assert.ok(names.every(name=>name.trim()))
   for(const name of ['VISCA pan -50','Canon XC focus 50','Stop VISCA CAM 1','Stop Canon XC CAM 1',
+    'Lên bước 2','Xuống bước 1','Chỉnh lựa chọn','Xem hàng lỗi · HyperDeck A',
     'Stop cue CAM 1',...Array.from({length:9},(_,i)=>'Gọi preset 1 trên CAM '+(i+1))]){
     assert.ok(names.includes(name),name)
   }

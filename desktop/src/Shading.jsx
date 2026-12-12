@@ -10,10 +10,14 @@ export default function Shading({camera:c,studio,act}){
  const [round,setRound]=useState(false)
  const tally=[studio.lab.pgm===c.id && 'PGM',studio.lab.pvw===c.id && 'PVW'].filter(Boolean)
  const p=studio.copy
- const matches=p?.source===c.id && p.round===round && p.rows.length===targets.length*fields.length &&
+ const [dismissed,dismiss]=useState(null)
+ const current=p?.source===c.id && p.token!==dismissed
+ const matches=current && p.round===round && p.rows.length===targets.length*fields.length &&
    p.rows.every(r=>targets.includes(r.id)&&fields.includes(r.field))
- function check(key,title,items,set){
-   return <label key={key}><input type="checkbox" checked={items.includes(key)} onChange={e=>set(e.target.checked?[...items,key]:items.filter(x=>x!==key))}/>{title}</label>
+ const firstTarget=React.useRef(null)
+ const step=!matches?0:p.applied?2:1
+ function check(key,title,items,set,ref){
+   return <label key={key}><input ref={ref} type="checkbox" checked={items.includes(key)} onChange={e=>set(e.target.checked?[...items,key]:items.filter(x=>x!==key))}/>{title}</label>
  }
  return <>
  <fieldset id="link" tabIndex={-1}><legend>ATEM Link · ATEM-SIM / input {c.id} ↔ {c.serial}</legend>
@@ -38,17 +42,20 @@ export default function Shading({camera:c,studio,act}){
  </table></>:<p>Chưa đồng bộ · bật Link để đọc lại</p>}
  </fieldset>
  <fieldset id="copy" tabIndex={-1}><legend>Replicate Settings · nguồn CAM {c.id}</legend>
+ <p aria-live="polite">{['1 Chọn','2 Xem trước','3 Kết quả'].map((name,i)=>
+   <React.Fragment key={name}>{i>0 && ' → '}{step===i?<strong aria-current="step">{name}</strong>:name}</React.Fragment>)}</p>
  <label><input type="checkbox" checked={c.iris_auto} onChange={()=>act('exposure',{auto:!c.iris_auto,shutter:c.shutter})}/>Iris Auto</label>
  <label>Shutter (1/s)<select value={c.shutter} onChange={e=>act('exposure',{auto:c.iris_auto,shutter:+e.target.value})}>
  {[...new Set([50,60,125,130,250,c.shutter])].map(n=><option key={n}>{n}</option>)}</select></label>
  <p>Máy nhận</p>
- {studio.cameras.filter(t=>t.id!==c.id).map(t=>check(t.id,'Đích '+t.id,targets,setTargets))}
+ {studio.cameras.filter(t=>t.id!==c.id).map((t,i)=>check(t.id,'Đích '+t.id,targets,setTargets,i===0?firstTarget:null))}
  <p>Trường cần sao chép</p>
  {Object.entries(labels).map(([key,label])=>check(key,'Chép '+label,fields,setFields))}
  <label><input type="checkbox" checked={round} onChange={()=>setRound(!round)}/>Cho phép làm tròn</label>
  <button onClick={()=>act('preview',{targets,fields,round})}>Xem trước</button>
- {p?.source===c.id && !matches && <p role="status">Lựa chọn đã đổi · cần xem trước lại</p>}
+ {current && !matches && <p role="status">Lựa chọn đã đổi · cần xem trước lại</p>}
  {matches && <>
+ <button onClick={()=>{dismiss(p.token);firstTarget.current.focus()}}>Chỉnh lựa chọn</button>
  <table>
    <caption>Bản #{p.token} · CAM {c.id} · {targets.length} máy nhận</caption>
    <thead><tr><th>Đích · trường</th><th>Nguồn</th><th>Trước</th><th>Dự kiến</th><th>Đọc lại / lý do</th></tr></thead>

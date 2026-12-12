@@ -14,6 +14,11 @@ export default function Automations({camera,studio,act}) {
   const run=camera.cue
   const stop=useRef(null)
   const stored=studio.lab.settings.cues[camera.id+'/'+bank]
+  function move(i,j){
+    const slots=[...cue.slots]
+    ;[slots[i],slots[j]]=[slots[j],slots[i]]
+    set({...cue,slots})
+  }
   return <fieldset id="cues" tabIndex={-1}><legend>Automations · CAM {camera.id}</legend>
     <label>Bank<select value={bank} onChange={e=>{select(+e.target.value);set(saved(+e.target.value))}}>
       {[1,2,3,4,5,6,7].map(i=><option key={i}>{i}</option>)}</select></label>
@@ -23,7 +28,16 @@ export default function Automations({camera,studio,act}) {
     {field('speed','Tốc độ cue (%)',1,100)}
     {cue.kind==='sequence' && <>
       <label>Thứ tự preset<input value={cue.slots.map(n=>n||'').join(',')} onChange={e=>set({...cue,slots:e.target.value.split(',').map(Number)})}/></label>
-      {field('hold','Giữ (s)',0,60)}</>}
+      {field('hold','Giữ (s)',0,60)}
+      {cue.slots.length>1 && cue.slots.length<=64 && <table>
+        <caption>Thứ tự trong bank {bank}</caption>
+        <thead><tr><th>Bước</th><th>Slot</th><th>Đổi thứ tự</th></tr></thead>
+        <tbody>{cue.slots.map((slot,i)=><tr key={i}>
+          <th scope="row">{i+1}</th><td>{slot||'—'}</td>
+          <td><button disabled={!i} aria-label={'Lên bước '+(i+1)} onClick={()=>move(i,i-1)}>↑ Lên</button>
+          <button disabled={i===cue.slots.length-1} aria-label={'Xuống bước '+(i+1)} onClick={()=>move(i,i+1)}>↓ Xuống</button></td>
+        </tr>)}</tbody>
+      </table>}</>}
     {cue.kind==='zoom' && <>
       {field('seconds','Vòng (s)',1,60)}{field('rest','Nghỉ (s)',0,60)}
       <label><input type="checkbox" checked={cue.reverse} onChange={()=>set({...cue,reverse:!cue.reverse})}/>Thu nhỏ trước</label></>}
@@ -35,6 +49,6 @@ export default function Automations({camera,studio,act}) {
     <button ref={stop} onClick={()=>act('stop_cue')}>Stop cue CAM {camera.id}</button>
     {studio.cameras.filter(c=>c.cue && c.id!==camera.id).map(c=>
       <button key={c.id} onClick={()=>{stop.current.focus();act('stop_cue',{},c)}}>Stop cue CAM {c.id}</button>)}
-    {studio.cameras.filter(c=>c.cue).map(({id,cue:r})=><p key={id}>CAM {id} · {r.cue.kind} · bank {r.bank} · bước {r.step} · {r.resting?'nghỉ':'chạy'} {(r.remaining_ms/1000).toFixed(1)} s · giữ {r.cue.kind==='sequence'?'pan, tilt, roll':r.cue.kind==='zoom'?'zoom':['pan','tilt','roll','zoom'].filter((_,i)=>r.cue.axes[i]).join(', ')}</p>)}
+    {studio.cameras.filter(c=>c.cue).map(({id,cue:r})=><p key={id}>CAM {id} · {r.cue.kind} · bank {r.bank} · bước {r.step}{r.cue.slots && '/'+r.cue.slots.length+' · slot '+r.cue.slots[r.step-1]} · {r.resting?'nghỉ':'chạy'} {(r.remaining_ms/1000).toFixed(1)} s · giữ {r.cue.kind==='sequence'?'pan, tilt, roll':r.cue.kind==='zoom'?'zoom':['pan','tilt','roll','zoom'].filter((_,i)=>r.cue.axes[i]).join(', ')}</p>)}
   </fieldset>
 }

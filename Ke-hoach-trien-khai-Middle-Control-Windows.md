@@ -126,6 +126,15 @@ Kiểm trên EXE trích từ NSIS debug x64, dùng camera và controller mô ph�
 - [x] **UI-05 · Windows UI Automation.** [Test ở cấp Windows](./desktop/tests/windows-uia.test.mjs) đọc được tên của 128 nút, đối chiếu tên preset trên cả 9 CAM, nút điều khiển panel và các nút Stop. Còn kiểm giọng đọc thực tế.
 - [x] **Mục 7 và 8.6 · diễn tập và phục hồi cấu hình.** Cả hai lưới 4/9 ô đều mất dấu hiệu frame đang phát khi ngắt CAM 1 và nhận frame mới sau 101 ms khi nối lại. Kiểm sao lưu, đổi iris 7 → 9 và khôi phục cấu hình để EXE trước gọi lại iris 7. Phạm vi phục hồi là `simulation-v1.json`.
 
+### Thao tác bằng bàn phím trên Windows · 12/12/2026
+
+Kiểm trên EXE trích từ bộ cài Windows x64 với thiết bị mô phỏng. [Lệnh, kết quả và SHA-256](./docs/ui-workflows-2026-12-12.txt).
+
+- [x] **WF-P04 và UI-03 · thứ tự preset.** Dùng Enter chuyển chuỗi 1,2,1 thành 2,1,1 và chuyển ngược lại. Kiểm giới hạn đầu/cuối, lưu thứ tự mới, chạy và đối chiếu bước 1/3 với slot 2, bước 2/3 với slot 1 rồi Stop CAM 1.
+- [x] **WF-P06 và UI-04 · chỉnh bản xem trước.** Kiểm trạng thái Chọn → Xem trước → Kết quả. Chỉnh lựa chọn trả focus về ô máy nhận, giữ CAM 2 đã chọn và ẩn nút Áp dụng cho đến khi có bản xem trước mới.
+- [x] **WF-P08 và UI-04 · đi tới hàng lỗi.** Giả lập hai HyperDeck đầy cùng lúc. Dùng Enter tới hàng B rồi A, kiểm focus, lý do lỗi và việc bỏ từng nút sau khi thay media. Không phát lệnh ghi nhóm.
+- [x] **UI-05 · các nút mới.** Kiểm tên truy cập và vùng hiển thị khi focus ở 480 × 560 với DPR giả lập 1 / 1,5 / 2. Windows UI Automation đọc được tên 137 nút trong trạng thái thử, bao gồm các nút mới.
+
 ### Các ca còn chờ
 
 - [ ] **F09 và nghiệm thu P01/P05.** Còn profile camera thật, đối chiếu OSD với thiết bị, 4/9 feed lab và chuyển động thật.

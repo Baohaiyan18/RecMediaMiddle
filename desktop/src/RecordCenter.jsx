@@ -13,9 +13,11 @@ export default function RecordCenter({studio,act}){
  <button disabled={!r.members.length} onClick={()=>act('group',{master:!!i,on:false})}>Stop nhóm từ {source}</button>
  </React.Fragment>)}
  <p>#{r.operation} · {r.master?'Master':'UI'} · {rows.filter(d=>d.online&&d.recording).length} REC · {rows.filter(d=>d.unknown||!d.online).length} chưa xác nhận · {rows.filter(d=>d.error).length} lỗi</p>
+ {rows.filter(d=>d.error).map(({serial})=>
+ <button key={serial} onClick={()=>document.getElementById('recorder-'+encodeURIComponent(serial)).focus()}>Xem hàng lỗi · {serial}</button>)}
  {r.members.length>0&&<p>Stop nhóm áp dụng cho {r.members.join(', ')}</p>}
  {rows.map(({serial,cam,online,recording,unknown,error,full=false,remaining_secs:remaining=3600,drop_reply=false})=>
- <div className="recorder" role="group" aria-label={serial} key={serial}>
+ <div className="recorder" id={'recorder-'+encodeURIComponent(serial)} tabIndex={-1} role="group" aria-label={serial} key={serial}>
  <strong>{cam?'CAM '+cam.id+' · ':''}{serial}</strong>
  {serial!=='ATEM Master'&&<label><input type="checkbox" checked={lab.settings.armed.includes(serial)} onChange={e=>act('arm',{serial,on:e.target.checked})}/>Arm {serial}</label>}
  <span>{cam?'Slot A':serial.startsWith('ATEM')?'Disk 1':'Bay 1'} · {online&&!unknown?new Date(remaining*1000).toISOString().slice(11,19):'--:--:--'}</span>

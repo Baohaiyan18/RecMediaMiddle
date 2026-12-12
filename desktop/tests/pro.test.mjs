@@ -380,6 +380,8 @@ test('UI-05 keyboard navigation, panel accessibility tree and narrow tables',asy
  const links=page.getByRole('navigation').getByRole('link')
  await links.first().waitFor()
  assert.equal(await links.count(),12)
+ await page.getByLabel('Thứ tự preset').fill('1,2,1')
+ await page.getByLabel('Đầy HyperDeck A').press('Space')
  await page.getByLabel('Đích 9').click()
  await page.getByRole('button',{name:'Xem trước'}).click()
  await page.getByRole('button',{name:'Gán VISCA vào CAM 1'}).click()
@@ -406,8 +408,17 @@ test('UI-05 keyboard navigation, panel accessibility tree and narrow tables',asy
    const {nodes}=await session.send('Accessibility.getFullAXTree')
    const buttons=nodes.filter(n=>n.role?.value==='button')
    assert.equal(buttons.filter(n=>!n.name?.value).length,0)
-   for(const name of ['VISCA pan -50','Canon XC focus 50','Stop VISCA CAM 1','Stop Canon XC CAM 1']){
+   for(const name of ['VISCA pan -50','Canon XC focus 50','Stop VISCA CAM 1','Stop Canon XC CAM 1',
+     'Lên bước 2','Xuống bước 1','Chỉnh lựa chọn','Xem hàng lỗi · HyperDeck A']){
      assert.ok(buttons.some(n=>n.name.value===name),name)
+   }
+   for(const name of ['Lên bước 2','Chỉnh lựa chọn','Xem hàng lỗi · HyperDeck A']){
+     const control=page.getByRole('button',{name,exact:true})
+     await control.focus()
+     assert.ok(await control.evaluate(e=>{
+       const r=e.getBoundingClientRect()
+       return e===document.activeElement && r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight
+     }),name)
    }
  }
 })
@@ -503,4 +514,62 @@ test('WF-P02 separates requested WB from readback and clears stale values',async
  await click('Ngắt CAM 1')
  await link.getByText(/Dữ liệu cũ · mất CAM 1/).waitFor()
  assert.equal(await rows.count(),0)
+})
+
+test('WF-P04 reorder presets by keyboard and follow the running slot',async t=>{
+ const {page,label,button,click,snap}=await bench(t)
+ await click('Lưu slot 1')
+ await page.locator('#presets select').selectOption('2')
+ await click('Lưu slot 2')
+ await label('Thứ tự preset').fill('1,2,1')
+ assert.equal(await button('Lên bước 2').count(),1)
+ await button('Lên bước 2').press('Enter')
+ assert.equal(await label('Thứ tự preset').inputValue(),'2,1,1')
+ assert.ok(await button('Lên bước 1').isDisabled())
+ assert.ok(await button('Xuống bước 3').isDisabled())
+ await button('Xuống bước 1').press('Enter')
+ assert.equal(await label('Thứ tự preset').inputValue(),'1,2,1')
+ await button('Lên bước 2').press('Enter')
+ await click('Lưu cue')
+ await click('Start cue')
+ await page.getByText(/CAM 1 · sequence · bank 1 · bước 1\/3 · slot 2/).waitFor()
+ assert.deepEqual((await snap()).cameras[0].cue.cue.slots,[2,1,1])
+ await page.getByText(/CAM 1 · sequence · bank 1 · bước 2\/3 · slot 1/).waitFor()
+ await button('Stop cue CAM 1').press('Enter')
+ await page.locator('#cues').getByText(/CAM 1 · sequence/).waitFor({state:'hidden'})
+})
+
+test('WF-P06 keyboard edit discards the preview and keeps choices',async t=>{
+ const {page,label,button}=await bench(t)
+ const step=page.locator('#copy [aria-current="step"]')
+ assert.equal(await step.textContent({timeout:1500}),'1 Chọn')
+ await label('Đích 2').press('Space')
+ await button('Xem trước').press('Enter')
+ await button('Chỉnh lựa chọn').waitFor()
+ assert.equal(await step.textContent(),'2 Xem trước')
+ await button('Chỉnh lựa chọn').press('Enter')
+ assert.ok(await label('Đích 2').isChecked())
+ assert.ok(await label('Đích 2').evaluate(e=>e===document.activeElement))
+ assert.equal(await page.getByRole('button',{name:/Áp dụng bản/}).count(),0)
+ await button('Xem trước').press('Enter')
+ await page.getByRole('button',{name:/Áp dụng bản/}).press('Enter')
+ await page.getByText(/1 đã xác nhận · 0 bỏ qua/).waitFor()
+ assert.equal(await step.textContent(),'3 Kết quả')
+})
+
+test('WF-P08 keyboard jumps to each failed device without changing transport',async t=>{
+ const {page,label,button,snap}=await bench(t)
+ for(const deck of ['HyperDeck A','HyperDeck B']) await label('Đầy '+deck).press('Space')
+ await page.getByText(/· 2 lỗi/).waitFor()
+ for(const deck of ['HyperDeck B','HyperDeck A']){
+   const jump=button('Xem hàng lỗi · '+deck)
+   assert.equal(await jump.count(),1)
+   await jump.press('Enter')
+   const row=page.getByRole('group',{name:deck,exact:true})
+   assert.ok(await row.evaluate(e=>e===document.activeElement && e.matches(':focus-visible')))
+   await row.getByText(/Media đầy/).waitFor()
+   await label('Đầy '+deck).press('Space')
+   await jump.waitFor({state:'hidden'})
+ }
+ assert.equal((await snap()).recorders.operation,0)
 })
