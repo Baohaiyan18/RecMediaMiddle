@@ -11,7 +11,7 @@ export function deviceAt(studio, cam) {
 
 export default function Cameras({ studio }) {
   const [editing, open] = useState(null)
-  const [nic, selectNic] = useState('')
+  const [nic, selectNic] = useState(null)
   const { devices } = studio.lab.settings.registry
   function group(apcr, title, label) {
     return <>
@@ -81,8 +81,7 @@ function Discovery({selected, devices, choose, review, current}) {
   </div>
 }
 
-function CameraResult({camera,match,conflict,unchanged,selected,review,choose,saved}) {
-  const autoRead = !!saved?.hardware_id && !conflict
+function useCameraIdentity(selected, target, expected, autoRead=false) {
   const [reading,setReading] = useState(autoRead)
   const [info,setInfo] = useState(null)
   const [error,setError] = useState('')
@@ -96,27 +95,34 @@ function CameraResult({camera,match,conflict,unchanged,selected,review,choose,sa
     setError('')
     try {
       const {index,ip,prefix} = selected
-      const identity = await invoke('camera_identity',{index,ip,prefix,target:camera.ip})
+      const identity = await invoke('camera_identity',{index,ip,prefix,target})
       setInfo(identity)
-      setMismatch(!!saved?.hardware_id && saved.hardware_id!==identity.serial)
+      setMismatch(!!expected && expected!==identity.serial)
     } catch (e) { setError(String(e)) }
     finally { setReading(false) }
   }
-  return <>
-    {!conflict && <>
-      <button type="button" disabled={reading} onClick={readIdentity}>
-        {reading?'Đang đọc…':'Đọc serial ONVIF'}
-      </button>
-      {error && <span role="alert">{error} {mismatch
-        ? 'Lần đọc trước sai serial. Cần đọc lại khớp trước khi cập nhật.'
-        : autoRead && 'Chưa đối chiếu được serial. Hãy kiểm tra nhãn camera.'}</span>}
-      {info && <>
-        <span>{info.model} · Firmware {info.firmware} · Serial {info.serial}</span>
-        <span>{!saved?.hardware_id?'Chưa lưu serial để đối chiếu.':mismatch
-          ? 'Serial ONVIF khác bản ghi. Không thể cập nhật từ kết quả này.'
-          : 'Serial ONVIF khớp bản ghi.'} Dữ liệu do camera tự khai báo.</span>
-      </>}
+  const panel = <>
+    <button type="button" disabled={reading} onClick={readIdentity}>
+      {reading?'Đang đọc…':'Đọc serial ONVIF'}
+    </button>
+    {error && <span role="alert">{error} {mismatch
+      ? 'Lần đọc trước sai serial. Cần đọc lại khớp trước khi cập nhật.'
+      : expected && 'Chưa đối chiếu được serial. Hãy kiểm tra nhãn camera.'}</span>}
+    {info && <>
+      <span>{info.model} · Firmware {info.firmware} · Serial {info.serial}</span>
+      <span>{!expected?'Chưa lưu serial để đối chiếu.':mismatch
+        ? 'Serial ONVIF khác bản ghi. Không thể cập nhật từ kết quả này.'
+        : 'Serial ONVIF khớp bản ghi.'} Dữ liệu do camera tự khai báo.</span>
     </>}
+  </>
+  return {panel, blocked:reading || mismatch}
+}
+
+function CameraResult({camera,match,conflict,unchanged,selected,review,choose,saved}) {
+  const autoRead = !!saved?.hardware_id && !conflict
+  const {panel,blocked} = useCameraIdentity(selected,camera.ip,saved?.hardware_id,autoRead)
+  return <>
+    {!conflict && panel}
     {conflict ? <span>Xung đột IP hoặc UUID. Kiểm tra thiết bị trên mạng.</span> :
       unchanged ? <span>{camera.onvif_uuid
         ? 'IP và UUID khớp bản ghi. Chưa xác minh phần cứng.'
@@ -124,7 +130,7 @@ function CameraResult({camera,match,conflict,unchanged,selected,review,choose,sa
       match ? <>
         <span>{saved.name} · {saved.ip!==camera.ip ? 'IP đã thay đổi' :
           saved.onvif_uuid ? 'UUID khác bản ghi đã lưu' : 'Chưa lưu UUID'}</span>
-        <button type="button" disabled={reading || mismatch} onClick={()=>review(Number(match),camera)}>Đối chiếu camera</button>
+        <button type="button" disabled={blocked} onClick={()=>review(Number(match),camera)}>Đối chiếu camera</button>
       </> : <>
         <div>Found on the network — not added yet</div>
         <button type="button" onClick={()=>choose(camera)}>Add this camera</button>
@@ -144,30 +150,31 @@ function NetworkCheck({ip, nic, selectNic, devices, choose, review, current}) {
       const items = await invoke('camera_interfaces')
       setInterfaces(items)
       if (!items.length) setMessage('Không có card IPv4 đang hoạt động. Vẫn có thể lưu IP thủ công.')
-      else if (nic && !items.some(i=>key(i)===nic)) setMessage('Card đã chọn không còn khả dụng. Hãy chọn lại.')
+      else if (nic && !items.some(i=>key(i)===key(nic))) setMessage('Card đã chọn không còn khả dụng. Hãy chọn lại.')
     } catch {
       setInterfaces([])
       setMessage('Không đọc được card mạng. Vẫn có thể lưu IP thủ công.')
     } finally { setLoading(false) }
   }
-  const selected = interfaces.find(i=>key(i)===nic)
+  const selected = nic && interfaces.find(i=>key(i)===key(nic))
   return <details className="network-check" onToggle={e=>{ if (e.currentTarget.open) refresh() }}>
     <summary>Kiểm tra mạng IPv4</summary>
-    <label>Card mạng<select value={selected?nic:''} disabled={loading || !interfaces.length}
-      onChange={e=>{ selectNic(e.target.value); setMessage('') }}>
+    <label>Card mạng<select value={selected?key(selected):''} disabled={loading || !interfaces.length}
+      onChange={e=>{ selectNic(interfaces.find(i=>key(i)===e.target.value) ?? null); setMessage('') }}>
       <option value="">Chọn card mạng…</option>
       {interfaces.map(i=><option key={key(i)} value={key(i)}>{i.name} · {i.ip}/{i.prefix}</option>)}
     </select></label>
     <div role="status">{loading?'Đang đọc card mạng…':message || networkHint(ip,selected) || (selected?'Đã chọn card mạng.':'Chọn card để kiểm tra mạng con.')}</div>
     <button type="button" disabled={loading} onClick={refresh}>Làm mới card mạng</button>
-    {(choose || !!current) && !loading && <Discovery current={current} key={nic} selected={selected} devices={devices} choose={choose} review={review}/>}
+    {(choose || !!current) && !loading && <Discovery current={current} key={selected?key(selected):''} selected={selected} devices={devices} choose={choose} review={review}/>}
   </details>
 }
 
-function ConfirmUpdate({confirm, send, cancel}) {
+function ConfirmUpdate({confirm, send, cancel, nic}) {
   const [serial, setSerial] = useState('')
   const {change, target, version, expected} = confirm
   const onvif = change.op==='confirm_onvif'
+  const identity = useCameraIdentity(nic,change.ip,expected)
   const mismatch = expected && serial.trim()!==expected
   return <>
     {onvif ? <>
@@ -177,7 +184,12 @@ function ConfirmUpdate({confirm, send, cancel}) {
       <p>UUID do thiết bị tự khai báo. Kiểm tra camera trước khi cập nhật.</p>
     </> : <>
       <p>{target ? 'CAM '+target.id : 'Chưa gán CAM'} · Đổi IP từ {change.confirmed_ip} sang {change.ip}?</p>
-      <p>Chưa xác minh danh tính thiết bị tại IP mới. Kiểm tra địa chỉ trước khi lưu.</p>
+      {expected && nic ? <div className="discovery">
+        <span>Kiểm tra {change.ip} qua {nic.name} · {nic.ip}</span>
+        {identity.panel}
+      </div> : <p>Chưa xác minh danh tính thiết bị tại IP mới. {expected
+        ? 'Để đọc serial ONVIF, bấm Hủy rồi chọn card trong Kiểm tra mạng IPv4.'
+        : 'Kiểm tra địa chỉ trước khi lưu.'}</p>}
     </>}
     {expected && <label>Nhập serial trên nhãn camera tại {change.ip}
       <input maxLength={64} value={serial} onChange={e=>setSerial(e.target.value)}/>
@@ -185,7 +197,7 @@ function ConfirmUpdate({confirm, send, cancel}) {
     </label>}
     <footer>
       <button onClick={cancel}>Hủy</button>
-      <button disabled={!!mismatch} onClick={()=>send({...change,checked_serial:serial.trim()},target,version)}>
+      <button disabled={!!mismatch || identity.blocked} onClick={()=>send({...change,checked_serial:serial.trim()},target,version)}>
         {onvif?'Xác nhận cập nhật':'Xác nhận đổi IP'}
       </button>
     </footer>
@@ -296,7 +308,7 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
         </button>
       </footer>
     </fieldset> : confirm?.change ? <fieldset disabled={busy}>
-      <ConfirmUpdate confirm={confirm} send={send} cancel={()=>setConfirm(null)}/>
+      <ConfirmUpdate nic={nic} confirm={confirm} send={send} cancel={()=>setConfirm(null)}/>
     </fieldset> : confirm && <fieldset disabled={busy}>
       {confirm==='delete' ? <p>Xóa {device.ip} và bỏ gán CAM?</p> :
         <p>CAM {confirm.id} · Thay {devices[links[confirm.id]]?.ip ?? (apcr?'APC-R':confirm.name)+' (SIM)'} bằng {device.ip}?</p>}
