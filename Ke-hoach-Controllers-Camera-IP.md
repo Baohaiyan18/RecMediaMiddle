@@ -104,8 +104,10 @@ Lựa chọn thứ 14 do dự án bổ sung để thử giao thức. Chưa xác 
 ### Mốc 4 · P1–P2 · Mở rộng theo model và tích hợp
 
 - [x] **F01.6 · Đọc thông tin theo giao thức.** Trong Controllers → Cameras, mở IP đã lưu, chọn card mạng và bấm **Đọc trạng thái camera**. Đã thêm Canon XC và Panasonic AW CGI, CCAPI, LUMIX CGI, Blackmagic REST, Sony CGI cho hai nhóm Sony, Z CAM và BirdDog. [Bảng F01](./docs/F01-kiem-thu-camera.md) ghi đường thử, thông số và giới hạn từng nhóm.
-- [x] **F01.6 · Đọc vị trí zoom qua VISCA.** Có thể giữ loại camera đã lưu và chọn thủ công UDP 1259 hoặc 52381 theo tài liệu của máy. Thao tác này chỉ đọc zoom. Muốn thử đổi bù sáng, dùng luồng Generic VISCA riêng ở mốc 2.
-- [ ] **F01.6 · Kiểm thử máy thật.** Ưu tiên Canon CR-N và Panasonic AW. Xác minh riêng từng model, phiên bản phần mềm, quyền truy cập và cổng. Chưa có driver riêng cho CX, PTZOptics, OBSBOT, AIDA và Telycam. Chưa tích hợp SDK Sony, đăng nhập hay ghép cặp của hãng.
+- [x] **F01.6 · Đọc vị trí zoom qua VISCA.** Có thể giữ loại camera đã lưu và chọn thủ công UDP 1259 hoặc 52381 theo tài liệu của máy. Đây là truy vấn đầu tiên của driver VISCA. Muốn thử đổi bù sáng, dùng luồng Generic VISCA riêng ở mốc 2.
+- [x] **F01.6 · PTZOptics và Panasonic AW.** Đọc mã model, phiên bản và serial nếu có qua HTTP trên Move 4K / Link 4K. Sau QID và QSV, đọc riêng zoom, focus và iris của AW, hiển thị chế độ iris và lỗi từng trường.
+- [x] **F01.6 · Truy vấn VISCA theo thông số.** Chọn từng mục zoom, focus, iris, WB hoặc mã hãng/model/ROM trên UDP 1259 hoặc 52381, kể cả với Generic VISCA. Đổi mục sẽ xóa kết quả cũ. Không ghi thiết lập.
+- [ ] **F01.6 · Kiểm thử máy thật.** Ưu tiên Canon CR-N và Panasonic AW. Xác minh riêng từng model, phiên bản phần mềm, quyền truy cập và cổng. Chưa có driver riêng cho CX, OBSBOT, AIDA và Telycam. Chưa tích hợp SDK Sony, đăng nhập hay ghép cặp của hãng.
 - [x] Lập [bảng kiểm thử theo model và firmware](./docs/F01-kiem-thu-camera.md) cho 13 nhóm camera, có biên bản F01.5 và tách riêng hai đường điều khiển Blackmagic qua IP trực tiếp và input ATEM.
 - [ ] Điền model, firmware và kết quả thực tế cho kết nối, đọc trạng thái, iris, WB, PTZ, preset, ghi hình và video kèm bằng chứng.
 - [ ] Kiểm tra Camera, Motion, Presets, Joystick, ATEM Link, Automations, Record Center và Live/Multi View theo khả năng từng thiết bị. Kiểm tra luồng video riêng với kết nối điều khiển.
@@ -125,6 +127,13 @@ Khi gán APC-R qua IP, ứng dụng dừng chuyển động gimbal mô phỏng v
 **Nghiệm thu** — Ngắt gimbal khi APC-R vẫn online phải khóa điều khiển chuyển động và giữ kết nối camera. Bỏ gán APC-R không xóa camera cùng CAM.
 
 ## 5. Kiểm thử và bàn giao
+
+### F01.6 · PTZOptics, ống kính Panasonic AW và VISCA · 14/12/2026
+
+- [x] Đóng gói React và NSIS cho Windows x64 MSVC, Middle Control 0.1.0 debug. SHA-256 của EXE chạy test là `812D9B1F0278E84DD9C69C39966671412C6EC3EDBCC20CECB17A331AD24AAA75`.
+- [x] Định dạng Rust và 46/46 test đạt. HTTP trên loopback kiểm tra JSON PTZOptics, các lệnh AW và trường hợp focus lỗi nhưng vẫn đọc được iris. UDP kiểm tra header truy vấn phiên bản, đọc ROM và phản hồi từ chối lệnh.
+- [x] Desktop đạt 69/69 ở lượt toàn bộ. Lượt riêng trên cùng EXE đạt 3/3 gồm ca PTZOptics mới, ca Generic VISCA và ca chọn thông số đã mở rộng. Kiểm tra đổi loại, đổi giao thức, xóa kết quả cũ và từ chối thông số lạ. [Ảnh kết quả VISCA](./docs/camera-visca-probe.png) dùng dữ liệu mô phỏng.
+- [ ] Đối chiếu với máy thật theo [biên bản F01](./docs/F01-kiem-thu-camera.md). Ghi riêng mã ROM và phiên bản firmware trên máy.
 
 ### F01.6 · Đọc trạng thái camera IP · 14/12/2026
 

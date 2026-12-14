@@ -758,6 +758,33 @@ test('Generic VISCA reads, changes and restores backlight, then clears controls 
   assert.equal(await button('Đọc VISCA').count(),0)
 })
 
+test('PTZOptics uses HTTP by default and switching to a VISCA-only camera clears the protocol',async t=>{
+  const {page}=await openDesktop(t)
+  await page.locator('.camera').first().waitFor()
+  await mockDiscovery(page)
+  const dialog=page.locator('.ip-editor')
+  const button=name=>dialog.getByRole('button',{name,exact:true})
+  await page.getByRole('button',{name:'Add by IP…',exact:true}).click()
+  await dialog.getByLabel('IP address').fill('192.0.2.84')
+  const type=dialog.getByLabel('Camera type')
+  await type.selectOption('ptzoptics')
+  await button('Add').click()
+  await dialog.getByText('PTZOptics Move 4K / Link 4K · Chỉ đọc · Chưa gán CAM').waitFor()
+  await dialog.getByText('Kiểm tra mạng IPv4',{exact:true}).click()
+  await dialog.getByRole('combobox',{name:'Card mạng',exact:true}).selectOption('7@192.0.2.1/24')
+  const protocol=dialog.getByLabel('Giao thức kiểm tra')
+  assert.equal(await protocol.inputValue(),'http')
+  assert.equal(await dialog.getByLabel('Thông số VISCA').count(),0)
+  for (const kind of ['obsbot','aida','telycam']) {
+    await type.selectOption(kind)
+    await button('Lưu').click()
+    assert.equal(await protocol.inputValue(),'')
+    assert.ok(await button('Đọc trạng thái camera').isDisabled())
+    await protocol.selectOption('52381')
+    assert.equal(await dialog.getByLabel('Thông số VISCA').inputValue(),'zoom')
+  }
+})
+
 test('Camera probe uses saved camera and selected NIC, clears stale results on error and protocol change',async t=>{
   const {page}=await openDesktop(t)
   await page.locator('.camera').first().waitFor()
@@ -767,9 +794,13 @@ test('Camera probe uses saved camera and selected NIC, clears stale results on e
   await dialog.getByLabel('IP address').fill('192.0.2.84')
   await button('Add').click()
   await dialog.getByText('Canon XC · Chỉ đọc · Chưa gán CAM').waitFor()
-  const rejected=version=>page.evaluate(version=>window.__TAURI_INTERNALS__.invoke('camera_probe',{
-    device:1,version,index:0,ip:'127.0.0.1',prefix:8,viscaPort:null
-  }).catch(String),version)
+  const rejected=(version,inquiry=null)=>page.evaluate(({version,inquiry})=>window.__TAURI_INTERNALS__.invoke('camera_probe',{
+    device:1,version,index:0,ip:'127.0.0.1',prefix:8,viscaPort:inquiry?52381:null,inquiry
+  }).catch(String),{version,inquiry})
+  for (const inquiry of ['zoom','focus','iris','wb','version']) {
+    assert.match(await rejected(1,inquiry),/Chọn lại card/)
+  }
+  assert.match(await rejected(1,'unknown'),/unknown variant/)
   assert.match(await rejected(0),/Camera đã thay đổi/)
   assert.match(await rejected(1),/Chọn lại card/)
   await mockDiscovery(page)
@@ -781,7 +812,7 @@ test('Camera probe uses saved camera and selected NIC, clears stale results on e
       const args=JSON.parse(init.body)
       window.probes.push(args)
       if(window.probes.length===2) return Response.json('Cần xác thực',{headers:{'Tauri-Response':'error'}})
-      return Response.json(args.viscaPort?{values:[['Zoom','0x1234']]}:
+      return Response.json(args.inquiry==='version'?{values:[['Mã hãng','0x0001'],['Mã model','0x051E'],['ROM','0x1010']]}:args.viscaPort?{values:[['Zoom','0x1234']]}:
         {model:'Canon CR-N500',firmware:'1.3.0',values:[['Zoom','7300']]},{headers:{'Tauri-Response':'ok'}})
     }
   })
@@ -804,9 +835,15 @@ test('Camera probe uses saved camera and selected NIC, clears stale results on e
   assert.equal(await dialog.getByText('Zoom · 0x1234').count(),0)
   await read.click()
   await dialog.getByText('Zoom · 0x1234').waitFor()
+  await dialog.getByLabel('Thông số VISCA').selectOption('version')
+  assert.equal(await dialog.getByText('Zoom · 0x1234').count(),0)
+  await read.click()
+  await dialog.getByText('ROM · 0x1010').waitFor()
+  if(process.env.VISCA_PROBE_SCREENSHOT) await dialog.locator('fieldset.network-check').screenshot({path:process.env.VISCA_PROBE_SCREENSHOT})
   await nic.selectOption('')
   assert.equal(await read.count(),0)
-  assert.deepEqual(await page.evaluate(()=>window.probes),[null,null,1259,52381].map(viscaPort=>({
+  assert.deepEqual(await page.evaluate(()=>window.probes),[null,null,1259,52381,52381].map((viscaPort,i)=>({
+    inquiry:i===4?'version':viscaPort?'zoom':null,
     device:1,version:1,index:7,ip:'192.0.2.1',prefix:24,viscaPort
   })))
 })

@@ -248,6 +248,7 @@ const httpDrivers = {
   'sony-legacy':'Sony CGI',
   'z-cam':'Z CAM HTTP',
   birddog:'BirdDog REST',
+  ptzoptics:'PTZOptics Move 4K / Link 4K',
 }
 
 function driverLabel(kind) {
@@ -262,6 +263,7 @@ export function protocolLabel(device) {
 
 function CameraProbe({id,device,version,nic,busy,setBusy}) {
   const driver=httpDrivers[device.kind]
+  const [inquiry,setInquiry]=useState('zoom')
   const [protocol,setProtocol]=useState(driver?'http':'')
   const [report,setReport]=useState(null)
   const [error,setError]=useState('')
@@ -274,7 +276,7 @@ function CameraProbe({id,device,version,nic,busy,setBusy}) {
     setPending(true)
     try {
       setReport(await invoke('camera_probe',{device:id,version,index:nic.index,ip:nic.ip,prefix:nic.prefix,
-        viscaPort:protocol==='http'?null:Number(protocol)}))
+        viscaPort:protocol==='http'?null:Number(protocol),inquiry:protocol==='http'?null:inquiry}))
     } catch(e) { setError(String(e)) }
     finally { setBusy(false); setPending(false) }
   }
@@ -285,10 +287,19 @@ function CameraProbe({id,device,version,nic,busy,setBusy}) {
         <select value={protocol} onChange={e=>{reset(); setProtocol(e.target.value)}}>
           {!driver && <option value="">Chọn theo tài liệu của máy…</option>}
           {driver && <option value="http">{driver} · HTTP {port}</option>}
-          <option value="1259">VISCA không header · UDP 1259 · Zoom</option>
-          <option value="52381">VISCA over IP · UDP 52381 · Zoom</option>
+          <option value="1259">VISCA không header · UDP 1259</option>
+          <option value="52381">VISCA over IP · UDP 52381</option>
         </select>
       </label>
+      {protocol && protocol!=='http' && <label>Thông số VISCA
+        <select value={inquiry} onChange={e=>{reset(); setInquiry(e.target.value)}}>
+          <option value="zoom">Vị trí zoom</option>
+          <option value="focus">Vị trí focus</option>
+          <option value="iris">Vị trí iris</option>
+          <option value="wb">Mã cân bằng trắng (WB)</option>
+          <option value="version">Mã hãng, model và ROM</option>
+        </select>
+      </label>}
       <button type="button" disabled={!protocol} onClick={read}>Đọc trạng thái camera</button>
       {error && <div role="alert">{error}</div>}
       <div role="status" style={{overflowWrap:'anywhere'}}>{pending?'Đang kết nối…':report && <>
@@ -419,8 +430,8 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
         </footer>
       </fieldset>
     </form>
-    {device && !apcr && kind!=='visca_ip' && !dirty && !confirm &&
-      <CameraProbe key={version+'@'+nic?.index+'@'+nic?.ip+'/'+nic?.prefix} id={id} device={device} version={version} nic={nic} busy={busy} setBusy={setBusy}/>}
+    {device && !apcr && !dirty && !confirm &&
+      <CameraProbe key={id+'@'+version+'@'+nic?.index+'@'+nic?.ip+'/'+nic?.prefix} id={id} device={device} version={version} nic={nic} busy={busy} setBusy={setBusy}/>}
     {device?.kind==='visca_ip' && !dirty && !confirm &&
       <ViscaControl key={version+'@'+nic?.index+'@'+nic?.ip+'/'+nic?.prefix} id={id} version={version} nic={nic} busy={busy} setBusy={setBusy}/>}
     {device && !confirm && <fieldset disabled={busy || dirty}>

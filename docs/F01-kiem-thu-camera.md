@@ -20,7 +20,7 @@ Mỗi tổ hợp model, firmware và đường điều khiển có một dòng r
 | sony | — | — | Sony CGI · HTTP 80 nếu máy hỗ trợ | — | — | — | — | — | — | — | — | — |
 | sony-legacy | — | — | Sony CGI · HTTP 80 nếu máy hỗ trợ | — | — | — | — | — | — | — | — | — |
 | z-cam | — | — | HTTP 80 · thử /info | — | — | — | — | — | — | — | — | — |
-| ptzoptics | — | — | Chọn VISCA nếu máy hỗ trợ | — | — | — | — | — | — | — | — | — |
+| ptzoptics | — | — | Move 4K / Link 4K · HTTP 80 hoặc VISCA | — | — | — | — | — | — | — | — | — |
 | obsbot | — | — | Chọn VISCA nếu máy hỗ trợ | — | — | — | — | — | — | — | — | — |
 | birddog | — | — | REST · HTTP 8080 | — | — | — | — | — | — | — | — | — |
 | aida | — | — | Chọn VISCA nếu máy hỗ trợ | — | — | — | — | — | — | — | — | — |
@@ -37,14 +37,17 @@ Mỗi tổ hợp model, firmware và đường điều khiển có một dòng r
 | Đường thử | Trường cần đối chiếu và giới hạn |
 |---|---|
 | [Canon XC](https://output.nl/u/images/canon-xc-control-protocol-specifications-005.pdf#page=60) | Một lần đọc info.cgi cho nhóm s và c. Đối chiếu model, firmware và các giá trị phơi sáng, khẩu độ, WB, pan, tilt, zoom có trong phản hồi. Giữ đơn vị gốc. |
-| [Panasonic AW](https://eww.pass.panasonic.co.jp/pro-av/support/content/guide/DEF/UE4/AW-UE4_InterfaceSpecification_V1.00J.pdf#page=30) | QID đọc model AW, tiếp theo QSV đọc phiên bản phần mềm. Ghi rõ thành phần mà model đó báo qua QSV. |
+| [Panasonic AW](https://eww.pass.panasonic.co.jp/pro-av/support/content/guide/DEF/UE4/AW-UE4_InterfaceSpecification_V1.00J.pdf#page=30) | QID đọc model AW, tiếp theo QSV đọc phiên bản phần mềm. Ghi rõ thành phần mà model đó báo qua QSV. Đối chiếu [vị trí ống kính AW-UE150A](https://eww.pass.panasonic.co.jp/pro-av/support/content/guide/DEF/UE150A/AW-UE150A_InterfaceSpecification_E.pdf#page=44) qua #GZ, #GF và #GI. Thử tắt nguồn camera ở chế độ chờ và kiểm tra phản hồi --- nếu có. Nếu một truy vấn vị trí lỗi, hai vị trí khác vẫn được đọc. |
 | [Canon CCAPI](https://github.com/horshack-dpreview/Canomate/blob/master/canomate.py) | deviceinformation v100 trả về tên sản phẩm, firmware và serial nếu có. |
 | [LUMIX](https://github.com/bitfocus/companion-module-requests/issues/402) | getstate cần trả về chế độ. Kiểm tra thêm pin, ghi hình và version nếu có. Chưa ghép cặp LUMIX Tether. |
 | [Blackmagic](https://documents.blackmagicdesign.com/DeveloperManuals/RESTAPIforBlackmagicCameras.pdf#page=22) | Đọc sản phẩm và phiên bản, sau đó đọc WB. Nếu bước hai lỗi, giữ kết quả bước một và ghi WB chưa đọc được. Kiểm thử ATEM độc lập. |
 | [Sony CGI](https://pro.sony/s3/2018/01/31105634/RCTG001_CGI-Commands_1.0.0.pdf#page=69) | inquiry.cgi với inq=system. Chỉ thử máy hỗ trợ CGI này. Chưa tích hợp Sony SDK hoặc xác nhận FX9, Alpha, FR7. |
 | [Z CAM](https://github.com/imaginevision/Z-Camera-Doc/blob/master/E1/http.md) | /info đọc model và sw theo định dạng E1. Cần xác minh riêng trên E2. |
 | [BirdDog](https://birddog.tv/AV/API/) | /about trả về hostname, firmware và serial nếu có. Ghi model từ nhãn, không dùng hostname làm model. |
-| [VISCA](https://docs.ptzoptics.com/docs/cameras/networking/) | Chọn thủ công UDP 1259 không header hoặc UDP 52381 có header. Đọc vị trí zoom dạng hex, hạn 1,5 giây. Chưa có driver riêng cho PTZOptics, OBSBOT, AIDA và Telycam. Không suy ra giao thức từ hãng. |
+| [PTZOptics Move 4K / Link 4K](https://docs.ptzoptics.com/resources/http-api/query/get-device-config) | get_device_conf trả về device_model, versioninfo và serial_num nếu có. So sánh cả phiên bản SOC và ARM. Ghi tên thương mại riêng nếu mã model khác nhãn máy. |
+| [VISCA](https://docs.ptzoptics.com/docs/cameras/networking/) | Chọn thủ công UDP 1259 không header hoặc UDP 52381 có header. Mỗi lần bấm gửi một [truy vấn](https://docs.ptzoptics.com/resources/visca-api/inquiries/), hạn 1,5 giây. Lần lượt chọn zoom, focus, iris, WB và mã hãng/model/ROM. Ghi mã hex gốc, không suy ra f-stop, Kelvin hay phiên bản firmware từ mã ROM. |
+
+Với [AIDA PTZ4K-NDI](https://aidaimaging.com/wp-content/uploads/2024/09/PTZ4K-NDI-Operations-Manual.pdf#page=34) và [Telycam TLC-300-IP-12-4K](https://telycam.ru/wp-content/uploads/2024/11/tlc-300-ip-12-4k-manual_1.pdf#page=30), đối chiếu cấu hình UDP 52381 và header trước khi thử. Với [OBSBOT Tail](https://www.obsbot.com/news/june-update-2026), kiểm tra quyền điều khiển và cổng trên máy trước khi chọn VISCA. Ghi riêng từng lệnh bị từ chối hoặc hết hạn. Không áp kết quả cho cả hãng.
 
 Các tham chiếu trên dùng để thiết kế thử nghiệm. Phiên bản trả về do thiết bị tự khai báo. Tính năng này không cài hoặc cập nhật firmware.
 
