@@ -1,6 +1,6 @@
 # Kế hoạch triển khai Controllers và thêm camera bằng IP
 
-**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · F02.1 đã lưu và gán APC-R · Mốc 2 chờ kiểm thử thiết bị · Mốc 3 đã có chọn card mạng, tìm camera ONVIF, đối chiếu UUID khi tìm lại và xác nhận đổi IP thủ công
+**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · F02.1 đã lưu và gán APC-R · Mốc 2 chờ kiểm thử thiết bị · Mốc 3 đã có chọn card mạng, tìm camera ONVIF, kiểm tra lại ONVIF từ camera đã lưu và xác nhận đổi IP thủ công
 
 Tài liệu này chi tiết hóa [F01 và F02 trong kế hoạch tổng](./Ke-hoach-trien-khai-Middle-Control-Windows.md#L295) theo ba ảnh giao diện Middle Control 4.2.0 do người dùng cung cấp.
 
@@ -84,6 +84,7 @@ Giữ thứ tự 13 lựa chọn nhìn thấy trong ảnh. Mã loại lưu trong
 - [ ] Xác minh phát hiện trên LAN với từng model và firmware thật. Phiên bản này chỉ nhận phản hồi có kiểu `NetworkVideoTransmitter` theo [tài liệu ONVIF](https://www.onvif.org/wp-content/uploads/2026/01/ONVIF_Device_Feature_Discovery_Specification_25.06.pdf#page=51). Thiết bị chỉ khai báo `tds:Device` có thể không xuất hiện.
 - [x] Khi sửa IP thủ công của camera hoặc APC-R đang gán CAM, [hiển thị CAM, IP cũ và IP mới](./docs/camera-ip-confirm.png). Hủy giữ nguyên dữ liệu đã lưu. Rust từ chối đổi IP nếu thiếu xác nhận, sai IP cũ hoặc phiên bản danh sách đã thay đổi.
 - [x] **F01.7–8 · Đối chiếu UUID ONVIF khi tìm lại.** Khi chọn **Add this camera**, lưu UUID hợp lệ từ `EndpointReference` cùng IP nguồn. Nếu cùng UUID chuyển sang IP mới hoặc IP đã lưu trả về UUID khác, chọn **Đối chiếu camera** để [xem thông tin cũ và mới](./docs/camera-onvif-uuid.png). Chỉ cập nhật sau khi xác nhận. Giữ nguyên CAM, tăng phiên khi thay IP hoặc UUID. Có thể bổ sung UUID cho camera đã nhập tay tại cùng IP.
+- [x] **F01.7–8 · Kiểm tra lại camera đã lưu.** Mở IP trong **Controllers → Cameras → Kiểm tra mạng IPv4**, chọn card rồi bấm [Kiểm tra lại ONVIF](./docs/camera-onvif-recheck.png). Chỉ hiển thị kết quả liên quan đến IP hoặc UUID đã lưu. Có thể bổ sung UUID hoặc xác nhận đổi IP từ đây. Khi IP cũ vẫn trả lời và UUID xuất hiện ở IP mới, ứng dụng báo xung đột và chặn cập nhật từ kết quả tìm kiếm. Nếu không có phản hồi phù hợp, giữ nguyên bản ghi và CAM.
 - [ ] Đối chiếu danh tính phần cứng khi phát hiện thiết bị hoặc kết nối lại. Nếu IP đổi hoặc trỏ sang thiết bị khác, yêu cầu xác nhận trước khi chuyển liên kết CAM. Không tự hợp nhất hai camera chỉ vì trùng model.
 
 **Nghiệm thu** — Quét hai lần và thêm thủ công cùng một camera chỉ tạo một bản ghi. Camera chưa thêm không chiếm CAM. Khởi động lại vẫn giữ camera đã lưu dù thiết bị đang tắt.
@@ -91,7 +92,8 @@ Giữ thứ tự 13 lựa chọn nhìn thấy trong ảnh. Mã loại lưu trong
 ### Mốc 4 · P1–P2 · Mở rộng theo model và tích hợp
 
 - [ ] **F01.6** Ưu tiên Canon CR-N và Panasonic AW nếu có máy thử. Với các nhóm còn lại, xếp thứ tự theo thiết bị đang dùng, tài liệu API, điều kiện xác thực và khả năng kiểm thử.
-- [ ] Lập bảng theo model và firmware cho kết nối, đọc trạng thái, iris, WB, PTZ, preset, ghi hình và video. Phân biệt kết nối Blackmagic trực tiếp qua IP với đường điều khiển qua input ATEM.
+- [x] Lập [bảng kiểm thử theo model và firmware](./docs/F01-kiem-thu-camera.md) cho 13 nhóm camera, có biên bản F01.5 và tách riêng hai đường điều khiển Blackmagic qua IP trực tiếp và input ATEM.
+- [ ] Điền model, firmware và kết quả thực tế cho kết nối, đọc trạng thái, iris, WB, PTZ, preset, ghi hình và video kèm bằng chứng.
 - [ ] Kiểm tra Camera, Motion, Presets, Joystick, ATEM Link, Automations, Record Center và Live/Multi View theo khả năng từng thiết bị. Kiểm tra luồng video riêng với kết nối điều khiển.
 
 **Nghiệm thu** — Mỗi tính năng được bật có kết quả thử đúng model. Khi đổi CAM trong lúc chờ lệnh, phản hồi cũ không làm thay đổi camera mới.
@@ -110,12 +112,19 @@ Khi gán APC-R qua IP, ứng dụng dừng chuyển động gimbal mô phỏng v
 
 ## 5. Kiểm thử và bàn giao
 
+### F01.7–8 · Kiểm tra lại camera đã lưu · 14/12/2026
+
+- [x] Build React, kiểm tra định dạng Rust và đóng gói NSIS thành công trên Windows x64, Middle Control 0.1.0 debug, Rust MSVC. SHA-256 của EXE chạy test là `7BC7C8AAE58AD644637B5F8B437570000BA9D98E31F574C37E7FF3538F50E9CF`.
+- [x] Rust đạt 30/30. Khi một IP trả về nhiều UUID hoặc có cả phản hồi thiếu UUID và phản hồi có UUID, đánh dấu xung đột trên IP đó và các IP có cùng UUID.
+- [x] Desktop đạt 62/62. WebView2 mô phỏng card mạng và phản hồi ONVIF, dùng Rust để lưu dữ liệu. Thử bổ sung UUID, so khớp, thiếu UUID, xung đột tại IP mới, IP cũ vẫn trả lời và xác nhận đổi IP. Sau khi không nhận được phản hồi, mở lại ứng dụng vẫn thấy IP mới, UUID và CAM 3.
+- [ ] Chờ kiểm tra LAN và danh tính phần cứng trên máy thật theo [biên bản F01](./docs/F01-kiem-thu-camera.md).
+
 ### F01.7–8 · Đối chiếu UUID ONVIF · 14/12/2026
 
 - [x] Build React, kiểm tra định dạng Rust và đóng gói NSIS thành công trên Windows x64, Middle Control 0.1.0 debug, Rust MSVC. SHA-256 của EXE chạy test là `6C8D494AFBB5084615EF38ED4FEF69AEB89D0B215360589416BD7A8DE48B0C75`.
 - [x] Rust đạt 29/29. Kiểm tra UUID thuộc đúng phản hồi video, từ chối UUID trùng hoặc sai, IP cũ sai và phiên bản cũ. Kiểm tra giữ CAM 3 qua hai lần cập nhật và đọc lại cấu hình. Đổi IP thủ công sẽ xóa UUID cũ.
 - [x] Desktop đạt 61/61 trên bản cuối. WebView2 dùng phản hồi ONVIF mô phỏng và lưu qua Rust. Đã thử xung đột UUID trên hai IP, hủy rồi xác nhận đổi IP, thay UUID tại cùng IP và giữ CAM 3. Lượt đầu đạt 60/61. Đã sửa test UI-06 để chờ nút Enquiry bật sau khi nối lại CAM rồi mới nhấn Enter.
-- [ ] Chờ đối chiếu trên LAN thật. UUID do thiết bị tự khai báo, chưa xác minh danh tính phần cứng. Nếu thiếu UUID hợp lệ hoặc có nhiều UUID khác nhau tại cùng IP, chỉ dùng IP. Khi nhiều IP cùng khai báo một UUID, giao diện báo xung đột và không đề xuất cập nhật.
+- [ ] Chờ đối chiếu trên LAN thật. UUID do thiết bị tự khai báo, chưa xác minh danh tính phần cứng. Ở bản đầu, nếu thiếu UUID hợp lệ hoặc có nhiều UUID khác nhau tại cùng IP, chỉ dùng IP. Bản kiểm tra lại ở trên đã tách riêng trường hợp xung đột. Khi nhiều IP cùng khai báo một UUID, giao diện báo xung đột và không đề xuất cập nhật.
 
 ### F01.7–8 · Tìm camera ONVIF · 14/12/2026
 

@@ -1,5 +1,5 @@
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     io,
     net::{Ipv4Addr, SocketAddrV4, UdpSocket},
     time::{Duration, Instant},
@@ -14,6 +14,7 @@ const VIDEO: &str = "http://www.onvif.org/ver10/network/wsdl";
 pub struct FoundCamera {
     ip: Ipv4Addr,
     onvif_uuid: Option<String>,
+    conflicting_uuids: Vec<String>,
 }
 
 #[tauri::command]
@@ -54,7 +55,7 @@ fn scan(ip: Ipv4Addr, target: SocketAddrV4, timeout: Duration) -> io::Result<Vec
     );
     socket.send_to(probe.as_bytes(), target)?;
     let deadline = Instant::now() + timeout;
-    let mut found = BTreeMap::new();
+    let mut found = BTreeMap::<_, BTreeSet<_>>::new();
     let mut buffer = vec![0; 65535];
     while let Some(left) = deadline.checked_duration_since(Instant::now()) {
         socket.set_read_timeout(Some(left.max(Duration::from_millis(1))))?;
@@ -66,14 +67,7 @@ fn scan(ip: Ipv4Addr, target: SocketAddrV4, timeout: Duration) -> io::Result<Vec
                         continue;
                     }
                     for endpoint in probe_matches(&buffer[..len], &id) {
-                        found
-                            .entry(peer)
-                            .and_modify(|previous| {
-                                if *previous != endpoint {
-                                    *previous = None;
-                                }
-                            })
-                            .or_insert(endpoint);
+                        found.entry(peer).or_default().insert(endpoint);
                     }
                 }
             }
@@ -88,10 +82,35 @@ fn scan(ip: Ipv4Addr, target: SocketAddrV4, timeout: Duration) -> io::Result<Vec
             Err(e) => return Err(e),
         }
     }
-    Ok(found
-        .into_iter()
-        .map(|(ip, onvif_uuid)| FoundCamera { ip, onvif_uuid })
-        .collect())
+    Ok(summarize(found))
+}
+
+fn summarize(found: BTreeMap<Ipv4Addr, BTreeSet<Option<String>>>) -> Vec<FoundCamera> {
+    // Keep all UUIDs until we have checked for conflicts across IPs.
+    let mut counts = BTreeMap::new();
+    for uuid in found.values().flat_map(|ids| ids.iter().flatten()) {
+        *counts.entry(uuid).or_insert(0) += 1;
+    }
+    found
+        .iter()
+        .map(|(&ip, ids)| {
+            let conflict = ids.len() > 1 || ids.iter().flatten().any(|id| counts[id] > 1);
+            let onvif_uuid = if conflict {
+                None
+            } else {
+                ids.first().cloned().flatten()
+            };
+            FoundCamera {
+                ip,
+                onvif_uuid,
+                conflicting_uuids: if conflict {
+                    ids.iter().flatten().cloned().collect()
+                } else {
+                    vec![]
+                },
+            }
+        })
+        .collect()
 }
 
 fn probe_matches(bytes: &[u8], id: &str) -> Vec<Option<String>> {
@@ -166,6 +185,24 @@ mod tests {
         );
         let other = xml.replace("<d:Types>", "</d:ProbeMatch><d:ProbeMatch><d:Types>");
         assert_eq!(probe_matches(other.as_bytes(), "uuid:1"), [None]);
+    }
+
+    #[test]
+    fn ambiguous_addresses_also_block_other_ips_sharing_their_uuids() {
+        let ip = |n| Ipv4Addr::new(192, 0, 2, n);
+        let a = Some(uuid::Uuid::new_v4().to_string());
+        let b = Some(uuid::Uuid::new_v4().to_string());
+        let results = summarize(BTreeMap::from([
+            (ip(1), BTreeSet::from([a.clone(), b.clone()])),
+            (ip(2), BTreeSet::from([a])),
+            (ip(3), BTreeSet::from([b, None])),
+            (ip(4), BTreeSet::from([None])),
+        ]));
+        assert!(results[..3]
+            .iter()
+            .all(|r| !r.conflicting_uuids.is_empty() && r.onvif_uuid.is_none()));
+        assert_eq!(results[0].conflicting_uuids.len(), 2);
+        assert!(results[3].conflicting_uuids.is_empty());
     }
 
     fn reply(id: &str) -> String {

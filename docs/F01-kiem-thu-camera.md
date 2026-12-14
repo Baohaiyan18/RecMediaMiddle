@@ -1,0 +1,57 @@
+# F01 · Kiểm thử camera theo model và firmware
+
+Chưa có kết quả từ thiết bị thật. Các dòng dưới đây dành cho lần thử đầu tiên. Ưu tiên máy VISCA có sẵn cho F01.5, tiếp theo là Canon CR-N và Panasonic AW khi có máy. Mã nhóm lấy từ [danh mục camera](../desktop/src/camera-types.json). Dòng F01.5 là ca kiểm thử, không thêm loại camera vào ứng dụng.
+
+## Bảng kết quả
+
+Mỗi tổ hợp model, firmware và đường điều khiển có một dòng riêng. Khi có máy, điền model cụ thể và phiên bản đọc trên máy, thay đường điều khiển bằng giao thức thực tế và liên kết tới biên bản. Giữ lại dòng cũ khi đổi firmware.
+
+**—** chưa thử · **Đạt** có bằng chứng đúng model và firmware · **Lỗi** có bước tái hiện · **Không hỗ trợ** có tài liệu hoặc phản hồi xác nhận. Chỉ bật thao tác đã thử đạt. Ghi riêng kết quả video kể cả khi điều khiển được camera.
+
+| Nhóm | Model | Firmware | Đường điều khiển | Kết nối | Đọc trạng thái | Iris | WB | PTZ | Preset | Ghi hình | Video | Biên bản |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Máy thử F01.5 | — | — | VISCA qua IP | — | — | — | — | — | — | — | — | — |
+| canon | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
+| canon-eos-r | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
+| panasonic-aw-cx | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
+| lumix | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
+| blackmagic | — | — | IP trực tiếp | — | — | — | — | — | — | — | — | — |
+| blackmagic | — | — | Qua input ATEM | — | — | — | — | — | — | — | — | — |
+| sony | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
+| sony-legacy | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
+| z-cam | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
+| ptzoptics | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
+| obsbot | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
+| birddog | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
+| aida | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
+| telycam | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
+
+## Biên bản cho một lần thử
+
+| Thông tin cần ghi | Giá trị |
+|---|---|
+| Ngày, người thử, phiên bản ứng dụng và SHA-256 của EXE | |
+| Hãng, model, firmware, mã nhận dạng đối chiếu trên máy | |
+| CAM, IP nguồn, UUID ONVIF nếu có | |
+| Card mạng, IPv4 và tiền tố | |
+| Giao thức, cổng, cách xác thực, tài liệu API | |
+| Nếu qua ATEM, ghi model, firmware và số input của switcher | |
+| Nguồn video, định dạng và kết quả kiểm tra độc lập | |
+| Ảnh hoặc log đã loại bỏ thông tin đăng nhập | |
+
+### Kiểm tra phát hiện và kết nối lại
+
+1. Chọn card trong **Kiểm tra mạng IPv4**. Tìm hai lần, lưu một lần và thử nhập trùng IP. Ghi thời gian phản hồi, IP nguồn và UUID. Kiểm tra chỉ có một bản ghi.
+2. Gán CAM, tắt camera rồi chọn **Kiểm tra lại ONVIF**. Mở lại ứng dụng và kiểm tra IP, UUID cùng CAM vẫn còn. Ghi nhận riêng việc không nhận được phản hồi và trạng thái kết nối điều khiển.
+3. Bật lại camera. Khi IP thay đổi, đối chiếu trên máy, thử hủy rồi xác nhận. Nếu IP cũ đã được dùng lại hoặc có UUID trùng, lưu bằng chứng xung đột. Không suy ra danh tính từ model hoặc UUID tự khai báo.
+
+### Kiểm tra điều khiển
+
+Chỉ thử khi đã xác minh đúng thiết bị, giao thức và phạm vi giá trị. Ghi số đọc từ camera ở mỗi bước. Nếu không đọc lại được, đánh dấu bước đó chưa đạt.
+
+| Thông số và đơn vị | Giới hạn | Trước thử | Giá trị gửi | Đọc lại | Đọc sau khôi phục | Bằng chứng |
+|---|---|---|---|---|---|---|
+| | | | | | | |
+
+- Với PTZ, kiểm tra dừng khi nhả cần và đổi CAM. Khi mất mạng rồi kết nối lại, kiểm tra lệnh cũ không phát lại và phản hồi muộn không đổi CAM mới.
+- Ghi kết quả tương ứng trên Camera, Motion, Presets, Joystick, ATEM Link, Automations, Record Center và Live/Multi View. Phân biệt lệnh gửi qua ATEM và lệnh gửi trực tiếp tới IP camera.

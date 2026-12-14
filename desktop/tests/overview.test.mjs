@@ -298,9 +298,7 @@ test('All 13 camera types retain their labels after restart and reject a duplica
   }
 })
 
-test('ONVIF search checks IP and UUID before updating the assigned camera', async t=>{
-  const {page} = await openDesktop(t,undefined,undefined,false)
-  await page.locator('.camera').first().waitFor()
+async function mockDiscovery(page){
   // Stub only network IPC. Saving, reopening and duplicate checks use the real registry.
   await page.evaluate(()=>{
     const original = window.fetch.bind(window)
@@ -316,6 +314,12 @@ test('ONVIF search checks IP and UUID before updating the assigned camera', asyn
       return original(url,init)
     }
   })
+}
+
+test('ONVIF search checks IP and UUID before updating the assigned camera', async t=>{
+  const {page} = await openDesktop(t,undefined,undefined,false)
+  await page.locator('.camera').first().waitFor()
+  await mockDiscovery(page)
   const dialog = page.locator('.ip-editor')
   const search = dialog.getByText('Tìm camera ONVIF',{exact:true})
   const choose = dialog.getByText('Add this camera',{exact:true})
@@ -377,4 +381,64 @@ test('ONVIF search checks IP and UUID before updating the assigned camera', asyn
   await dialog.getByText('Xác nhận cập nhật').click()
   await dialog.getByText(/UUID ONVIF · bbbb/).waitFor()
   assert.equal(await dialog.getByLabel('Gán CAM').inputValue(),'3')
+})
+
+test('Saved camera recheck isolates results and retains CAM after silence and restart', async t=>{
+  const {page,child,configDir} = await openDesktop(t,undefined,undefined,false)
+  await page.locator('.camera').first().waitFor()
+  await mockDiscovery(page)
+  const dialog = page.locator('.ip-editor')
+  const network = dialog.getByText('Kiểm tra mạng IPv4')
+  const check = dialog.getByText('Kiểm tra lại ONVIF',{exact:true})
+  const review = dialog.getByText('Đối chiếu camera',{exact:true})
+  const ip = '192.0.2.84'
+  const uuid = 'aabbccdd-1234-4123-8111-123456789abc'
+  const moved = {ip:'192.0.2.85',onvif_uuid:uuid}
+  async function scan(results){
+    await page.evaluate(data=>{ window.testResults=data },results)
+    await check.click()
+  }
+  await page.getByRole('button',{name:'Add by IP…',exact:true}).click()
+  await dialog.getByLabel('IP address').fill(ip)
+  await dialog.getByRole('button',{name:'Add',exact:true}).click()
+  await dialog.getByLabel('Gán CAM').selectOption('3')
+  await dialog.getByText('Thay camera',{exact:true}).click()
+  await dialog.getByText('Chưa hỗ trợ giao thức · CAM 3').waitFor()
+  await network.click()
+  await dialog.getByLabel('Card mạng').selectOption('7@192.0.2.1/24')
+  await scan([{ip,onvif_uuid:uuid}])
+  await review.click()
+  await dialog.getByText('Xác nhận cập nhật').click()
+  await dialog.getByText(/UUID ONVIF · aabb/).waitFor()
+  await network.click()
+  await scan([{ip,onvif_uuid:uuid}])
+  await dialog.getByText(/IP và UUID khớp/).waitFor()
+  await scan([{ip,onvif_uuid:null}])
+  await dialog.getByText(/thiếu UUID hợp lệ/).waitFor()
+  await scan([{ip:'192.0.2.89',onvif_uuid:null,conflicting_uuids:[uuid]}])
+  await dialog.getByText(/Xung đột IP/).waitFor()
+  assert.equal(await review.count(),0)
+  await scan([{ip,onvif_uuid:'bbbbccdd-1234-4123-8111-123456789abc'},moved])
+  await dialog.getByText(/Xung đột IP/).nth(1).waitFor()
+  assert.equal(await review.count(),0)
+  await scan([moved])
+  await dialog.getByText(/IP đã thay đổi/).waitFor()
+  if (process.env.RECHECK_SCREENSHOT) await dialog.locator('.network-check').screenshot({path:process.env.RECHECK_SCREENSHOT})
+  await review.click()
+  await dialog.getByText('Xác nhận cập nhật').click()
+  await dialog.getByRole('heading',{name:/192.0.2.85/}).waitFor()
+  assert.equal(await dialog.getByLabel('IP address').inputValue(),moved.ip)
+  await network.click()
+  await scan([{ip:'192.0.2.90',onvif_uuid:null}])
+  await dialog.getByText(/Không nhận được phản hồi khớp/).waitFor()
+  assert.equal(await dialog.getByText('Add this camera').count(),0)
+  await scan([])
+  await dialog.getByText(/Không nhận được phản hồi khớp/).waitFor()
+  const exited = new Promise(resolve=>child.once('exit',resolve))
+  child.kill()
+  await exited
+  const {page:reopened} = await openDesktop(t,configDir,undefined,false)
+  await reopened.locator('nav').getByText(moved.ip).click()
+  await reopened.getByText('UUID ONVIF · '+uuid).waitFor()
+  assert.equal(await reopened.getByLabel('Gán CAM').inputValue(),'3')
 })

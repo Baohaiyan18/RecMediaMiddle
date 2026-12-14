@@ -30,12 +30,12 @@ export default function Cameras({ studio }) {
   </>
 }
 
-function Discovery({selected, devices, choose, review}) {
+function Discovery({selected, devices, choose, review, current}) {
   const [results, setResults] = useState(null)
   const [searching, setSearching] = useState(false)
   const [error, setError] = useState('')
   async function search() {
-    choose(null)
+    choose?.(null)
     setSearching(true)
     setResults(null)
     setError('')
@@ -47,25 +47,37 @@ function Discovery({selected, devices, choose, review}) {
     } finally { setSearching(false) }
   }
   const saved = Object.keys(devices)
+  const device = devices[current]
   const pending = results?.map(camera=>{
-    const {ip,onvif_uuid} = camera
+    const {ip,onvif_uuid,conflicting_uuids=[]} = camera
     const byIp = saved.find(k=>devices[k].ip===ip)
     const byUuid = onvif_uuid && saved.find(k=>devices[k].onvif_uuid===onvif_uuid)
-    const conflict = (byIp && byUuid && byIp!==byUuid) || devices[byIp]?.kind==='apcr'
+    if (device && Number(byIp)!==current && Number(byUuid)!==current && !conflicting_uuids.includes(device.onvif_uuid)) return null
+    const match = byUuid || byIp
+    const old = devices[match]
+    const conflict = conflicting_uuids.length>0 || (byIp && byUuid && byIp!==byUuid) || devices[byIp]?.kind==='apcr'
       || (onvif_uuid && results.some(other=>other.ip!==ip && other.onvif_uuid===onvif_uuid))
-    if (!conflict && byIp && (!onvif_uuid || byIp===byUuid)) return null
-    return {camera,match:byUuid || byIp,conflict}
+      || (old && results.some(other=>other.ip!==ip && (other.ip===old.ip ||
+        (old.onvif_uuid && (other.onvif_uuid===old.onvif_uuid || other.conflicting_uuids?.includes(old.onvif_uuid))))))
+    const unchanged = byIp && (!onvif_uuid || byIp===byUuid)
+    if (!device && !conflict && unchanged) return null
+    return {camera,match,conflict,unchanged}
   }).filter(Boolean)
   return <div className="discovery" aria-live="polite">
     <button type="button" disabled={!selected || searching} onClick={search}>
-      {searching?'Đang tìm…':'Tìm camera ONVIF'}
+      {searching?'Đang tìm…':device?'Kiểm tra lại ONVIF':'Tìm camera ONVIF'}
     </button>
     {error}
-    {pending?.length===0 && 'Không tìm thấy camera mới. Có thể nhập IP thủ công.'}
-    {pending?.map(({camera,match,conflict})=><div key={camera.ip}>
+    {pending?.length===0 && (device
+      ? 'Không nhận được phản hồi khớp IP hoặc UUID trong 3 giây. Bản ghi vẫn được giữ.'
+      : 'Không tìm thấy camera mới. Có thể nhập IP thủ công.')}
+    {pending?.map(({camera,match,conflict,unchanged})=><div key={camera.ip}>
       <strong>🔍 {camera.ip}</strong>
       {camera.onvif_uuid && <span>UUID · {camera.onvif_uuid}</span>}
       {conflict ? <span>Xung đột IP hoặc UUID. Kiểm tra thiết bị trên mạng.</span> :
+        unchanged ? <span>{camera.onvif_uuid
+          ? 'IP và UUID khớp bản ghi. Chưa xác minh phần cứng.'
+          : 'IP khớp nhưng thiếu UUID hợp lệ. Chưa xác minh danh tính.'}</span> :
         match ? <>
           <span>{devices[match].name} · {devices[match].ip!==camera.ip ? 'IP đã thay đổi' :
             devices[match].onvif_uuid ? 'UUID khác bản ghi đã lưu' : 'Chưa lưu UUID'}</span>
@@ -78,7 +90,7 @@ function Discovery({selected, devices, choose, review}) {
   </div>
 }
 
-function NetworkCheck({ip, nic, selectNic, devices, choose, review}) {
+function NetworkCheck({ip, nic, selectNic, devices, choose, review, current}) {
   const [interfaces, setInterfaces] = useState([])
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
@@ -106,7 +118,7 @@ function NetworkCheck({ip, nic, selectNic, devices, choose, review}) {
     </select></label>
     <div role="status">{loading?'Đang đọc card mạng…':message || networkHint(ip,selected) || (selected?'Đã chọn card mạng.':'Chọn card để kiểm tra mạng con.')}</div>
     <button type="button" disabled={loading} onClick={refresh}>Làm mới card mạng</button>
-    {choose && !loading && <Discovery key={nic} selected={selected} devices={devices} choose={choose} review={review}/>}
+    {(choose || !!current) && !loading && <Discovery current={current} key={nic} selected={selected} devices={devices} choose={choose} review={review}/>}
   </details>
 }
 
@@ -133,6 +145,7 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
     try {
       await invoke('lab_action', { id:target.id, session:target.session, action:{ type:'devices', version:expectedVersion, change } })
       if (!id) open(change.device ?? version+1)
+      else if (change.op==='confirm_onvif') setIp(change.ip)
       else if (change.op==='remove') open(null)
       setConfirm(null)
     } catch (e) { setConfirm(null); setError(String(e)) }
@@ -163,7 +176,7 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
           onChange={e=>{ setPicked(null); setIp(e.target.value); setError('') }}/></label>
         {duplicate && <button type="button" onClick={()=>open(Number(duplicate))}>IP đã tồn tại · Mở {devices[duplicate].name}</button>}
         {error && <div role="alert">{error}</div>}
-        <NetworkCheck ip={ip} nic={nic} selectNic={selectNic} devices={devices}
+        <NetworkCheck key={device ? device.ip+'@'+device.onvif_uuid : 'new'} current={!apcr && !dirty ? id : 0} ip={ip} nic={nic} selectNic={selectNic} devices={devices}
           choose={!apcr && !id ? camera=>{
             if (camera) setIp(camera.ip)
             else if (picked) setIp('')
