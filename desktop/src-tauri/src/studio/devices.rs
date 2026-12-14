@@ -62,6 +62,19 @@ impl Device {
 }
 
 impl Registry {
+    pub fn camera_target(
+        &self,
+        id: u64,
+        version: u64,
+    ) -> Result<(Ipv4Addr, String, Option<String>), String> {
+        let d = self
+            .devices
+            .get(&id)
+            .filter(|d| self.version == version && d.kind != "apcr")
+            .ok_or("Camera đã thay đổi. Mở lại thiết bị.")?;
+        Ok((d.ip, d.kind.clone(), d.hardware_id.clone()))
+    }
+
     pub fn visca_target(
         &self,
         id: u64,

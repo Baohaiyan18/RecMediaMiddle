@@ -11,20 +11,42 @@ Mỗi tổ hợp model, firmware và đường điều khiển có một dòng r
 | Nhóm | Model | Firmware | Đường điều khiển | Kết nối | Đọc trạng thái | Iris | WB | PTZ | Preset | Ghi hình | Video | Biên bản |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | visca_ip (F01.5) | — | — | VISCA qua UDP 52381 | — | — | — | — | — | — | — | — | — |
-| canon | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
-| canon-eos-r | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
-| panasonic-aw-cx | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
-| lumix | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
-| blackmagic | — | — | IP trực tiếp | — | — | — | — | — | — | — | — | — |
+| canon | — | — | Canon XC · HTTP 80 | — | — | — | — | — | — | — | — | — |
+| canon-eos-r | — | — | CCAPI v100 · HTTP 8080 | — | — | — | — | — | — | — | — | — |
+| panasonic-aw-cx | — | — | AW CGI · HTTP 80 (chưa có CX) | — | — | — | — | — | — | — | — | — |
+| lumix | — | — | LUMIX CGI · HTTP 80 | — | — | — | — | — | — | — | — | — |
+| blackmagic | — | — | REST trực tiếp · HTTP 80 | — | — | — | — | — | — | — | — | — |
 | blackmagic | — | — | Qua input ATEM | — | — | — | — | — | — | — | — | — |
-| sony | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
-| sony-legacy | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
-| z-cam | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
-| ptzoptics | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
-| obsbot | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
-| birddog | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
-| aida | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
-| telycam | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
+| sony | — | — | Sony CGI · HTTP 80 nếu máy hỗ trợ | — | — | — | — | — | — | — | — | — |
+| sony-legacy | — | — | Sony CGI · HTTP 80 nếu máy hỗ trợ | — | — | — | — | — | — | — | — | — |
+| z-cam | — | — | HTTP 80 · thử /info | — | — | — | — | — | — | — | — | — |
+| ptzoptics | — | — | Chọn VISCA nếu máy hỗ trợ | — | — | — | — | — | — | — | — | — |
+| obsbot | — | — | Chọn VISCA nếu máy hỗ trợ | — | — | — | — | — | — | — | — | — |
+| birddog | — | — | REST · HTTP 8080 | — | — | — | — | — | — | — | — | — |
+| aida | — | — | Chọn VISCA nếu máy hỗ trợ | — | — | — | — | — | — | — | — | — |
+| telycam | — | — | Chọn VISCA nếu máy hỗ trợ | — | — | — | — | — | — | — | — | — |
+
+## F01.6 · Đọc thử theo giao thức
+
+1. Lưu thiết bị, mở IP trong **Controllers → Cameras** và chọn card cùng mạng con ở **Kiểm tra mạng IPv4**. Có thể thử khi chưa gán CAM.
+2. Đối chiếu **Giao thức kiểm tra** với tài liệu đúng model. Bấm **Đọc trạng thái camera**. Ghi lại thông số trên máy và so với [kết quả hiển thị](./camera-probe.png). Ảnh minh họa dùng phản hồi mô phỏng.
+3. Khi có serial đã lưu và giao thức trả về serial khác, ứng dụng báo lỗi. Nếu thiếu serial, kiểm tra nhãn thiết bị hoặc đọc ONVIF riêng. Đổi card, đổi giao thức hoặc sửa IP phải xóa kết quả cũ.
+4. Rút mạng và bấm đọc lại. Ghi lỗi, nối lại và bấm đọc lần nữa. Kết quả là ảnh chụp trạng thái tại thời điểm đọc. Không có giám sát liên tục, tự gán CAM hay tự ghi thông số.
+5. HTTP chỉ dùng GET, tối đa 3 giây và 64 KiB mỗi phản hồi. Không theo chuyển hướng, không gửi mật khẩu. Ghi riêng 401/403, máy yêu cầu HTTPS hoặc ghép cặp và model không hỗ trợ. Giữ nguyên cấu hình bảo mật của máy.
+
+| Đường thử | Trường cần đối chiếu và giới hạn |
+|---|---|
+| [Canon XC](https://output.nl/u/images/canon-xc-control-protocol-specifications-005.pdf#page=60) | Một lần đọc info.cgi cho nhóm s và c. Đối chiếu model, firmware và các giá trị phơi sáng, khẩu độ, WB, pan, tilt, zoom có trong phản hồi. Giữ đơn vị gốc. |
+| [Panasonic AW](https://eww.pass.panasonic.co.jp/pro-av/support/content/guide/DEF/UE4/AW-UE4_InterfaceSpecification_V1.00J.pdf#page=30) | QID đọc model AW, tiếp theo QSV đọc phiên bản phần mềm. Ghi rõ thành phần mà model đó báo qua QSV. |
+| [Canon CCAPI](https://github.com/horshack-dpreview/Canomate/blob/master/canomate.py) | deviceinformation v100 trả về tên sản phẩm, firmware và serial nếu có. |
+| [LUMIX](https://github.com/bitfocus/companion-module-requests/issues/402) | getstate cần trả về chế độ. Kiểm tra thêm pin, ghi hình và version nếu có. Chưa ghép cặp LUMIX Tether. |
+| [Blackmagic](https://documents.blackmagicdesign.com/DeveloperManuals/RESTAPIforBlackmagicCameras.pdf#page=22) | Đọc sản phẩm và phiên bản, sau đó đọc WB. Nếu bước hai lỗi, giữ kết quả bước một và ghi WB chưa đọc được. Kiểm thử ATEM độc lập. |
+| [Sony CGI](https://pro.sony/s3/2018/01/31105634/RCTG001_CGI-Commands_1.0.0.pdf#page=69) | inquiry.cgi với inq=system. Chỉ thử máy hỗ trợ CGI này. Chưa tích hợp Sony SDK hoặc xác nhận FX9, Alpha, FR7. |
+| [Z CAM](https://github.com/imaginevision/Z-Camera-Doc/blob/master/E1/http.md) | /info đọc model và sw theo định dạng E1. Cần xác minh riêng trên E2. |
+| [BirdDog](https://birddog.tv/AV/API/) | /about trả về hostname, firmware và serial nếu có. Ghi model từ nhãn, không dùng hostname làm model. |
+| [VISCA](https://docs.ptzoptics.com/docs/cameras/networking/) | Chọn thủ công UDP 1259 không header hoặc UDP 52381 có header. Đọc vị trí zoom dạng hex, hạn 1,5 giây. Chưa có driver riêng cho PTZOptics, OBSBOT, AIDA và Telycam. Không suy ra giao thức từ hãng. |
+
+Các tham chiếu trên dùng để thiết kế thử nghiệm. Phiên bản trả về do thiết bị tự khai báo. Tính năng này không cài hoặc cập nhật firmware.
 
 ## Biên bản cho một lần thử
 

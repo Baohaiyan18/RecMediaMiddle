@@ -18,7 +18,7 @@ pub struct Reading {
 }
 
 // One connected ephemeral socket per operation, independent of the panel listener.
-async fn exchange(socket: &UdpSocket, payload: &[u8]) -> Result<Vec<u8>, String> {
+pub(super) async fn exchange(socket: &UdpSocket, payload: &[u8]) -> Result<Vec<u8>, String> {
     let seq = SEQUENCE.fetch_add(1, Ordering::Relaxed).to_be_bytes();
     let inquiry = payload[1] == 9;
     // CAM_VersionInq is a VISCA device setting command (Sony FR7 command list).

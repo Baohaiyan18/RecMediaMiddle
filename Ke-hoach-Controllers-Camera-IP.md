@@ -1,6 +1,6 @@
 # Kế hoạch triển khai Controllers và thêm camera bằng IP
 
-**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · F02.1 đã lưu và gán APC-R · Mốc 2 đã có driver VISCA thử nghiệm, chờ kiểm thử thiết bị · Mốc 3 kiểm tra lại serial khi xác nhận cập nhật ONVIF
+**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · F02.1 đã lưu và gán APC-R · Mốc 2 đã có driver VISCA thử nghiệm, chờ kiểm thử thiết bị · Mốc 3 đối chiếu serial ONVIF · Mốc 4 có trình đọc thử theo giao thức, chờ kiểm thử thiết bị
 
 Tài liệu này chi tiết hóa [F01 và F02 trong kế hoạch tổng](./Ke-hoach-trien-khai-Middle-Control-Windows.md#L295) theo ba ảnh giao diện Middle Control 4.2.0 do người dùng cung cấp.
 
@@ -103,7 +103,9 @@ Lựa chọn thứ 14 do dự án bổ sung để thử giao thức. Chưa xác 
 
 ### Mốc 4 · P1–P2 · Mở rộng theo model và tích hợp
 
-- [ ] **F01.6** Ưu tiên Canon CR-N và Panasonic AW nếu có máy thử. Với các nhóm còn lại, xếp thứ tự theo thiết bị đang dùng, tài liệu API, điều kiện xác thực và khả năng kiểm thử.
+- [x] **F01.6 · Đọc thông tin theo giao thức.** Trong Controllers → Cameras, mở IP đã lưu, chọn card mạng và bấm **Đọc trạng thái camera**. Đã thêm Canon XC và Panasonic AW CGI, CCAPI, LUMIX CGI, Blackmagic REST, Sony CGI cho hai nhóm Sony, Z CAM và BirdDog. [Bảng F01](./docs/F01-kiem-thu-camera.md) ghi đường thử, thông số và giới hạn từng nhóm.
+- [x] **F01.6 · Đọc vị trí zoom qua VISCA.** Có thể giữ loại camera đã lưu và chọn thủ công UDP 1259 hoặc 52381 theo tài liệu của máy. Thao tác này chỉ đọc zoom. Muốn thử đổi bù sáng, dùng luồng Generic VISCA riêng ở mốc 2.
+- [ ] **F01.6 · Kiểm thử máy thật.** Ưu tiên Canon CR-N và Panasonic AW. Xác minh riêng từng model, phiên bản phần mềm, quyền truy cập và cổng. Chưa có driver riêng cho CX, PTZOptics, OBSBOT, AIDA và Telycam. Chưa tích hợp SDK Sony, đăng nhập hay ghép cặp của hãng.
 - [x] Lập [bảng kiểm thử theo model và firmware](./docs/F01-kiem-thu-camera.md) cho 13 nhóm camera, có biên bản F01.5 và tách riêng hai đường điều khiển Blackmagic qua IP trực tiếp và input ATEM.
 - [ ] Điền model, firmware và kết quả thực tế cho kết nối, đọc trạng thái, iris, WB, PTZ, preset, ghi hình và video kèm bằng chứng.
 - [ ] Kiểm tra Camera, Motion, Presets, Joystick, ATEM Link, Automations, Record Center và Live/Multi View theo khả năng từng thiết bị. Kiểm tra luồng video riêng với kết nối điều khiển.
@@ -123,6 +125,13 @@ Khi gán APC-R qua IP, ứng dụng dừng chuyển động gimbal mô phỏng v
 **Nghiệm thu** — Ngắt gimbal khi APC-R vẫn online phải khóa điều khiển chuyển động và giữ kết nối camera. Bỏ gán APC-R không xóa camera cùng CAM.
 
 ## 5. Kiểm thử và bàn giao
+
+### F01.6 · Đọc trạng thái camera IP · 14/12/2026
+
+- [x] Build React và đóng gói NSIS, Middle Control 0.1.0 debug, Windows x64 MSVC. SHA-256 của EXE chạy test là `70811F1C823EDA7D048BE38BC898915BE05C7C984ACAEC422C1B272E81EE4A00`.
+- [x] Định dạng Rust đạt, 44/44 test Rust đạt. Máy chủ HTTP và UDP trên loopback kiểm tra đường dẫn, phản hồi theo hãng, lỗi xác thực, chuyển hướng, giới hạn kích thước, trường thiếu hoặc trùng, WB không có dữ liệu và hai kiểu gói VISCA.
+- [x] Desktop đạt đủ 69 ca qua hai lượt trên cùng EXE. Lượt toàn bộ đạt 67/69. Sửa hai bộ chọn WebView2 cho tiêu đề mạng và ô chọn card, chạy lại Overview đạt 16/16. Đã thử từ chối phiên cũ và card sai qua Rust, [phản hồi Canon XC mô phỏng](./docs/camera-probe.png), xóa kết quả khi lỗi xác thực, đổi giao thức và bỏ chọn card.
+- [ ] Chờ kiểm thử LAN theo [biên bản F01](./docs/F01-kiem-thu-camera.md). Chỉ đọc khi người dùng yêu cầu. Model, phiên bản và serial do thiết bị trả về, chưa xác thực phần cứng. Không tự lưu, đổi CAM, ghi thiết lập hay cập nhật firmware.
 
 ### F01.5 · Generic VISCA over IP · 14/12/2026
 

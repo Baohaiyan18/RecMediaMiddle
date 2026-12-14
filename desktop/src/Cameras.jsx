@@ -238,8 +238,69 @@ function ConfirmUpdate({confirm, send, cancel, nic}) {
   </>
 }
 
+const httpDrivers = {
+  canon:'Canon XC',
+  'canon-eos-r':'Canon CCAPI',
+  'panasonic-aw-cx':'Panasonic AW CGI',
+  lumix:'LUMIX CGI',
+  blackmagic:'Blackmagic REST',
+  sony:'Sony CGI',
+  'sony-legacy':'Sony CGI',
+  'z-cam':'Z CAM HTTP',
+  birddog:'BirdDog REST',
+}
+
+function driverLabel(kind) {
+  if (kind==='apcr') return 'Chưa hỗ trợ giao thức'
+  if (kind==='visca_ip') return 'VISCA thử nghiệm'
+  return httpDrivers[kind] ? httpDrivers[kind]+' · Chỉ đọc' : 'Chọn giao thức để thử'
+}
+
 export function protocolLabel(device) {
-  return device.kind==='visca_ip' ? 'VISCA thử nghiệm · Mở Controllers để kiểm tra' : 'Chưa hỗ trợ giao thức'
+  return driverLabel(device.kind)+' · Mở Controllers để kiểm tra'
+}
+
+function CameraProbe({id,device,version,nic,busy,setBusy}) {
+  const driver=httpDrivers[device.kind]
+  const [protocol,setProtocol]=useState(driver?'http':'')
+  const [report,setReport]=useState(null)
+  const [error,setError]=useState('')
+  const [pending,setPending]=useState(false)
+  const port=['canon-eos-r','birddog'].includes(device.kind)?8080:80
+  function reset() { setReport(null); setError('') }
+  async function read() {
+    reset()
+    setBusy(true)
+    setPending(true)
+    try {
+      setReport(await invoke('camera_probe',{device:id,version,index:nic.index,ip:nic.ip,prefix:nic.prefix,
+        viscaPort:protocol==='http'?null:Number(protocol)}))
+    } catch(e) { setError(String(e)) }
+    finally { setBusy(false); setPending(false) }
+  }
+  return <fieldset className="network-check" disabled={busy || !nic}>
+    <strong>Kiểm tra camera · Thử nghiệm, chỉ đọc</strong>
+    {!nic ? <span>Chọn card trong Kiểm tra mạng IPv4 để đọc camera.</span> : <>
+      <label>Giao thức kiểm tra
+        <select value={protocol} onChange={e=>{reset(); setProtocol(e.target.value)}}>
+          {!driver && <option value="">Chọn theo tài liệu của máy…</option>}
+          {driver && <option value="http">{driver} · HTTP {port}</option>}
+          <option value="1259">VISCA không header · UDP 1259 · Zoom</option>
+          <option value="52381">VISCA over IP · UDP 52381 · Zoom</option>
+        </select>
+      </label>
+      <button type="button" disabled={!protocol} onClick={read}>Đọc trạng thái camera</button>
+      {error && <div role="alert">{error}</div>}
+      <div role="status" style={{overflowWrap:'anywhere'}}>{pending?'Đang kết nối…':report && <>
+        <strong>Đã nhận phản hồi · {device.ip}</strong>
+        {report.model && <div>Model · {report.model}</div>}
+        {report.firmware && <div>Firmware · {report.firmware}</div>}
+        {report.serial && <div>Serial · {report.serial}</div>}
+        {report.values.map(([name,value])=><div key={name}>{name} · {value}</div>)}
+        {device.hardware_id && !report.serial && <p>Phản hồi chưa xác minh serial đã lưu.</p>}
+      </>}</div>
+    </>}
+  </fieldset>
 }
 
 function ViscaControl({id,version,nic,busy,setBusy}) {
@@ -313,7 +374,7 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
   return <dialog className="ip-editor" ref={dialog} aria-labelledby="ip-title"
     onCancel={e=>{ e.preventDefault(); if (!busy) open(null) }}>
     <h2 id="ip-title">{device ? device.name+' · '+device.ip : apcr?'Add APC-R by IP':'Add camera by IP'}</h2>
-    {device && <p>{device.kind==='visca_ip'?'VISCA thử nghiệm':'Chưa hỗ trợ giao thức'} · {assigned ? 'CAM '+assigned.id : 'Chưa gán CAM'}</p>}
+    {device && <p>{driverLabel(device.kind)} · {assigned ? 'CAM '+assigned.id : 'Chưa gán CAM'}</p>}
     {device?.onvif_uuid && <p>UUID ONVIF · {device.onvif_uuid}</p>}
     {device && apcr && <p>LAN APC-R · Chưa xác minh<br/>Gimbal · Chưa xác minh</p>}
     <form hidden={confirm?.change?.op==='confirm_onvif' || !!(confirm?.cam && device.hardware_id && nic)} onSubmit={e=>{
@@ -358,6 +419,8 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
         </footer>
       </fieldset>
     </form>
+    {device && !apcr && kind!=='visca_ip' && !dirty && !confirm &&
+      <CameraProbe key={version+'@'+nic?.index+'@'+nic?.ip+'/'+nic?.prefix} id={id} device={device} version={version} nic={nic} busy={busy} setBusy={setBusy}/>}
     {device?.kind==='visca_ip' && !dirty && !confirm &&
       <ViscaControl key={version+'@'+nic?.index+'@'+nic?.ip+'/'+nic?.prefix} id={id} version={version} nic={nic} busy={busy} setBusy={setBusy}/>}
     {device && !confirm && <fieldset disabled={busy || dirty}>
