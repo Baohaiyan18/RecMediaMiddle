@@ -7,7 +7,7 @@ import { invoke } from '@tauri-apps/api/core'
 
 const devices = ['Gamepad','Middle Remote · Direct','Remote Pro · Glue']
 
-export default function Lab({ camera, studio }) {
+export default function Lab({ camera, studio, cameraIds }) {
   const { lab, pro } = studio
   const [device, deviceTo] = useState(0)
   const [endpoint, endpointTo] = useState('')
@@ -62,7 +62,19 @@ export default function Lab({ camera, studio }) {
       <button onClick={() => act('tally',{program:false},studio.cameras[tallyCam-1])}>Preview CAM {tallyCam}</button>
       <button onClick={() => act('switcher',{online:!lab.switcher})}>{lab.switcher ? 'Ngắt ATEM' : 'Nối ATEM'}</button>
     </fieldset>
-    <fieldset id="controllers" tabIndex={-1}><legend>Controller và gimbal</legend>
+    <section id="controllers" tabIndex={-1}>
+      <h1>Motion Control</h1>
+      {cameraIds}
+      <div className="motion">
+        <div className="card dial"><span>Pan {camera.pan/10}°</span><span>Tilt {camera.tilt/10}°</span></div>
+        <div className="card">
+          <label>Roll · {camera.roll/10}°<meter min="-180" max="180" value={camera.roll/10}/></label>
+          <label>Zoom · {camera.zoom/10}%<meter min="0" max="100" value={camera.zoom/10}/></label>
+          <label>{camera.motion_axis} · {camera.speed}%<meter min="-100" max="100" value={camera.speed}/></label>
+        </div>
+      </div>
+    </section>
+    <fieldset id="mapping" tabIndex={-1}><legend>Controller và gimbal</legend>
       {pro && <table>
         <caption>Multi-Operator</caption>
         <thead><tr><th>Controller · Operator</th><th>Đích lệnh mới</th><th>Đang giữ</th></tr></thead>
@@ -108,7 +120,16 @@ export default function Lab({ camera, studio }) {
         <output>{device===2?'OLED mô phỏng':'Feedback nút'} · {lab.controllers[device] ? `CAM ${target.id} · Iris ${target.iris} · ${mapping.button_slot ? 'Recall '+mapping.button_slot : 'Stop'}` : 'Remote mất kết nối'}</output></>}
       <button onClick={() => act('gimbal',{online:!camera.gimbal})}>{camera.gimbal ? 'Tháo gimbal' : 'Gắn gimbal'} CAM {camera.id}</button>
     </fieldset>
-    <fieldset id="presets" tabIndex={-1}><legend>Preset và Companion</legend>
+    <section id="presets" tabIndex={-1}>
+      <h1>Camera &amp; Gimbal Presets</h1>
+      {cameraIds}
+      <div className="card slots">
+        <small>Presets · CAM {camera.id}</small>
+        {Array.from({length:8},(_,i)=><button key={i} aria-pressed={slot===i+1}
+          title={lab.settings.slots[camera.id+'/'+(i+1)]?'Đã lưu':'Trống'}
+          onClick={()=>slotTo(i+1)}>{camera.id}.{i+1}</button>)}
+      </div>
+    <fieldset><legend>Preset và Companion</legend>
       <label>Slot<select value={slot} onChange={e => slotTo(+e.target.value)}>{Array.from({length:8},(_,i) => <option key={i+1}>{i+1}</option>)}</select></label>
       <label><input type="checkbox" checked={shading} onChange={e => shadingTo(e.target.checked)}/> WB / iris</label>
       <label><input type="checkbox" checked={position} onChange={e => positionTo(e.target.checked)}/> Vị trí gimbal</label>
@@ -118,6 +139,7 @@ export default function Lab({ camera, studio }) {
       <button onClick={() => invoke('open_companion').then(portTo).catch(e => errorTo(String(e)))}>Mở TCP mô phỏng</button>
       {port && <output>127.0.0.1:{port}</output>}
     </fieldset>
+    </section>
     {pro && <>
     <Panels camera={camera} studio={studio} act={act}/>
     <Automations camera={camera} studio={studio} act={act}/>

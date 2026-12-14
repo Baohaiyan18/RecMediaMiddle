@@ -8,7 +8,8 @@ import { openDesktop } from './desktop-session.mjs'
 
 test('P07 · moving 4:3 sources through a continuous RTSP receiver', {timeout:30000}, async t=>{
   const {page}=await openDesktop(t)
-  const relay=spawn(process.env.MIDDLE_MEDIAMTX||'mediamtx',['mediamtx-local.yml'],{windowsHide:true,stdio:'inherit'})
+  const address='127.0.0.1:28554'
+  const relay=spawn(process.env.MIDDLE_MEDIAMTX||'mediamtx',['mediamtx-local.yml'],{windowsHide:true,stdio:'inherit',env:{...process.env,MTX_RTSPADDRESS:address}})
   t.after(()=>relay.kill())
   await once(relay,'spawn')
   await page.getByText('Live View',{exact:true}).click()
@@ -64,10 +65,11 @@ test('P07 · moving 4:3 sources through a continuous RTSP receiver', {timeout:30
       action:{type:'feed',url:'http://127.0.0.1:'+port+'/'+id,mjpeg:true}})
   },server.address().port)
   assert.equal(relay.exitCode,null)
+  await page.getByLabel('Relay MediaMTX').fill(address)
   await page.getByText('Phát RTSP',{exact:true}).click()
   await delay(1200)
   const client=spawn(process.env.MIDDLE_FFMPEG||'ffmpeg',['-nostdin','-loglevel','error','-rtsp_transport','tcp',
-    '-probesize','32768','-analyzeduration','100000','-threads','1','-i','rtsp://127.0.0.1:8554/live',
+    '-probesize','32768','-analyzeduration','100000','-threads','1','-i','rtsp://'+address+'/live',
     '-fps_mode','passthrough','-pix_fmt','gray','-f','rawvideo','pipe:1'],
     {windowsHide:true,stdio:['ignore','pipe','inherit'],timeout:16000})
   t.after(()=>client.kill())

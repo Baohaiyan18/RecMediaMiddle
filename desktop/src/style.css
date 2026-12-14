@@ -1,80 +1,159 @@
-:root { color-scheme: dark; font: 16px "Bahnschrift", "Segoe UI", sans-serif; color: #edf2eb; background: #121917 }
+:root { color-scheme: dark; font: 14px "Segoe UI", sans-serif; color: #fafafa; background: #1e2026; accent-color: #498afa; scrollbar-width: thin; scrollbar-color: #68686c transparent }
 * { box-sizing: border-box }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
-body { margin: 0 }
-main { max-width: 1180px; margin: auto; padding: 24px clamp(20px,5vw,64px) 48px }
-header, li { display: flex; align-items: center; gap: 24px; border-bottom: 1px solid #46504b; padding: 12px 0 }
-header { justify-content: space-between }
-header span, small, .readback { color: #becbbf }
-h1 { font-size: clamp(40px,6vw,70px); letter-spacing: -.055em; margin: .55em 0 }
-h2 { font-size: 24px; margin: .4em 0 }
-.workspace { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-bottom: 34px }
-.rack,.controls { display: grid; gap: 12px; align-content: start }
-.camera, .controls { border: 1px solid #546057; padding: 18px; background: #202a24 }
-button,input,select { font: inherit; padding: 10px 12px; border: 1px solid #637065; border-radius: 3px }
-button { cursor: pointer; color: #182315; background: #c0ed96; font-weight: 600 }
-button:disabled,button[aria-disabled=true] { cursor: default; opacity: .55 }
-.camera { display: grid; gap: 8px; text-align: left; color: inherit; border-left: 4px solid #546057 }
-.camera[aria-pressed=true] { border-color: #bae68c }
-.camname { font-size: 25px; letter-spacing: -.03em }
-.glyph { font-family: "Segoe MDL2 Assets"; font-size: 1.35em; vertical-align: middle }
-.controls label { display: grid; gap: 5px }
-.secondary, input,select { color: inherit; background: #121917 }
-:focus-visible { outline: 3px solid #ffe3a6; outline-offset: 2px }
-ol { padding: 0 }
-li b { color: #c0ed96 }
+body, h1, h2 { margin: 0 }
+h1 { font-size: 24px; text-align: center; font-weight: 600; line-height: 36px; margin: 10px 0 2px }
+h2 { font-size: 18px; font-weight: 600 }
+small, .readback { color: #d3d3d6; font-size: 12px }
+button, input, select { font: inherit; color: inherit; background: #ffffff0e; padding: 6px 12px; border: 1px solid #ffffff09; border-bottom-color: #16161955; border-radius: 5px; min-width: 0 }
+input, select, option { background: #26262a }
+button, a { cursor: pointer }
+button:hover:not(:disabled), a:hover { background: #ffffff19 }
+button:active:not(:disabled) { background: #ffffff08 }
+button:disabled,button[aria-disabled=true] { cursor: default; opacity: .46 }
+:focus-visible { outline: 2px solid white; outline-offset: 1px }
+[tabindex="-1"] { scroll-margin-top: 16px; outline: none }
 [role=alert] { color: #ffbc99 }
+.glyph { font: 16px "Segoe Fluent Icons", "Segoe MDL2 Assets"; vertical-align: middle }
+.station { display: flex; align-items: flex-start }
+aside { position: sticky; top: 0; width: 261px; flex: none; height: 100vh; display: flex; flex-direction: column; padding: 12px 4px 0 }
+aside small { font-size: 11px; padding: 16px 12px; color: #aaaab0 }
+nav { flex: 1; overflow-y: auto; scrollbar-width: thin }
+nav strong, aside button, nav a { display: flex; align-items: center; height: 36px; margin: 4px 0; gap: 16px; padding: 0 12px; color: inherit; background: transparent; text-decoration: none; border: none; border-radius: 4px; width: 100%; position: relative }
+aside > button { width: 42px; flex-shrink: 0 }
+nav strong { font-weight: 600; color: #cbccd0 }
+nav [aria-current] { background: #ffffff0e }
+nav [aria-current]::before { content: ""; position: absolute; left: 0; width: 3px; height: 16px; background: #498afa; border-radius: 4px }
+aside.compact { width: 49px }
+.compact :is(strong, small, span:not(.glyph)) { display: none }
+main { flex: 1; min-width: 0; background: linear-gradient(150deg,#26272c,#272629 55%,#24272e) fixed; border-radius: 8px 0 0; margin-top: 10px; padding: 18px max(16px, (100% - 955px)/2) 48px }
+.controls, .rack { display: grid; gap: 16px; min-width: 0 }
+.controls, #overview { min-height: calc(100vh - 28px); align-content: start; scroll-margin-top: 28px }
+.card, .camera, fieldset { background: #ffffff0c; padding: 14px; border: 1px solid #0003; border-radius: 8px }
+.ids { padding-block: 16px 14px }
+.ids > div { display: grid; grid-template-columns: repeat(15,1fr); gap: 4px; margin-top: 11px }
+.ids button { padding: 0; height: 34px; border-radius: 6px }
+.ids button[aria-pressed=true] { color: #101216; background: #498afa }
+.summary { display: grid; gap: 14px; grid-template-columns: 4fr 3fr }
+.active, .transport { min-height: 160px; min-width: 0 }
+.active { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap }
+.active h2 { font-size: 14px; font-weight: 400; margin-top: 3px }
+.views { min-width: 0 }
+@media(min-width: 970px) {
+  .active:not(:has(.tile)) { position: relative }
+  .active:not(:has(.tile)) .views { width: 105px }
+  .views:not(:has(.tile)) .viewbar button:first-child { width: 100% }
+  .views:not(:has(.tile)) .viewbar button:first-child::before { content: "\e714" / ""; font-family: "Segoe MDL2 Assets"; margin-right: 7px }
+  .views:not(:has(.tile)) .viewbar button:nth-child(n+2) { position: absolute; bottom: 9px; right: 14px; font-size: 12px; padding: 3px 6px }
+  .views:not(:has(.tile)) .viewbar button:nth-child(2) { right: 110px }
+  .grid.count0 { display: none }
+}
+.active:has(.tile), .active:has(.tile) .views { grid-column: 1/-1; width: 100% }
+.summary:has(.tile) { grid-template-columns: 1fr }
+.transport > div, .status, .actions { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.transport a { color: inherit; text-decoration: none; border-radius: 5px }
+.transport button { height: 40px; flex: 1; font-weight: 600 }
+.transport i { display: inline-block; background: #ed3939; width: 11px; height: 11px; border-radius: 50%; margin-right: 4px }
+.scope { font-size: 12px; background: #ffffff10; border-radius: 6px; margin: 12px 0 10px; padding: 2px }
+.scope > * { text-align: center; flex: 1; padding: 5px; border-radius: 4px }
+.scope span { background: #ffffff10 }
+.status { justify-content: start; gap: 12px; color: #dedee1 }
+.values { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px }
+.values .card { font-size: 17px; font-weight: 600; min-height: 70px; padding-block: 12px }
+.values small { display: block; font-weight: 400 }
+.balance { display: flex; align-items: center; gap: 8px }
+.balance > :first-child { min-width: 0; flex: 1 }
+.balance input { width: 100%; background: transparent; border: none; padding: 0 }
+.balance button { width: 42px; height: 42px }
+.actions { flex-wrap: wrap }
+.actions select { margin-left: 8px }
+.actions button:first-of-type { background: #498afa; color: #101216 }
+#overview { padding-top: 8px }
+#overview p { text-align: center; margin: 0 0 20px; color: #ccc }
+.rack { grid-template-columns: repeat(auto-fit,minmax(min(190px,100%),1fr)); gap: 10px }
+.camera { display: grid; text-align: left; gap: 6px }
+.camera[aria-pressed=true] { border-color: #498afa }
+.camname { font-size: 16px; font-weight: 600 }
+main > section:not(.controls) { margin-block: 24px }
+ol { padding: 0 }
+li { display: flex; gap: 16px; padding: 12px 0; border-bottom: 1px solid #48484c }
 figure { margin: 12px 0 }
 canvas { display: block; width: min(100%, 640px); height: auto }
 figcaption { padding: 8px 0 }
-nav { display: flex; flex-wrap: wrap; gap: 4px 14px; border-block: 1px solid #46504b; margin-bottom: 20px; padding: 8px 0 }
-nav a { color: #c0ed96; padding: 7px 0; text-underline-offset: 4px }
-[tabindex="-1"] { scroll-margin-top: 10px }
+@media(max-width: 970px) {
+  aside:not(.compact) { width: 194px }
+  main { padding-inline: 12px }
+}
+@media(max-width: 840px) {
+  aside:not(.compact) { position: fixed; z-index: 2; background: #1e2026; box-shadow: 0 0 20px #0006 }
+  aside:not(.compact) + main { margin-left: 49px }
+}
+@media(max-width: 690px) {
+  .summary, .values { grid-template-columns: 1fr }
+  .ids > div { grid-template-columns: repeat(8,1fr) }
+  .active, .transport { min-height: auto }
+}
 .lab { margin-top: 32px }
 .lab table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; text-align: left }
 .lab caption { text-align: left; padding-bottom: 8px; font-weight: 600 }
-.lab th, .lab td { padding: 8px; border-bottom: 1px solid #46504b; overflow-wrap: anywhere }
-.lab thead { background: #202a24; color: #becbbf }
+.lab th, .lab td { padding: 8px; border-bottom: 1px solid #48484c; overflow-wrap: anywhere }
+.lab thead { background: #323236; color: #ccccce }
 .lab td button { display: block; margin-top: 6px; max-width: 100% }
 @media (max-width: 680px) {
   .lab table { font-size: 14px }
   .lab th, .lab td { padding: 7px 4px }
 }
-.lab fieldset { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 14px 0; border: 1px solid #546057; padding: 18px }
+.lab fieldset { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 14px 0; border: 1px solid #414145; padding: 18px }
 .lab label { display: grid; gap: 5px }
+.lab h1 { margin: 26px 0 16px }
+.motion { display: grid; grid-template-columns: 1fr 2fr; gap: 14px; margin-top: 16px }
+.motion .card { display: grid; align-content: space-evenly; min-height: 210px }
+.motion meter { width: 100%; height: 10px }
+.motion meter::-webkit-meter-optimum-value { background: #498afa }
+.dial { text-align: center; background: radial-gradient(circle,#eef0f6 0,#b6bdca 22px,#242427 24px,#38383b 74px,#ffffff0c 76px) }
+.dial span { padding: 18px 0 }
+.slots { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; margin-top: 16px }
+.slots small { grid-column: 1/-1; padding-block: 8px }
+.slots button { height: 64px; border-radius: 9px; font-size: 16px }
+.slots button[aria-pressed=true] { border-color: #498afa; background: #498afa26 }
 .lab p { flex-basis: 100% }
-@media(max-width: 680px) { .workspace { grid-template-columns: 1fr } .rack { grid-template-columns: 1fr 1fr } }
 
-.rack { max-height: 480px; overflow: auto }
-.views { margin-bottom: 24px }
+
+
+
 .viewbar, .tile footer, .tile details[open] > div { display: flex; gap: 6px; align-items: center; flex-wrap: wrap }
 .views :is(button,select,input) { padding: 6px; min-width: 0; max-width: 100% }
-.views [aria-pressed=true] { color: #121917; background: #c0ed96 }
+.views [aria-pressed=true] { color: #101216; background: #498afa }
 .grid { display: grid; gap: 10px; margin-top: 12px }
 .grid.count4 { grid-template-columns: repeat(2,minmax(0,1fr)) }
 .grid.count9 { grid-template-columns: repeat(3,minmax(0,1fr)) }
-.tile { background: #202a24; padding: 7px; min-width: 0; font-size: 14px; border: 2px solid #46504b }
+.tile { background: #323236; padding: 7px; min-width: 0; font-size: 14px; border: 2px solid #48484c }
 .tile.pgm { border-color: #ff7068 }
 .tile.pvw { border-color: #53cd92 }
 .tile button.source { width: 100%; text-align: left; overflow-wrap: anywhere }
-.tile .picture { display: grid; place-items: center; background: #090f0d; aspect-ratio: 16/9; color: #ffbc99 }
+.tile .picture { display: grid; place-items: center; background: #151519; aspect-ratio: 16/9; color: #ffbc99 }
 .tile canvas { width: 100% }
 .tile canvas[hidden] { display: none }
 .tile output { display: block; padding: 5px 0; font-variant-numeric: tabular-nums }
 .tile summary { cursor: pointer; padding: 6px 0 }
 @media (max-width: 680px) {
-  .workspace { grid-template-columns: 1fr }
+
   .grid.count9 { grid-template-columns: repeat(2,minmax(0,1fr)) }
 }
-.recorder { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border-top: 1px solid #46504b; padding: 8px 0 }
+.recorder { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border-top: 1px solid #48484c; padding: 8px 0 }
 .recorder strong { min-width: 155px }
 .recorder label { display: flex; align-items: center }
 .lab fieldset { min-width: 0 }
 .lab input { max-width: 100% }
-.video-route { min-width: 0; border: 1px solid #546057; display: flex; gap: 10px; flex-wrap: wrap }
-.video-route select { max-width: 100% }
-dialog { width: min(420px, 90vw); background: #202a24; color: inherit; border: 1px solid #637065; padding: 22px; overflow-wrap: anywhere }
+.video-route { min-width: 0; border: 1px solid #414145; display: flex; gap: 10px; flex-wrap: wrap }
+.video-route :is(select,input,label,fieldset) { min-width: 0; max-width: 100% }
+.video-route fieldset { display: flex; flex-wrap: wrap; align-items: end; gap: 10px }
+dialog { width: min(420px, 90vw); background: #323236; color: inherit; border: 1px solid #55555b; padding: 22px; overflow-wrap: anywhere }
 dialog::backdrop { background: #0009 }
 .playout .picture { height: 100vh; display: grid; place-items: center; background: black }
 .playout canvas { width: min(100vw, 177.77778vh) }
 .playout output { display: none }
+
+.deck-binding { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0 }
+.deck-binding label { flex-wrap: wrap; min-width: 0 }
+.recorder strong, .deck-binding span { overflow-wrap: anywhere }

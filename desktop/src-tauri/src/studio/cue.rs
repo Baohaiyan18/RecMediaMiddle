@@ -133,6 +133,7 @@ impl Studio {
     }
     pub fn tick(&mut self, now: Instant) -> bool {
         let mut changed = self.tick_recorders(now);
+        changed |= self.expire_gamepad(now);
         for c in &mut self.cameras {
             if c.receiver
                 .as_ref()

@@ -35,6 +35,7 @@ fn apply(app: &AppHandle, id: u8, session: u64, action: Action) -> Result<Studio
         file.persist(path).map_err(|e| e.to_string())?;
     }
     *studio = next;
+    studio::recorder::hyperdeck::dispatch(app, &mut studio);
     if let Some(request) = request {
         schedule(app.clone(), request, 1000);
     }
@@ -208,6 +209,7 @@ fn main() {
             app.manage(ConfigFile(path));
             app.manage(Shared::new(studio));
             app.manage(studio::rtsp::Output::default());
+            app.manage(studio::rtsp::Sdi(Default::default()));
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 loop {
@@ -234,6 +236,10 @@ fn main() {
             studio::video::video_frame,
             studio::rtsp::rtsp_output,
             studio::rtsp::rtsp_frame,
+            studio::rtsp::sdi_frame,
+            studio::rtsp::sdi_output,
+            studio::rtsp::sdi_probe,
+            studio::visca::visca_listener,
             companion::open_companion
         ])
         .run(tauri::generate_context!())

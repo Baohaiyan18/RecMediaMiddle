@@ -2,6 +2,31 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { openDesktop } from './desktop-session.mjs'
 
+test('Camera Control shares the selected ID with Motion and Presets', async t => {
+  const { page, context } = await openDesktop(t)
+  const panel = page.locator('#cameras')
+  const ids = panel.locator('.ids button')
+  await ids.first().waitFor()
+  assert.equal(await ids.count(), 15)
+  assert.equal(await ids.nth(9).isDisabled(), true)
+  await ids.nth(1).click()
+  await panel.getByRole('heading', { name: 'CAM 2 · Cận cảnh' }).waitFor()
+  await panel.getByRole('button', { name: 'Tăng WB' }).click()
+  assert.equal(await panel.getByLabel('Cân bằng trắng (K)').inputValue(), '5700')
+  await panel.getByRole('button', { name: 'Record', exact: true }).click()
+  await panel.getByRole('button', { name: 'Stop recording' }).click()
+  await page.getByRole('link', { name: 'Motion', exact: true }).click()
+  assert.equal(await page.locator('#controllers .ids [aria-pressed=true]').innerText(), '2')
+  await page.getByRole('link', { name: 'Presets', exact: true }).click()
+  await page.locator('.slots').getByText('2.3', { exact: true }).click()
+  assert.equal(await page.locator('#presets select').inputValue(), '3')
+  const session = await context.newCDPSession(page)
+  for (const width of [480, 960, 1424]) {
+    await session.send('Emulation.setDeviceMetricsOverride', { width, height: 726, deviceScaleFactor: 1, mobile: false })
+    assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth))
+  }
+})
+
 test('Overview routes delayed replies, recovers after reload and rejects a stale session', { timeout: 90000 }, async t => {
   const { context, page } = await openDesktop(t)
   const a = page.getByRole('button', { name: /^CAM 1 / })

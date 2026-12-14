@@ -40,7 +40,7 @@ function transport(url) {
   return url?.match(/^(rtsp|srt|rtp|udp):/i)?.[1].toUpperCase()
 }
 
-function Feed({ camera, profile, effects, refresh, playout, rtsp }) {
+function Feed({ camera, profile, effects, refresh, playout, rtsp, frameCommand="rtsp_frame" }) {
   const canvas = useRef(null)
   const options = useRef(effects)
   options.current = effects
@@ -70,7 +70,7 @@ function Feed({ camera, profile, effects, refresh, playout, rtsp }) {
       frame.toBlob(async blob=>{
         try {
           const bytes=await blob.arrayBuffer()
-          if(active)await invoke('rtsp_frame',bytes)
+          if(active)await invoke(frameCommand,bytes)
         } catch(e) {
           if(active)rtsp(String(e))
         } finally { busy=false }
@@ -86,7 +86,7 @@ function Feed({ camera, profile, effects, refresh, playout, rtsp }) {
       else retry=setTimeout(publish,20)
     },40)
     return ()=>{active=false;onPaint.current=null;clearInterval(timer);clearTimeout(retry)}
-  },[rtsp,ready])
+  },[rtsp,ready,frameCommand])
   useEffect(()=>{
     if(!playout) return
     const channel=new BroadcastChannel('video-output')
@@ -297,9 +297,45 @@ export default function Views({ studio, selected, select }) {
   </section>
 }
 
-const rtspEndpoint='rtsp://127.0.0.1:8554/live'
+function Sdi({camera}){
+  const [device,setDevice]=useState('')
+  const [mode,setMode]=useState('1080p25')
+  const [info,show]=useState('')
+  const [sending,setSending]=useState(false)
+  const [busy,setBusy]=useState(false)
+  const fail=React.useCallback(e=>{
+    setSending(false)
+    show('CAM '+camera.id+' → '+device+' · '+e)
+  },[camera.id,device])
+  async function run(probe){
+    setBusy(true)
+    show('')
+    try{
+      if(probe)show(await invoke('sdi_probe',{device}))
+      else {
+        await invoke('sdi_output',{on:!sending,device,mode})
+        setSending(!sending)
+      }
+    }catch(e){fail(String(e))}
+    finally{setBusy(false)}
+  }
+  return <fieldset><legend>SDI · UltraStudio · UYVY 4:2:2</legend>
+    <label>Tên đầu ra DeckLink<input disabled={busy||sending} value={device} onChange={e=>{setDevice(e.target.value);show('')}}/></label>
+    <button disabled={busy||sending} onClick={()=>run(true)}>{device?'Đọc mode SDI':'Liệt kê đầu ra SDI'}</button>
+    <label>Mode SDI<select disabled={busy||sending} value={mode} onChange={e=>setMode(e.target.value)}>
+      <option>1080p25</option><option>1080p50</option><option>720p50</option>
+    </select></label>
+    <button disabled={busy||!device.trim()} onClick={()=>run(false)}>{sending?'Dừng SDI':'Phát SDI'}</button>
+    <p role="status">CAM {camera.id} · {sending?'Đang gửi từ trạm':'Đã dừng'} · Nguồn 640 × 360, 25 FPS · 50p lặp khung</p>
+    {info && <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}} role="status">{info}</pre>}
+    {sending && <Feed key={JSON.stringify([camera.serial,camera.session,camera.feed,camera.video])}
+      camera={camera} profile={360} effects={{}} refresh={0} frameCommand="sdi_frame" rtsp={fail}/>}
+  </fieldset>
+}
 
 export function OutputControls({selected,studio}){
+  const [address,setAddress]=useState('127.0.0.1:8554')
+  const rtspEndpoint='rtsp://'+address+'/live'
   const [streaming,stream]=useState(false)
   const [pending,busy]=useState(false)
   const [failure,fail]=useState('')
@@ -308,13 +344,13 @@ export function OutputControls({selected,studio}){
   const stopOnError=React.useCallback(message=>{
     stream(false)
     fail('CAM '+id+' → '+rtspEndpoint+' · '+message)
-  },[id])
+  },[id,rtspEndpoint])
   async function toggle(){
     if(pending)return
     busy(true)
     fail('')
     try {
-      await invoke('rtsp_output',{on:!streaming})
+      await invoke('rtsp_output',{on:!streaming,address})
       stream(!streaming)
     } catch(e){stopOnError(String(e))}
     finally {busy(false)}
@@ -350,6 +386,7 @@ export function OutputControls({selected,studio}){
     </select>
     <button onClick={refresh}>Quét màn hình</button>
     <button disabled={!display} onClick={()=>{report('');invoke('open_output',{display}).catch(e=>report('CAM '+id+' → '+display+' · '+e))}}>Xuất toàn màn hình</button>
+    <label>Relay MediaMTX (IPv4:cổng)<input disabled={pending||streaming} value={address} onChange={e=>{setAddress(e.target.value);fail('')}}/></label>
     <button aria-disabled={pending} aria-describedby={failure?'rtsp-error':undefined}
       onClick={toggle}>{streaming?'Dừng RTSP':'Phát RTSP'}</button>
     <span>{rtspEndpoint} · H.264 640 × 360 · 25 FPS mục tiêu</span>
@@ -364,6 +401,7 @@ export function OutputControls({selected,studio}){
       <p role="status">{output?'Cửa sổ xuất · CAM '+output.id+' → '+output.screen+' · '+output.status:'Chưa nhận phản hồi từ cửa sổ xuất'}</p>
       {error&&<p role="alert">{error}</p>}
     </RouteDetails>
+    <Sdi camera={camera}/>
     <p>CAM {id} · {camera.video?(camera.feed?transport(camera.feed[0]) || 'Nguồn HTTP':'Nguồn mô phỏng · 25 FPS mục tiêu'):'Mất hình'}</p>
     {error&&<p role="alert">{error}</p>}
   </fieldset>

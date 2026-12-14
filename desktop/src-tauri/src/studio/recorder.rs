@@ -1,3 +1,5 @@
+#[path = "hyperdeck.rs"]
+pub mod hyperdeck;
 use super::Studio;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -14,6 +16,7 @@ pub struct Center {
 }
 #[derive(Default, Clone, Serialize)]
 struct Device {
+    deck: Option<hyperdeck::Deck>,
     full: bool,
     remaining_secs: u64,
     drop_reply: bool,
@@ -44,6 +47,38 @@ impl Device {
 }
 pub(super) const MASTER: &str = "ATEM Master";
 impl Studio {
+    pub(super) fn bind_deck(
+        &mut self,
+        serial: String,
+        address: Option<std::net::SocketAddrV4>,
+        uid: String,
+    ) -> Result<(), String> {
+        if !matches!(serial.as_str(), "HyperDeck A" | "HyperDeck B")
+            || self.recorders.members.contains(&serial)
+            || self
+                .recorders
+                .devices
+                .get(&serial)
+                .is_some_and(|d| d.recording || d.busy())
+        {
+            return Err("Kiểm tra nhóm, trạng thái ghi và phiên HyperDeck".into());
+        }
+        let mut device = Device::default();
+        if let Some(addr) = address {
+            let deck = hyperdeck::Deck::new(addr, uid)?;
+            if self.recorders.devices.iter().any(|(name, d)| {
+                name != &serial && d.deck.as_ref().is_some_and(|other| deck.conflicts(other))
+            }) {
+                return Err("Trùng HyperDeck".into());
+            }
+            device.deck = Some(deck);
+            device.enqueue(None)?;
+        } else {
+            device.remaining_secs = CAPACITY.as_secs();
+        }
+        self.recorders.devices.insert(serial, device);
+        Ok(())
+    }
     pub(super) fn recorder_connection(&mut self, serial: &str, online: bool) -> Result<(), String> {
         if online {
             return self.query(serial);
@@ -90,6 +125,9 @@ impl Studio {
     ) -> Result<(), String> {
         self.validate_device(serial)?;
         let d = self.recorders.devices.entry(serial.into()).or_default();
+        if d.deck.is_some() {
+            return Err("Không mô phỏng media trên HyperDeck TCP".into());
+        }
         if full {
             d.used = CAPACITY;
         } else if d.full {
@@ -106,6 +144,9 @@ impl Studio {
             return Err("Recorder mất kết nối".into());
         }
         let d = self.recorders.devices.entry(serial.into()).or_default();
+        if d.deck.is_some() {
+            return d.enqueue(None);
+        }
         d.unknown = false;
         d.error = None;
         d.update(Instant::now(), &mut self.cameras, serial);
@@ -121,6 +162,12 @@ impl Studio {
         let d = self.recorders.devices.entry(serial.into()).or_default();
         if d.unknown {
             return Err("Đọc lại transport trước khi gửi".into());
+        }
+        if d.deck.is_some() {
+            if on && d.error.is_some() {
+                return Err("Đọc lại media HyperDeck".into());
+            }
+            return d.enqueue(Some(on));
         }
         let now = Instant::now();
         d.update(now, &mut self.cameras, serial);
@@ -168,6 +215,25 @@ impl Studio {
         self.recorders.master = master;
         self.recorders.operation = self.revision + 1;
         for serial in targets {
+            if let Some(d) = self
+                .recorders
+                .devices
+                .get_mut(&serial)
+                .filter(|d| d.deck.is_some())
+            {
+                if on && (d.unknown || d.error.is_some() || d.recording) {
+                    self.recorders.members.remove(&serial);
+                } else if !on && d.unknown {
+                    if !d.busy() {
+                        d.enqueue(None)?;
+                    }
+                } else if !on && !d.recording {
+                    self.recorders.members.remove(&serial);
+                } else {
+                    d.enqueue(Some(on))?;
+                }
+                continue;
+            }
             if self
                 .recorders
                 .devices

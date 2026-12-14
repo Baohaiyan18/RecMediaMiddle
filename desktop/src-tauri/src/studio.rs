@@ -7,6 +7,7 @@ pub mod recorder;
 pub mod rtsp;
 pub mod shading;
 pub mod video;
+pub mod visca;
 
 #[derive(Clone, Serialize)]
 struct CameraProfile {
@@ -73,6 +74,7 @@ pub struct Entry {
 pub struct Studio {
     pub pro: bool,
     pub lab: lab::Lab,
+    visca: visca::Listener,
     panels: [panel::Panel; 2],
     recorders: recorder::Center,
     copy: Option<shading::Preview>,
@@ -99,6 +101,7 @@ impl Default for Studio {
         Self {
             pro: true,
             lab: lab::Lab::default(),
+            visca: Default::default(),
             panels: Default::default(),
             recorders: Default::default(),
             copy: None,

@@ -78,6 +78,8 @@ pub struct Lab {
     pub switcher: bool,
     pgm: u8,
     pvw: u8,
+    #[serde(skip)]
+    gamepad_sample: Option<std::time::Instant>,
     controllers: [bool; 3],
     generations: [u64; 3],
     pub settings: Settings,
@@ -88,6 +90,7 @@ impl Default for Lab {
             switcher: true,
             pgm: 1,
             pvw: 2,
+            gamepad_sample: None,
             controllers: [true; 3],
             generations: [1; 3],
             settings: Settings::default(),
@@ -102,6 +105,10 @@ pub enum Action {
         url: String,
         mjpeg: bool,
     },
+    GamepadAxis {
+        generation: u64,
+        value: i8,
+    },
     PanelSession {
         xc: bool,
         online: bool,
@@ -111,6 +118,11 @@ pub enum Action {
         generation: u64,
         command: super::panel::Command,
         value: i8,
+    },
+    BindDeck {
+        serial: String,
+        address: Option<std::net::SocketAddrV4>,
+        uid: String,
     },
     Arm {
         serial: String,
@@ -455,7 +467,22 @@ impl Studio {
         }
         Ok(mapping)
     }
+    pub(super) fn expire_gamepad(&mut self, now: std::time::Instant) -> bool {
+        if self
+            .lab
+            .gamepad_sample
+            .is_some_and(|t| now.duration_since(t).as_millis() >= 500)
+        {
+            self.release_device(0);
+            self.lab.generations[0] += 1;
+            return true;
+        }
+        false
+    }
     pub(super) fn release_device(&mut self, device: u8) {
+        if device == 0 {
+            self.lab.gamepad_sample = None;
+        }
         for c in &mut self.cameras {
             if c.zoom_owner == Some(device) {
                 c.zoom_owner = None;
@@ -469,6 +496,22 @@ impl Studio {
     }
 
     pub fn act(&mut self, id: u8, session: u64, action: Action) -> Result<Option<Request>, String> {
+        if let Action::GamepadAxis { generation, value } = action {
+            let result = self.act(
+                id,
+                session,
+                Action::Axis {
+                    device: 0,
+                    generation,
+                    value,
+                    takeover: false,
+                },
+            )?;
+            if value != 0 {
+                self.lab.gamepad_sample = Some(std::time::Instant::now());
+            }
+            return Ok(result);
+        }
         self.camera(id, session)?;
         if !self.pro {
             match &action {
@@ -515,6 +558,11 @@ impl Studio {
                 command,
                 value,
             } => self.panel_input(id, xc, generation, command, value)?,
+            Action::BindDeck {
+                serial,
+                address,
+                uid,
+            } => self.bind_deck(serial, address, uid)?,
             Action::Arm { serial, on } => {
                 self.validate_device(&serial)?;
                 if on {
@@ -954,4 +1002,18 @@ impl Studio {
         self.revision += 1;
         Ok(None)
     }
+}
+
+#[test]
+fn gamepad_silence_revokes_lease() {
+    let mut studio = Studio::default();
+    let axis = || Action::GamepadAxis {
+        generation: 1,
+        value: 60,
+    };
+    studio.act(1, 1, axis()).unwrap();
+    assert_eq!(studio.cameras[0].speed, 60);
+    studio.tick(std::time::Instant::now() + std::time::Duration::from_secs(1));
+    assert_eq!(studio.cameras[0].speed, 0);
+    assert!(studio.act(1, 1, axis()).is_err());
 }

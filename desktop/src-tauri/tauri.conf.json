@@ -10,7 +10,7 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [{"title":"Middle Control","width":960,"height":680,"minWidth":480,"minHeight":480}],
+    "windows": [{"title":"Middle Control","theme":"Dark","width":1424,"height":726,"minWidth":480,"minHeight":480}],
     "security": {"csp":"default-src 'self'; connect-src 'self' ipc: http://ipc.localhost http: https:; style-src 'self'"}
   },
   "bundle": {"active":true,"targets":["nsis"],"icon":["icons/icon.ico"]}

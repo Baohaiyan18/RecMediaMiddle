@@ -1,5 +1,25 @@
-import React from 'react'
+import React, { useState } from 'react'
+import { invoke } from '@tauri-apps/api/core'
 import RouteDetails from './RouteDetails'
+
+function ViscaUdp({listener,online}){
+ const [address,setAddress]=useState('127.0.0.1:52381')
+ const [peer,setPeer]=useState('127.0.0.1')
+ const [error,report]=useState('')
+ const opened=!!listener.address
+ async function toggle(){
+  report('')
+  try { await invoke('visca_listener',{address:opened?null:address,peer:opened?'127.0.0.1':peer}) }
+  catch(e){report(String(e))}
+ }
+ return <div>
+  <label>NIC VISCA (IPv4:cổng)<input disabled={opened} value={address} onChange={e=>setAddress(e.target.value)}/></label>
+  <label>IPv4 panel<input disabled={opened} value={peer} onChange={e=>setPeer(e.target.value)}/></label>
+  <button disabled={!online&&!opened} onClick={toggle}>{opened?'Đóng UDP':'Mở UDP'}</button>
+  <p aria-live="polite">{opened?'UDP '+listener.address+' · '+(listener.peer||'Chờ panel'):'UDP đã đóng'} · Đích mô phỏng</p>
+  {(error||listener.error)&&<p role="alert">{error||listener.error}</p>}
+ </div>
+}
 
 export default function Panels({studio,camera,act}){
  return studio.panels.map((p,i)=>{
@@ -10,6 +30,7 @@ export default function Panels({studio,camera,act}){
   return <fieldset key={name} id={xc?'xc':'visca'} tabIndex={-1}><legend>{name} · panel mô phỏng {xc&&'CR-N400'}</legend>
     <button aria-describedby={!p.online && target ? 'panel-status-'+i : undefined}
       onClick={()=>act('panel_session',{xc,online:true})}>Gán {name} vào CAM {camera.id}</button>
+    {!xc && <ViscaUdp listener={studio.visca} online={p.online}/>}
     <RouteDetails name={name}>
       <p>Panel mô phỏng · {p.online?'Đã kết nối':'Đã ngắt'} · Phiên {p.generation}</p>
       {target ? <>
