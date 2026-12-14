@@ -32,11 +32,13 @@ export default function Cameras({ studio }) {
 
 function Discovery({selected, devices, choose, review, current}) {
   const [results, setResults] = useState(null)
+  const [scan, setScan] = useState(0)
   const [searching, setSearching] = useState(false)
   const [error, setError] = useState('')
   async function search() {
     choose?.(null)
     setSearching(true)
+    setScan(n=>n+1)
     setResults(null)
     setError('')
     try {
@@ -60,7 +62,7 @@ function Discovery({selected, devices, choose, review, current}) {
       || (old && results.some(other=>other.ip!==ip && (other.ip===old.ip ||
         (old.onvif_uuid && (other.onvif_uuid===old.onvif_uuid || other.conflicting_uuids?.includes(old.onvif_uuid))))))
     const unchanged = byIp && (!onvif_uuid || byIp===byUuid)
-    if (!device && !conflict && unchanged) return null
+    if (!device && !conflict && unchanged && !old.hardware_id) return null
     return {camera,match,conflict,unchanged}
   }).filter(Boolean)
   return <div className="discovery" aria-live="polite">
@@ -71,7 +73,7 @@ function Discovery({selected, devices, choose, review, current}) {
     {pending?.length===0 && (device
       ? 'Không nhận được phản hồi khớp IP hoặc UUID trong 3 giây. Bản ghi vẫn được giữ.'
       : 'Không tìm thấy camera mới. Có thể nhập IP thủ công.')}
-    {pending?.map(({camera,match,conflict,unchanged})=><div key={camera.ip}>
+    {pending?.map(({camera,match,conflict,unchanged})=><div key={scan+'@'+camera.ip}>
       <strong>🔍 {camera.ip}</strong>
       {camera.onvif_uuid && <span>UUID · {camera.onvif_uuid}</span>}
       <CameraResult key={match+'@'+devices[match]?.hardware_id} {...{camera,match,conflict,unchanged,selected,review,choose}} saved={devices[match]}/>
@@ -80,16 +82,23 @@ function Discovery({selected, devices, choose, review, current}) {
 }
 
 function CameraResult({camera,match,conflict,unchanged,selected,review,choose,saved}) {
-  const [reading,setReading] = useState(false)
+  const autoRead = !!saved?.hardware_id && !conflict
+  const [reading,setReading] = useState(autoRead)
   const [info,setInfo] = useState(null)
   const [error,setError] = useState('')
-  const mismatch = !!(saved?.hardware_id && info && saved.hardware_id!==info.serial)
+  const [mismatch,setMismatch] = useState(false)
+  useEffect(()=>{
+    if (autoRead) readIdentity()
+  },[autoRead])
   async function readIdentity() {
     setReading(true)
+    setInfo(null)
     setError('')
     try {
       const {index,ip,prefix} = selected
-      setInfo(await invoke('camera_identity',{index,ip,prefix,target:camera.ip}))
+      const identity = await invoke('camera_identity',{index,ip,prefix,target:camera.ip})
+      setInfo(identity)
+      setMismatch(!!saved?.hardware_id && saved.hardware_id!==identity.serial)
     } catch (e) { setError(String(e)) }
     finally { setReading(false) }
   }
@@ -98,7 +107,9 @@ function CameraResult({camera,match,conflict,unchanged,selected,review,choose,sa
       <button type="button" disabled={reading} onClick={readIdentity}>
         {reading?'Đang đọc…':'Đọc serial ONVIF'}
       </button>
-      {error && <span role="alert">{error}</span>}
+      {error && <span role="alert">{error} {mismatch
+        ? 'Lần đọc trước sai serial. Cần đọc lại khớp trước khi cập nhật.'
+        : autoRead && 'Chưa đối chiếu được serial. Hãy kiểm tra nhãn camera.'}</span>}
       {info && <>
         <span>{info.model} · Firmware {info.firmware} · Serial {info.serial}</span>
         <span>{!saved?.hardware_id?'Chưa lưu serial để đối chiếu.':mismatch

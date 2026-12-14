@@ -46,7 +46,7 @@ Mỗi tổ hợp model, firmware và đường điều khiển có một dòng r
 1. Chọn card trong **Kiểm tra mạng IPv4**. Tìm hai lần, lưu một lần và thử nhập trùng IP. Ghi thời gian phản hồi, IP nguồn và UUID. Kiểm tra chỉ có một bản ghi.
 2. Gán CAM, tắt camera rồi chọn **Kiểm tra lại ONVIF**. Mở lại ứng dụng và kiểm tra IP, UUID cùng CAM vẫn còn. Ghi nhận riêng việc không nhận được phản hồi và trạng thái kết nối điều khiển.
 3. Bật lại camera. Chọn **Ghi serial camera** và lưu serial trên nhãn máy. Khi IP thay đổi, thử nhập sai serial rồi hủy. Kiểm tra IP, UUID và CAM cũ vẫn còn. Nhập đúng serial trên máy đích rồi xác nhận. Mở lại và kiểm tra IP mới, serial và CAM. Nếu IP cũ đã được dùng lại hoặc có UUID trùng, lưu bằng chứng xung đột. Không suy ra danh tính từ model hoặc UUID tự khai báo.
-4. Sau khi lưu serial, chọn **Kiểm tra lại ONVIF → Đọc serial ONVIF**. So sánh với nhãn máy và ghi kết quả. Khi thử đổi IP, nếu serial trả về khác bản ghi, kiểm tra nút **Đối chiếu camera** bị khóa. Nếu camera yêu cầu đăng nhập, ghi lỗi và kiểm tra bản ghi không thay đổi.
+4. Sau khi lưu serial, thử cả **Kiểm tra lại ONVIF** và **Tìm camera ONVIF**. Kiểm tra ứng dụng tự đọc serial kể cả khi IP và UUID giữ nguyên. So sánh với nhãn máy và ghi kết quả. Khi IP đổi, kiểm tra nút **Đối chiếu camera** bị khóa trong lúc đọc và khi serial khác bản ghi. Bấm **Đọc serial ONVIF** để thử lại. Nếu camera yêu cầu đăng nhập, ghi lỗi và kiểm tra bản ghi không thay đổi. Nếu đã sai serial, kiểm tra nút vẫn khóa khi lần đọc lại gặp lỗi.
 
 ### Kiểm tra điều khiển
 

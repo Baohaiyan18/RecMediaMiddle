@@ -1,6 +1,6 @@
 # Kế hoạch triển khai Controllers và thêm camera bằng IP
 
-**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · F02.1 đã lưu và gán APC-R · Mốc 2 chờ kiểm thử thiết bị · Mốc 3 đã có chọn card mạng, tìm camera ONVIF, kiểm tra lại ONVIF từ camera đã lưu và xác nhận đổi IP thủ công
+**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · F02.1 đã lưu và gán APC-R · Mốc 2 chờ kiểm thử thiết bị · Mốc 3 tự đối chiếu serial đã lưu khi tìm hoặc kiểm tra lại camera ONVIF
 
 Tài liệu này chi tiết hóa [F01 và F02 trong kế hoạch tổng](./Ke-hoach-trien-khai-Middle-Control-Windows.md#L295) theo ba ảnh giao diện Middle Control 4.2.0 do người dùng cung cấp.
 
@@ -87,7 +87,8 @@ Giữ thứ tự 13 lựa chọn nhìn thấy trong ảnh. Mã loại lưu trong
 - [x] **F01.7–8 · Kiểm tra lại camera đã lưu.** Mở IP trong **Controllers → Cameras → Kiểm tra mạng IPv4**, chọn card rồi bấm [Kiểm tra lại ONVIF](./docs/camera-onvif-recheck.png). Chỉ hiển thị kết quả liên quan đến IP hoặc UUID đã lưu. Có thể bổ sung UUID hoặc xác nhận đổi IP từ đây. Khi IP cũ vẫn trả lời và UUID xuất hiện ở IP mới, ứng dụng báo xung đột và chặn cập nhật từ kết quả tìm kiếm. Nếu không có phản hồi phù hợp, giữ nguyên bản ghi và CAM.
 - [x] **F01.7–8 · Đối chiếu serial thủ công.** Mở camera đã lưu, chọn **Ghi serial camera** và nhập serial từ nhãn máy. Khi đổi IP thủ công hoặc xác nhận cập nhật ONVIF, nhập lại serial tại thiết bị đích. [Nếu serial không khớp](./docs/camera-serial.png), ứng dụng chặn cập nhật. Chọn **Serial nhập tay** để sửa hoặc xóa giá trị đã lưu. Camera chưa ghi serial vẫn dùng luồng xác nhận IP và UUID hiện có.
 - [x] **F01.7–8 · Đọc serial ONVIF theo yêu cầu.** Sau khi tìm hoặc kiểm tra lại camera, chọn **Đọc serial ONVIF** ở kết quả không xung đột. Ứng dụng hiển thị model, firmware và serial từ [GetDeviceInformation](https://www.onvif.org/specs/core/ONVIF-Core-Specification-v1906.pdf#page=61). Nếu serial khác bản ghi, giao diện khóa **Đối chiếu camera** cho kết quả đó. Nếu khớp, vẫn phải xác nhận thay đổi như trước. Ứng dụng không tự lưu serial hoặc chuyển CAM.
-- [ ] Đọc và đối chiếu danh tính phần cứng từ thiết bị khi phát hiện hoặc kết nối lại. Nếu IP đổi hoặc trỏ sang thiết bị khác, yêu cầu xác nhận trước khi chuyển liên kết CAM. Không tự hợp nhất hai camera chỉ vì trùng model.
+- [x] **F01.7–8 · Tự đối chiếu serial khi phát hiện.** Khi bấm **Tìm camera ONVIF** hoặc **Kiểm tra lại ONVIF**, ứng dụng tự đọc serial của kết quả khớp IP hoặc UUID với camera đã ghi serial, kể cả khi IP và UUID không đổi. Bỏ qua kết quả xung đột. Trong lúc đọc hoặc [khi serial khác bản ghi](./docs/camera-onvif-auto.png), nút **Đối chiếu camera** bị khóa. Nếu serial khớp, vẫn cần nhập serial trên nhãn và xác nhận thay đổi. Camera chưa ghi serial vẫn có thể đọc theo yêu cầu.
+- [ ] Kiểm chứng danh tính phần cứng trên LAN thật và khi kết nối lại. Nếu IP đổi hoặc trỏ sang thiết bị khác, yêu cầu xác nhận trước khi chuyển liên kết CAM. Không tự hợp nhất hai camera chỉ vì trùng model.
 
 **Nghiệm thu** — Quét hai lần và thêm thủ công cùng một camera chỉ tạo một bản ghi. Camera chưa thêm không chiếm CAM. Khởi động lại vẫn giữ camera đã lưu dù thiết bị đang tắt.
 
@@ -113,6 +114,13 @@ Khi gán APC-R qua IP, ứng dụng dừng chuyển động gimbal mô phỏng v
 **Nghiệm thu** — Ngắt gimbal khi APC-R vẫn online phải khóa điều khiển chuyển động và giữ kết nối camera. Bỏ gán APC-R không xóa camera cùng CAM.
 
 ## 5. Kiểm thử và bàn giao
+
+### F01.7–8 · Tự đối chiếu serial ONVIF · 14/12/2026
+
+- [x] Build React, kiểm tra định dạng Rust và đóng gói NSIS trên Windows x64, Middle Control 0.1.0 debug, Rust MSVC. SHA-256 của EXE chạy test là `40BDC4F87C54A24FE556ABC704D2C89FBD4AE273897A7BB208BC350AB8139A28`.
+- [x] Rust đạt 35/35, gồm đọc thông tin qua HTTP cục bộ và kiểm tra serial khi cập nhật IP hoặc UUID.
+- [x] Desktop đạt 63/63. WebView2 dùng ONVIF mô phỏng, lưu qua Rust thật. Kiểm tra tự đọc khi IP và UUID giữ nguyên, khi thiếu UUID và khi đổi IP. Không tự đọc khi xung đột. Thử phản hồi chậm, sai serial, lỗi xác thực, đọc lại khớp và giữ CAM 3 sau khi mở lại.
+- [ ] Thử trên LAN thật theo [biên bản F01](./docs/F01-kiem-thu-camera.md). Serial do camera tự khai báo. Nếu lần đọc đầu bị lỗi, vẫn có thể đối chiếu nhãn thủ công. Nếu đã phát hiện sai serial trong cùng kết quả, lỗi đọc lại không mở khóa cập nhật.
 
 ### F01.7–8 · Đọc serial ONVIF · 14/12/2026
 
