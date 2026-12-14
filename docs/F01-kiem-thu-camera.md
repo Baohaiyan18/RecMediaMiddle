@@ -33,6 +33,7 @@ Mỗi tổ hợp model, firmware và đường điều khiển có một dòng r
 | Ngày, người thử, phiên bản ứng dụng và SHA-256 của EXE | |
 | Hãng, model, firmware, mã nhận dạng đối chiếu trên máy | |
 | CAM, IP nguồn, UUID ONVIF nếu có | |
+| Serial trên nhãn máy và kết quả đối chiếu thủ công | |
 | Card mạng, IPv4 và tiền tố | |
 | Giao thức, cổng, cách xác thực, tài liệu API | |
 | Nếu qua ATEM, ghi model, firmware và số input của switcher | |
@@ -43,7 +44,7 @@ Mỗi tổ hợp model, firmware và đường điều khiển có một dòng r
 
 1. Chọn card trong **Kiểm tra mạng IPv4**. Tìm hai lần, lưu một lần và thử nhập trùng IP. Ghi thời gian phản hồi, IP nguồn và UUID. Kiểm tra chỉ có một bản ghi.
 2. Gán CAM, tắt camera rồi chọn **Kiểm tra lại ONVIF**. Mở lại ứng dụng và kiểm tra IP, UUID cùng CAM vẫn còn. Ghi nhận riêng việc không nhận được phản hồi và trạng thái kết nối điều khiển.
-3. Bật lại camera. Khi IP thay đổi, đối chiếu trên máy, thử hủy rồi xác nhận. Nếu IP cũ đã được dùng lại hoặc có UUID trùng, lưu bằng chứng xung đột. Không suy ra danh tính từ model hoặc UUID tự khai báo.
+3. Bật lại camera. Chọn **Ghi serial camera** và lưu serial trên nhãn máy. Khi IP thay đổi, thử nhập sai serial rồi hủy. Kiểm tra IP, UUID và CAM cũ vẫn còn. Nhập đúng serial trên máy đích rồi xác nhận. Mở lại và kiểm tra IP mới, serial và CAM. Nếu IP cũ đã được dùng lại hoặc có UUID trùng, lưu bằng chứng xung đột. Không suy ra danh tính từ model hoặc UUID tự khai báo.
 
 ### Kiểm tra điều khiển
 

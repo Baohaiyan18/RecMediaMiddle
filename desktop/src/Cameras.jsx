@@ -122,6 +122,34 @@ function NetworkCheck({ip, nic, selectNic, devices, choose, review, current}) {
   </details>
 }
 
+function ConfirmUpdate({confirm, send, cancel}) {
+  const [serial, setSerial] = useState('')
+  const {change, target, version, expected} = confirm
+  const onvif = change.op==='confirm_onvif'
+  const mismatch = expected && serial.trim()!==expected
+  return <>
+    {onvif ? <>
+      <strong>{confirm.name} · {target ? 'Giữ CAM '+target.id : 'Chưa gán CAM'}</strong>
+      <div>Đã lưu · {change.old_ip}<br/>UUID · {change.old_uuid || 'Chưa lưu'}</div>
+      <div>Phát hiện · {change.ip}<br/>UUID · {change.onvif_uuid}</div>
+      <p>UUID do thiết bị tự khai báo. Kiểm tra camera trước khi cập nhật.</p>
+    </> : <>
+      <p>{target ? 'CAM '+target.id : 'Chưa gán CAM'} · Đổi IP từ {change.confirmed_ip} sang {change.ip}?</p>
+      <p>Chưa xác minh danh tính thiết bị tại IP mới. Kiểm tra địa chỉ trước khi lưu.</p>
+    </>}
+    {expected && <label>Nhập serial trên nhãn camera tại {change.ip}
+      <input maxLength={64} value={serial} onChange={e=>setSerial(e.target.value)}/>
+      {mismatch && serial && <span role="alert">Serial không khớp với camera đã lưu</span>}
+    </label>}
+    <footer>
+      <button onClick={cancel}>Hủy</button>
+      <button disabled={!!mismatch} onClick={()=>send({...change,checked_serial:serial.trim()},target,version)}>
+        {onvif?'Xác nhận cập nhật':'Xác nhận đổi IP'}
+      </button>
+    </footer>
+  </>
+}
+
 function Editor({ id, apcr, studio, open, nic, selectNic }) {
   const dialog = useRef(null)
   const { devices, bindings, apcr_bindings, version } = studio.lab.settings.registry
@@ -166,9 +194,9 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
         setError('Nhập IPv4 hợp lệ, ví dụ 192.168.10.84')
         return
       }
-      if (assigned && device.ip!==change.ip) {
+      if ((assigned || device?.hardware_id) && device.ip!==change.ip) {
         setError('')
-        setConfirm({change:{...change,confirmed_ip:device.ip},target:assigned,version})
+        setConfirm({change:{...change,confirmed_ip:device.ip},target:assigned,version,expected:device.hardware_id})
       } else send(change)
     }}>
       <fieldset disabled={busy || !!confirm}>
@@ -187,7 +215,7 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
             const old = devices[key]
             const target = studio.cameras.find(c=>bindings[c.id]===key)
             setError('')
-            setConfirm({name:old.name,target,version,change:{op:'confirm_onvif',device:key,
+            setConfirm({name:old.name,target,version,expected:old.hardware_id,change:{op:'confirm_onvif',device:key,
               old_ip:old.ip,old_uuid:old.onvif_uuid,...camera}})
           }}/>
         {picked?.onvif_uuid && <span>Sẽ lưu UUID ONVIF · {picked.onvif_uuid}</span>}
@@ -201,6 +229,9 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
       </fieldset>
     </form>
     {device && !confirm && <fieldset disabled={busy || dirty}>
+      {!apcr && <button style={{overflowWrap:'anywhere'}} onClick={()=>setConfirm({op:'set_serial',serial:device.hardware_id || '',version})}>
+        {device.hardware_id?'Serial nhập tay · '+device.hardware_id:'Ghi serial camera'}
+      </button>}
       <label>Gán CAM<select value={assigned?.id ?? ''} onChange={e=>{
         const cam=studio.cameras.find(c=>c.id===Number(e.target.value))
         if (cam) setConfirm(cam)
@@ -211,22 +242,19 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
       </select></label>
       <button onClick={()=>setConfirm('delete')}>Xóa thiết bị</button>
     </fieldset>}
-    {confirm?.change?.op==='confirm_onvif' ? <fieldset disabled={busy}>
-      <strong>{confirm.name} · {confirm.target ? 'Giữ CAM '+confirm.target.id : 'Chưa gán CAM'}</strong>
-      <div>Đã lưu · {confirm.change.old_ip}<br/>UUID · {confirm.change.old_uuid || 'Chưa lưu'}</div>
-      <div>Phát hiện · {confirm.change.ip}<br/>UUID · {confirm.change.onvif_uuid}</div>
-      <p>UUID do thiết bị tự khai báo. Kiểm tra camera trước khi cập nhật.</p>
+    {confirm?.op==='set_serial' ? <fieldset disabled={busy}>
+      <label>Serial trên nhãn camera<input maxLength={64} value={confirm.serial}
+        onChange={e=>setConfirm({...confirm,serial:e.target.value})}/></label>
+      <p>Đối chiếu thủ công khi đổi IP hoặc UUID. Ứng dụng chưa đọc serial từ thiết bị.</p>
       <footer>
         <button onClick={()=>setConfirm(null)}>Hủy</button>
-        <button onClick={()=>send(confirm.change,confirm.target,confirm.version)}>Xác nhận cập nhật</button>
+        <button disabled={confirm.serial.trim()===(device.hardware_id || '')}
+          onClick={()=>send({op:'set_serial',device:id,serial:confirm.serial},assigned,confirm.version)}>
+          {confirm.serial.trim()?'Lưu serial':'Xóa serial'}
+        </button>
       </footer>
     </fieldset> : confirm?.change ? <fieldset disabled={busy}>
-      <p>CAM {confirm.target.id} · Đổi IP từ {confirm.change.confirmed_ip} sang {confirm.change.ip}?</p>
-      <p>Chưa xác minh danh tính thiết bị tại IP mới. Kiểm tra địa chỉ trước khi giữ liên kết CAM.</p>
-      <footer>
-        <button onClick={()=>setConfirm(null)}>Hủy</button>
-        <button onClick={()=>send(confirm.change,confirm.target,confirm.version)}>Xác nhận đổi IP</button>
-      </footer>
+      <ConfirmUpdate confirm={confirm} send={send} cancel={()=>setConfirm(null)}/>
     </fieldset> : confirm && <fieldset disabled={busy}>
       {confirm==='delete' ? <p>Xóa {device.ip} và bỏ gán CAM?</p> :
         <p>CAM {confirm.id} · Thay {devices[links[confirm.id]]?.ip ?? (apcr?'APC-R':confirm.name)+' (SIM)'} bằng {device.ip}?</p>}
