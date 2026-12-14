@@ -799,7 +799,7 @@ test('UI-06 both connected panels identify a lost CAM and resume without replay'
  await cam(1)
  await click('Nối lại CAM 1')
  for(const name of panels){
-   await button('Enquiry '+name).press('Enter')
+   await button('Enquiry '+name).and(page.locator(':enabled')).press('Enter')
    const group=page.getByRole('group',{name:new RegExp('^'+name+' · panel')})
    await group.getByText(/Panel online · CAM 1 online .*lệnh enquiry/).waitFor()
    assert.doesNotMatch(await group.innerText(),/Dữ liệu cũ|offline/)

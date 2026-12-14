@@ -30,11 +30,12 @@ export default function Cameras({ studio }) {
   </>
 }
 
-function Discovery({selected, devices, choose}) {
+function Discovery({selected, devices, choose, review}) {
   const [results, setResults] = useState(null)
   const [searching, setSearching] = useState(false)
   const [error, setError] = useState('')
   async function search() {
+    choose(null)
     setSearching(true)
     setResults(null)
     setError('')
@@ -45,23 +46,39 @@ function Discovery({selected, devices, choose}) {
       setError('Không tìm được camera. Vẫn có thể nhập IP thủ công. '+String(e))
     } finally { setSearching(false) }
   }
-  const pending = results?.filter(ip=>!Object.values(devices).some(d=>d.ip===ip))
+  const saved = Object.keys(devices)
+  const pending = results?.map(camera=>{
+    const {ip,onvif_uuid} = camera
+    const byIp = saved.find(k=>devices[k].ip===ip)
+    const byUuid = onvif_uuid && saved.find(k=>devices[k].onvif_uuid===onvif_uuid)
+    const conflict = (byIp && byUuid && byIp!==byUuid) || devices[byIp]?.kind==='apcr'
+      || (onvif_uuid && results.some(other=>other.ip!==ip && other.onvif_uuid===onvif_uuid))
+    if (!conflict && byIp && (!onvif_uuid || byIp===byUuid)) return null
+    return {camera,match:byUuid || byIp,conflict}
+  }).filter(Boolean)
   return <div className="discovery" aria-live="polite">
     <button type="button" disabled={!selected || searching} onClick={search}>
       {searching?'Đang tìm…':'Tìm camera ONVIF'}
     </button>
     {error}
     {pending?.length===0 && 'Không tìm thấy camera mới. Có thể nhập IP thủ công.'}
-    {pending?.map(ip=><div key={ip}>
-      <strong>🔍 {ip}</strong>
-      <div>Found on the network — not added yet</div>
-      <button type="button" onClick={()=>choose(ip)}>Add this camera</button>
+    {pending?.map(({camera,match,conflict})=><div key={camera.ip}>
+      <strong>🔍 {camera.ip}</strong>
+      {camera.onvif_uuid && <span>UUID · {camera.onvif_uuid}</span>}
+      {conflict ? <span>Xung đột IP hoặc UUID. Kiểm tra thiết bị trên mạng.</span> :
+        match ? <>
+          <span>{devices[match].name} · {devices[match].ip!==camera.ip ? 'IP đã thay đổi' :
+            devices[match].onvif_uuid ? 'UUID khác bản ghi đã lưu' : 'Chưa lưu UUID'}</span>
+          <button type="button" onClick={()=>review(Number(match),camera)}>Đối chiếu camera</button>
+        </> : <>
+          <div>Found on the network — not added yet</div>
+          <button type="button" onClick={()=>choose(camera)}>Add this camera</button>
+        </>}
     </div>)}
-    {!!pending?.length && 'Chọn camera để điền IP, kiểm tra loại rồi bấm Add.'}
   </div>
 }
 
-function NetworkCheck({ip, nic, selectNic, devices, choose}) {
+function NetworkCheck({ip, nic, selectNic, devices, choose, review}) {
   const [interfaces, setInterfaces] = useState([])
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
@@ -89,7 +106,7 @@ function NetworkCheck({ip, nic, selectNic, devices, choose}) {
     </select></label>
     <div role="status">{loading?'Đang đọc card mạng…':message || networkHint(ip,selected) || (selected?'Đã chọn card mạng.':'Chọn card để kiểm tra mạng con.')}</div>
     <button type="button" disabled={loading} onClick={refresh}>Làm mới card mạng</button>
-    {choose && !loading && <Discovery key={nic} selected={selected} devices={devices} choose={choose}/>}
+    {choose && !loading && <Discovery key={nic} selected={selected} devices={devices} choose={choose} review={review}/>}
   </details>
 }
 
@@ -99,6 +116,7 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
   const links = apcr ? apcr_bindings : bindings
   const device = devices[id]
   const [ip, setIp] = useState(device?.ip ?? '')
+  const [picked, setPicked] = useState(null)
   const [kind, setKind] = useState(device?.kind ?? (apcr?'apcr':types[0].code))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -114,7 +132,7 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
     setError('')
     try {
       await invoke('lab_action', { id:target.id, session:target.session, action:{ type:'devices', version:expectedVersion, change } })
-      if (!id) open(version+1)
+      if (!id) open(change.device ?? version+1)
       else if (change.op==='remove') open(null)
       setConfirm(null)
     } catch (e) { setConfirm(null); setError(String(e)) }
@@ -125,11 +143,12 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
     onCancel={e=>{ e.preventDefault(); if (!busy) open(null) }}>
     <h2 id="ip-title">{device ? device.name+' · '+device.ip : apcr?'Add APC-R by IP':'Add camera by IP'}</h2>
     {device && <p>Chưa hỗ trợ giao thức · {assigned ? 'CAM '+assigned.id : 'Chưa gán CAM'}</p>}
+    {device?.onvif_uuid && <p>UUID ONVIF · {device.onvif_uuid}</p>}
     {device && apcr && <p>LAN APC-R · Chưa xác minh<br/>Gimbal · Chưa xác minh</p>}
-    <form onSubmit={e=>{
+    <form hidden={confirm?.change?.op==='confirm_onvif'} onSubmit={e=>{
       e.preventDefault()
       if (duplicate || confirm) return
-      const change = {op:'save',device:id||null,ip:ip.trim(),kind}
+      const change = {op:'save',device:id||null,ip:ip.trim(),kind,onvif_uuid:picked?.onvif_uuid}
       if (parseIPv4(change.ip)===null) {
         setError('Nhập IPv4 hợp lệ, ví dụ 192.168.10.84')
         return
@@ -141,11 +160,24 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
     }}>
       <fieldset disabled={busy || !!confirm}>
         <label>IP address<input autoFocus placeholder="192.168.10.84" value={ip}
-          onChange={e=>{ setIp(e.target.value); setError('') }}/></label>
+          onChange={e=>{ setPicked(null); setIp(e.target.value); setError('') }}/></label>
         {duplicate && <button type="button" onClick={()=>open(Number(duplicate))}>IP đã tồn tại · Mở {devices[duplicate].name}</button>}
         {error && <div role="alert">{error}</div>}
         <NetworkCheck ip={ip} nic={nic} selectNic={selectNic} devices={devices}
-          choose={!apcr && !id ? value=>{ setIp(value); setError('') } : null}/>
+          choose={!apcr && !id ? camera=>{
+            if (camera) setIp(camera.ip)
+            else if (picked) setIp('')
+            setPicked(camera)
+            setError('')
+          } : null}
+          review={(key,camera)=>{
+            const old = devices[key]
+            const target = studio.cameras.find(c=>bindings[c.id]===key)
+            setError('')
+            setConfirm({name:old.name,target,version,change:{op:'confirm_onvif',device:key,
+              old_ip:old.ip,old_uuid:old.onvif_uuid,...camera}})
+          }}/>
+        {picked?.onvif_uuid && <span>Sẽ lưu UUID ONVIF · {picked.onvif_uuid}</span>}
         {!apcr && <label>Camera type<select value={kind} onChange={e=>setKind(e.target.value)}>
           {types.map(t=><option key={t.code} value={t.code}>{t.label}</option>)}
         </select></label>}
@@ -166,7 +198,16 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
       </select></label>
       <button onClick={()=>setConfirm('delete')}>Xóa thiết bị</button>
     </fieldset>}
-    {confirm?.change ? <fieldset disabled={busy}>
+    {confirm?.change?.op==='confirm_onvif' ? <fieldset disabled={busy}>
+      <strong>{confirm.name} · {confirm.target ? 'Giữ CAM '+confirm.target.id : 'Chưa gán CAM'}</strong>
+      <div>Đã lưu · {confirm.change.old_ip}<br/>UUID · {confirm.change.old_uuid || 'Chưa lưu'}</div>
+      <div>Phát hiện · {confirm.change.ip}<br/>UUID · {confirm.change.onvif_uuid}</div>
+      <p>UUID do thiết bị tự khai báo. Kiểm tra camera trước khi cập nhật.</p>
+      <footer>
+        <button onClick={()=>setConfirm(null)}>Hủy</button>
+        <button onClick={()=>send(confirm.change,confirm.target,confirm.version)}>Xác nhận cập nhật</button>
+      </footer>
+    </fieldset> : confirm?.change ? <fieldset disabled={busy}>
       <p>CAM {confirm.target.id} · Đổi IP từ {confirm.change.confirmed_ip} sang {confirm.change.ip}?</p>
       <p>Chưa xác minh danh tính thiết bị tại IP mới. Kiểm tra địa chỉ trước khi giữ liên kết CAM.</p>
       <footer>

@@ -1,6 +1,6 @@
 # Kế hoạch triển khai Controllers và thêm camera bằng IP
 
-**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · F02.1 đã lưu và gán APC-R · Mốc 2 chờ kiểm thử thiết bị · Mốc 3 đã có chọn card mạng, tìm camera ONVIF và xác nhận đổi IP thủ công
+**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · F02.1 đã lưu và gán APC-R · Mốc 2 chờ kiểm thử thiết bị · Mốc 3 đã có chọn card mạng, tìm camera ONVIF, đối chiếu UUID khi tìm lại và xác nhận đổi IP thủ công
 
 Tài liệu này chi tiết hóa [F01 và F02 trong kế hoạch tổng](./Ke-hoach-trien-khai-Middle-Control-Windows.md#L295) theo ba ảnh giao diện Middle Control 4.2.0 do người dùng cung cấp.
 
@@ -83,6 +83,7 @@ Giữ thứ tự 13 lựa chọn nhìn thấy trong ảnh. Mã loại lưu trong
 - [x] **F01.7–8 · Tìm camera ONVIF qua WS-Discovery.** Mở **Controllers → Cameras → Add by IP… → Kiểm tra mạng IPv4**, chọn card và bấm **Tìm camera ONVIF**. Trong [danh sách kết quả mô phỏng](./docs/camera-onvif.png), bấm **Add this camera** để điền IP. Kiểm tra loại camera rồi bấm **Add** để lưu. Vẫn có thể nhập IP thủ công.
 - [ ] Xác minh phát hiện trên LAN với từng model và firmware thật. Phiên bản này chỉ nhận phản hồi có kiểu `NetworkVideoTransmitter` theo [tài liệu ONVIF](https://www.onvif.org/wp-content/uploads/2026/01/ONVIF_Device_Feature_Discovery_Specification_25.06.pdf#page=51). Thiết bị chỉ khai báo `tds:Device` có thể không xuất hiện.
 - [x] Khi sửa IP thủ công của camera hoặc APC-R đang gán CAM, [hiển thị CAM, IP cũ và IP mới](./docs/camera-ip-confirm.png). Hủy giữ nguyên dữ liệu đã lưu. Rust từ chối đổi IP nếu thiếu xác nhận, sai IP cũ hoặc phiên bản danh sách đã thay đổi.
+- [x] **F01.7–8 · Đối chiếu UUID ONVIF khi tìm lại.** Khi chọn **Add this camera**, lưu UUID hợp lệ từ `EndpointReference` cùng IP nguồn. Nếu cùng UUID chuyển sang IP mới hoặc IP đã lưu trả về UUID khác, chọn **Đối chiếu camera** để [xem thông tin cũ và mới](./docs/camera-onvif-uuid.png). Chỉ cập nhật sau khi xác nhận. Giữ nguyên CAM, tăng phiên khi thay IP hoặc UUID. Có thể bổ sung UUID cho camera đã nhập tay tại cùng IP.
 - [ ] Đối chiếu danh tính phần cứng khi phát hiện thiết bị hoặc kết nối lại. Nếu IP đổi hoặc trỏ sang thiết bị khác, yêu cầu xác nhận trước khi chuyển liên kết CAM. Không tự hợp nhất hai camera chỉ vì trùng model.
 
 **Nghiệm thu** — Quét hai lần và thêm thủ công cùng một camera chỉ tạo một bản ghi. Camera chưa thêm không chiếm CAM. Khởi động lại vẫn giữ camera đã lưu dù thiết bị đang tắt.
@@ -108,6 +109,13 @@ Khi gán APC-R qua IP, ứng dụng dừng chuyển động gimbal mô phỏng v
 **Nghiệm thu** — Ngắt gimbal khi APC-R vẫn online phải khóa điều khiển chuyển động và giữ kết nối camera. Bỏ gán APC-R không xóa camera cùng CAM.
 
 ## 5. Kiểm thử và bàn giao
+
+### F01.7–8 · Đối chiếu UUID ONVIF · 14/12/2026
+
+- [x] Build React, kiểm tra định dạng Rust và đóng gói NSIS thành công trên Windows x64, Middle Control 0.1.0 debug, Rust MSVC. SHA-256 của EXE chạy test là `6C8D494AFBB5084615EF38ED4FEF69AEB89D0B215360589416BD7A8DE48B0C75`.
+- [x] Rust đạt 29/29. Kiểm tra UUID thuộc đúng phản hồi video, từ chối UUID trùng hoặc sai, IP cũ sai và phiên bản cũ. Kiểm tra giữ CAM 3 qua hai lần cập nhật và đọc lại cấu hình. Đổi IP thủ công sẽ xóa UUID cũ.
+- [x] Desktop đạt 61/61 trên bản cuối. WebView2 dùng phản hồi ONVIF mô phỏng và lưu qua Rust. Đã thử xung đột UUID trên hai IP, hủy rồi xác nhận đổi IP, thay UUID tại cùng IP và giữ CAM 3. Lượt đầu đạt 60/61. Đã sửa test UI-06 để chờ nút Enquiry bật sau khi nối lại CAM rồi mới nhấn Enter.
+- [ ] Chờ đối chiếu trên LAN thật. UUID do thiết bị tự khai báo, chưa xác minh danh tính phần cứng. Nếu thiếu UUID hợp lệ hoặc có nhiều UUID khác nhau tại cùng IP, chỉ dùng IP. Khi nhiều IP cùng khai báo một UUID, giao diện báo xung đột và không đề xuất cập nhật.
 
 ### F01.7–8 · Tìm camera ONVIF · 14/12/2026
 

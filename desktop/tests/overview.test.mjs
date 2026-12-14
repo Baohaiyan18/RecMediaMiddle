@@ -298,7 +298,7 @@ test('All 13 camera types retain their labels after restart and reject a duplica
   }
 })
 
-test('ONVIF search offers unsaved cameras and reuses manual IP validation', async t=>{
+test('ONVIF search checks IP and UUID before updating the assigned camera', async t=>{
   const {page} = await openDesktop(t,undefined,undefined,false)
   await page.locator('.camera').first().waitFor()
   // Stub only network IPC. Saving, reopening and duplicate checks use the real registry.
@@ -311,7 +311,7 @@ test('ONVIF search offers unsaved cameras and reuses manual IP validation', asyn
       }
       if (String(url).endsWith('/discover_cameras')) {
         const {index,ip,prefix} = JSON.parse(init.body)
-        return json(index===7 && ip==='192.0.2.1' && prefix===24 ? ['192.0.2.84'] : [])
+        return json(index===7 && ip==='192.0.2.1' && prefix===24 ? window.testResults ?? [{ip:'192.0.2.84',onvif_uuid:'aabbccdd-1234-4123-8111-123456789abc'}] : [])
       }
       return original(url,init)
     }
@@ -339,6 +339,9 @@ test('ONVIF search offers unsaved cameras and reuses manual IP validation', asyn
   assert.equal(await input.inputValue(),'192.0.2.84')
   await dialog.getByRole('button',{name:'Add',exact:true}).click()
   await dialog.getByText(/Chưa gán CAM/).waitFor()
+  await dialog.getByLabel('Gán CAM').selectOption('3')
+  await dialog.getByText('Thay camera',{exact:true}).click()
+  await dialog.getByText('Chưa hỗ trợ giao thức · CAM 3').waitFor()
   await dialog.getByText('Đóng',{exact:true}).click()
   await show()
   await search.click()
@@ -346,4 +349,32 @@ test('ONVIF search offers unsaved cameras and reuses manual IP validation', asyn
   await input.fill('192.0.2.84')
   await dialog.getByText(/IP đã tồn tại/).waitFor()
   assert.ok(await dialog.getByRole('button',{name:'Add',exact:true}).isDisabled())
+  await input.fill('')
+  await page.evaluate(()=>{
+    window.testResults = ['192.0.2.84','192.0.2.85'].map(ip=>({ip,onvif_uuid:'aabbccdd-1234-4123-8111-123456789abc'}))
+  })
+  await search.click()
+  await dialog.getByText(/Xung đột IP/).first().waitFor()
+  assert.equal(await choose.count(),0)
+  assert.equal(await dialog.getByText('Đối chiếu camera',{exact:true}).count(),0)
+  await page.evaluate(()=>{ window.testResults=[{ip:'192.0.2.85',onvif_uuid:'aabbccdd-1234-4123-8111-123456789abc'}] })
+  await search.click()
+  const review = dialog.getByText('Đối chiếu camera',{exact:true})
+  await review.click()
+  await dialog.getByText(/Giữ CAM 3/).waitFor()
+  await dialog.getByText('Hủy',{exact:true}).click()
+  await dialog.getByText(/IP đã thay đổi/).waitFor()
+  await review.click()
+  await dialog.getByText('Xác nhận cập nhật').click()
+  await dialog.getByRole('heading',{name:/Camera 1 · 192.0.2.85/}).waitFor()
+  await dialog.getByText('Đóng',{exact:true}).click()
+  await show()
+  await page.evaluate(()=>{ window.testResults=[{ip:'192.0.2.85',onvif_uuid:'bbbbccdd-1234-4123-8111-123456789abc'}] })
+  await search.click()
+  await dialog.getByText(/UUID khác bản ghi/).waitFor()
+  await review.click()
+  if (process.env.IDENTITY_SCREENSHOT) await dialog.screenshot({path:process.env.IDENTITY_SCREENSHOT})
+  await dialog.getByText('Xác nhận cập nhật').click()
+  await dialog.getByText(/UUID ONVIF · bbbb/).waitFor()
+  assert.equal(await dialog.getByLabel('Gán CAM').inputValue(),'3')
 })

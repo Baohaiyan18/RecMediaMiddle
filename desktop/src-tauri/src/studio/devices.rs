@@ -8,6 +8,7 @@ pub struct Device {
     kind: String,
     name: String,
     hardware_id: Option<String>,
+    onvif_uuid: Option<String>,
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -27,6 +28,14 @@ pub enum Change {
         ip: String,
         kind: String,
         confirmed_ip: Option<Ipv4Addr>,
+        onvif_uuid: Option<String>,
+    },
+    ConfirmOnvif {
+        device: u64,
+        old_ip: Ipv4Addr,
+        old_uuid: Option<String>,
+        ip: Ipv4Addr,
+        onvif_uuid: String,
     },
     Bind {
         device: u64,
@@ -46,12 +55,24 @@ impl Registry {
         let types: Vec<Kind> =
             serde_json::from_str(include_str!("../../../src/camera-types.json")).unwrap();
         let mut ips = std::collections::HashSet::new();
+        let mut endpoints = std::collections::HashSet::new();
         for (&id, d) in &self.devices {
             if id == 0
                 || id > self.version
                 || (d.kind != "apcr" && !types.iter().any(|k| k.code == d.kind))
             {
                 return Err("Loại hoặc ID thiết bị không hợp lệ".into());
+            }
+            if let Some(value) = &d.onvif_uuid {
+                if d.kind == "apcr"
+                    || !uuid::Uuid::parse_str(value)
+                        .is_ok_and(|id| !id.is_nil() && id.to_string() == *value)
+                {
+                    return Err("UUID ONVIF không hợp lệ".into());
+                }
+                if !endpoints.insert(value) {
+                    return Err("UUID ONVIF đã tồn tại".into());
+                }
             }
             if !ips.insert(d.ip) {
                 return Err("IP đã tồn tại".into());
@@ -74,10 +95,10 @@ impl Registry {
         Ok(())
     }
 
-    fn at(&self, cam: u8) -> Option<(u64, Ipv4Addr, &str)> {
+    fn at(&self, cam: u8) -> Option<(u64, Ipv4Addr, &str, Option<&str>)> {
         let id = *self.bindings.get(&cam)?;
         let d = &self.devices[&id];
-        Some((id, d.ip, &d.kind))
+        Some((id, d.ip, &d.kind, d.onvif_uuid.as_deref()))
     }
 }
 
@@ -94,6 +115,7 @@ impl Studio {
                 ip,
                 kind,
                 confirmed_ip,
+                mut onvif_uuid,
             } => {
                 let apcr = kind == "apcr";
                 let ip = ip
@@ -106,7 +128,11 @@ impl Studio {
                     if (old.kind == "apcr") != apcr {
                         return Err("Không thể đổi nhóm thiết bị".into());
                     }
+                    if onvif_uuid.is_some() {
+                        return Err("Cần xác nhận UUID ONVIF".into());
+                    }
                     if old.ip == ip {
+                        onvif_uuid = old.onvif_uuid.clone();
                         hardware_id = old.hardware_id.clone();
                     } else if confirmed_ip != Some(old.ip)
                         && next
@@ -130,8 +156,32 @@ impl Studio {
                             format!("Camera {id}")
                         },
                         hardware_id,
+                        onvif_uuid,
                     },
                 );
+            }
+            Change::ConfirmOnvif {
+                device,
+                old_ip,
+                old_uuid,
+                ip,
+                onvif_uuid,
+            } => {
+                let d = next
+                    .devices
+                    .get_mut(&device)
+                    .ok_or("Không tìm thấy thiết bị")?;
+                if d.ip != old_ip
+                    || d.onvif_uuid != old_uuid
+                    || (old_ip != ip && old_uuid.as_ref() != Some(&onvif_uuid))
+                {
+                    return Err("IP hoặc UUID ONVIF không khớp".into());
+                }
+                if old_uuid.as_ref() != Some(&onvif_uuid) {
+                    d.hardware_id = None;
+                }
+                d.ip = ip;
+                d.onvif_uuid = Some(onvif_uuid);
             }
             Change::Bind { device, cam } => {
                 let d = next.devices.get(&device).ok_or("Không tìm thấy thiết bị")?;
@@ -204,6 +254,7 @@ mod tests {
             ip: ip.into(),
             kind: kind.into(),
             confirmed_ip: None,
+            onvif_uuid: None,
         }
     }
 
@@ -225,6 +276,7 @@ mod tests {
                 ip: "10.0.0.2".into(),
                 kind: kind.into(),
                 confirmed_ip,
+                onvif_uuid: None,
             };
             let old = "10.0.0.1".parse().unwrap();
             assert!(s.change_devices(2, edit(None)).is_err());
@@ -241,6 +293,65 @@ mod tests {
                 Some(&1)
             );
         }
+    }
+
+    #[test]
+    fn confirm_onvif_checks_previous_values_and_preserves_cam() {
+        let mut s = Studio::default();
+        let first = "aabbccdd-1234-4123-8111-123456789abc";
+        let second = "bbbbccdd-1234-4123-8111-123456789abc";
+        let add = |ip: &str| Change::Save {
+            device: None,
+            ip: ip.into(),
+            kind: "canon".into(),
+            onvif_uuid: Some(first.into()),
+            confirmed_ip: None,
+        };
+        s.change_devices(0, add("10.0.0.1")).unwrap();
+        assert!(s.change_devices(1, add("10.0.0.2")).is_err());
+        s.change_devices(
+            1,
+            Change::Bind {
+                device: 1,
+                cam: Some(3),
+            },
+        )
+        .unwrap();
+        let update = |old, new, previous: &str, uuid: &str| Change::ConfirmOnvif {
+            device: 1,
+            old_ip: Ipv4Addr::new(10, 0, 0, old),
+            old_uuid: Some(previous.into()),
+            ip: Ipv4Addr::new(10, 0, 0, new),
+            onvif_uuid: uuid.into(),
+        };
+        let session = s.cameras[2].session;
+        assert!(s.change_devices(1, update(1, 2, first, first)).is_err());
+        assert!(s.change_devices(2, update(3, 2, first, first)).is_err());
+        assert!(s.change_devices(2, update(1, 1, second, second)).is_err());
+        assert!(s.change_devices(2, update(1, 2, first, second)).is_err());
+        assert!(s.change_devices(2, update(1, 1, first, "bad")).is_err());
+        assert_eq!(s.cameras[2].session, session);
+        s.change_devices(2, update(1, 2, first, first)).unwrap();
+        s.change_devices(3, update(2, 2, first, second)).unwrap();
+        assert_eq!(s.cameras[2].session, session + 2);
+        let loaded: Settings =
+            serde_json::from_slice(&serde_json::to_vec(&s.lab.settings).unwrap()).unwrap();
+        assert_eq!(
+            loaded.registry.at(3),
+            Some((1, Ipv4Addr::new(10, 0, 0, 2), "canon", Some(second)))
+        );
+        let mut manual = save("10.0.0.3", "canon");
+        if let Change::Save {
+            device,
+            confirmed_ip,
+            ..
+        } = &mut manual
+        {
+            *device = Some(1);
+            *confirmed_ip = Some(Ipv4Addr::new(10, 0, 0, 2));
+        }
+        s.change_devices(4, manual).unwrap();
+        assert_eq!(s.lab.settings.registry.devices[&1].onvif_uuid, None);
     }
 
     #[test]
