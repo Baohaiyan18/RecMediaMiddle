@@ -551,6 +551,11 @@ impl Studio {
                 _ => return Err("Pro đang tắt".into()),
             }
         }
+        if self.lab.settings.registry.apcr_bindings.contains_key(&id)
+            && matches!(action, Action::Apcr { .. } | Action::Gimbal { .. })
+        {
+            return Err("Chưa hỗ trợ giao thức APC-R qua IP".into());
+        }
         if self.lab.settings.registry.bindings.contains_key(&id)
             && matches!(action, Action::Feed { .. } | Action::Video { .. })
         {
@@ -618,9 +623,10 @@ impl Studio {
                     .registry
                     .bindings
                     .keys()
+                    .chain(self.lab.settings.registry.apcr_bindings.keys())
                     .any(|id| *id <= 2)
                 {
-                    return Err("Bỏ gán camera IP trước khi đổi CAM 1 và 2".into());
+                    return Err("Bỏ gán thiết bị IP trước khi đổi CAM 1 và 2".into());
                 }
                 self.lab.settings.swapped = !self.lab.settings.swapped;
                 let session = self.cameras.iter().map(|c| c.session).max().unwrap() + 1;

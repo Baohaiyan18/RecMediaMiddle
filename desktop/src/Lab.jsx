@@ -9,6 +9,7 @@ const devices = ['Gamepad','Middle Remote · Direct','Remote Pro · Glue']
 
 export default function Lab({ camera, studio, cameraIds }) {
   const { lab, pro } = studio
+  const apcr = lab.settings.registry.apcr_bindings[camera.id]
   const [device, deviceTo] = useState(0)
   const [endpoint, endpointTo] = useState('')
   const [code, codeTo] = useState('')
@@ -92,7 +93,8 @@ export default function Lab({ camera, studio, cameraIds }) {
       <label>Trục APC-R<select value={axis} onChange={e=>axisTo(e.target.value)}>{['pan','tilt','roll'].map(x=><option key={x}>{x}</option>)}</select></label>
       <label>Giới hạn tốc độ (%)<input type="number" value={limit} min="1" max="100" onChange={e=>limitTo(+e.target.value)}/></label>
       <button onClick={()=>act('usb_setup',{axis,limit})}>Cấu hình USB mô phỏng</button>
-      <button onClick={()=>act('apcr',{online:!camera.apcr_lan})}>{camera.apcr_lan?'Ngắt':'Nối'} LAN APC-R</button>
+      {apcr ? <span>LAN APC-R · Chưa xác minh</span> :
+        <button onClick={()=>act('apcr',{online:!camera.apcr_lan})}>{camera.apcr_lan?'Ngắt':'Nối'} LAN APC-R</button>}
       <label>Thiết bị<select aria-label="Thiết bị" value={device} onChange={e => deviceTo(+e.target.value)}>
         {devices.map((name,i) => <option key={i} value={i}>{name}</option>)}</select></label>
       {pro && <><label>Operator<select value={operator} onChange={e=>setOperator(+e.target.value)}>
@@ -119,7 +121,8 @@ export default function Lab({ camera, studio, cameraIds }) {
       <button onClick={() => input('button')}>Phát nút controller</button>
       {device > 0 && <><button onClick={() => input('encoder',{step:1})}>Encoder + iris</button>
         <output>{device===2?'OLED mô phỏng':'Feedback nút'} · {lab.controllers[device] ? `CAM ${target.id} · Iris ${target.iris} · ${mapping.button_slot ? 'Recall '+mapping.button_slot : 'Stop'}` : 'Remote mất kết nối'}</output></>}
-      <button onClick={() => act('gimbal',{online:!camera.gimbal})}>{camera.gimbal ? 'Tháo gimbal' : 'Gắn gimbal'} CAM {camera.id}</button>
+      {apcr ? <span>Gimbal · Chưa xác minh</span> :
+        <button onClick={() => act('gimbal',{online:!camera.gimbal})}>{camera.gimbal ? 'Tháo gimbal' : 'Gắn gimbal'} CAM {camera.id}</button>}
     </fieldset>
     <section id="presets" tabIndex={-1}>
       <h1>Camera &amp; Gimbal Presets</h1>

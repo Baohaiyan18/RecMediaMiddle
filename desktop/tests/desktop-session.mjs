@@ -23,7 +23,7 @@ export async function openDesktop(t, configDir, executable = process.env.MIDDLE_
   for (let attempt = 0; attempt < 120 && !port; attempt++) {
     assert.equal(child.exitCode, null, 'desktop exited during startup')
     try { port = (await readFile(join(profile, 'EBWebView', 'DevToolsActivePort'), 'utf8')).split(/\r?\n/)[0] }
-    catch (e) { if (e.code !== 'ENOENT') throw e }
+    catch (e) { if (e.code !== 'ENOENT' && e.code !== 'EBUSY') throw e }
     if (!port) await delay(200)
   }
   assert.ok(port, 'WebView2 debug endpoint')

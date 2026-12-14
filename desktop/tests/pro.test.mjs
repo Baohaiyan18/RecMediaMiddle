@@ -1030,6 +1030,7 @@ test('UI-05 cue step announcements exclude the countdown and follow the running 
  await click('Lưu cue')
  await click('Start cue')
  const status=page.locator('#cues [role=status][aria-atomic=true]').filter({hasText:'CAM 1'})
+ await status.waitFor()
  assert.equal(await status.count(),1)
  assert.equal(await status.innerText(),'CAM 1 · sequence · bank 1 · bước 1/2 · slot 1')
  await cam(2)

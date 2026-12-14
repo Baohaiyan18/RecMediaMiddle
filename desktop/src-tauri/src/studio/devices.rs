@@ -15,6 +15,8 @@ pub struct Registry {
     version: u64,
     devices: BTreeMap<u64, Device>,
     pub bindings: BTreeMap<u8, u64>,
+    #[serde(default)]
+    pub apcr_bindings: BTreeMap<u8, u64>,
 }
 
 #[derive(Deserialize)]
@@ -24,6 +26,7 @@ pub enum Change {
         device: Option<u64>,
         ip: String,
         kind: String,
+        confirmed_ip: Option<Ipv4Addr>,
     },
     Bind {
         device: u64,
@@ -44,20 +47,28 @@ impl Registry {
             serde_json::from_str(include_str!("../../../src/camera-types.json")).unwrap();
         let mut ips = std::collections::HashSet::new();
         for (&id, d) in &self.devices {
-            if id == 0 || id > self.version || !types.iter().any(|k| k.code == d.kind) {
-                return Err("Loại hoặc ID camera không hợp lệ".into());
+            if id == 0
+                || id > self.version
+                || (d.kind != "apcr" && !types.iter().any(|k| k.code == d.kind))
+            {
+                return Err("Loại hoặc ID thiết bị không hợp lệ".into());
             }
             if !ips.insert(d.ip) {
                 return Err("IP đã tồn tại".into());
             }
         }
         let mut assigned = std::collections::HashSet::new();
-        for (&cam, &device) in &self.bindings {
-            if !(1..=CAMERA_COUNT).contains(&cam)
-                || !self.devices.contains_key(&device)
-                || !assigned.insert(device)
-            {
-                return Err("Liên kết CAM không hợp lệ".into());
+        for (apcr, bindings) in [(false, &self.bindings), (true, &self.apcr_bindings)] {
+            for (&cam, &device) in bindings {
+                if !(1..=CAMERA_COUNT).contains(&cam)
+                    || !self
+                        .devices
+                        .get(&device)
+                        .is_some_and(|d| (d.kind == "apcr") == apcr)
+                    || !assigned.insert(device)
+                {
+                    return Err("Liên kết CAM không hợp lệ".into());
+                }
             }
         }
         Ok(())
@@ -78,36 +89,65 @@ impl Studio {
         }
         next.version += 1;
         match change {
-            Change::Save { device, ip, kind } => {
-                if device.is_some_and(|id| !next.devices.contains_key(&id)) {
-                    return Err("Không tìm thấy camera".into());
-                }
+            Change::Save {
+                device,
+                ip,
+                kind,
+                confirmed_ip,
+            } => {
+                let apcr = kind == "apcr";
                 let ip = ip
                     .trim()
                     .parse::<Ipv4Addr>()
                     .map_err(|_| "Nhập IPv4 hợp lệ, ví dụ 192.168.10.84")?;
+                let mut hardware_id = None;
+                if let Some(id) = device {
+                    let old = next.devices.get(&id).ok_or("Không tìm thấy thiết bị")?;
+                    if (old.kind == "apcr") != apcr {
+                        return Err("Không thể đổi nhóm thiết bị".into());
+                    }
+                    if old.ip == ip {
+                        hardware_id = old.hardware_id.clone();
+                    } else if confirmed_ip != Some(old.ip)
+                        && next
+                            .bindings
+                            .values()
+                            .chain(next.apcr_bindings.values())
+                            .any(|&bound| bound == id)
+                    {
+                        return Err("Cần xác nhận đổi IP của thiết bị đang gán CAM".into());
+                    }
+                }
                 let id = device.unwrap_or(next.version);
                 next.devices.insert(
                     id,
                     Device {
                         ip,
                         kind,
-                        name: format!("Camera {id}"),
-                        hardware_id: None,
+                        name: if apcr {
+                            format!("APC-R {id}")
+                        } else {
+                            format!("Camera {id}")
+                        },
+                        hardware_id,
                     },
                 );
             }
             Change::Bind { device, cam } => {
-                if !next.devices.contains_key(&device) {
-                    return Err("Không tìm thấy camera".into());
-                }
-                next.bindings.retain(|_, id| *id != device);
+                let d = next.devices.get(&device).ok_or("Không tìm thấy thiết bị")?;
+                let bindings = if d.kind == "apcr" {
+                    &mut next.apcr_bindings
+                } else {
+                    &mut next.bindings
+                };
+                bindings.retain(|_, id| *id != device);
                 if let Some(cam) = cam {
-                    next.bindings.insert(cam, device);
+                    bindings.insert(cam, device);
                 }
             }
             Change::Remove { device } => {
                 next.bindings.retain(|_, id| *id != device);
+                next.apcr_bindings.retain(|_, id| *id != device);
                 next.devices.remove(&device);
             }
         }
@@ -118,6 +158,20 @@ impl Studio {
         next.validate()?;
         let old = std::mem::replace(&mut self.lab.settings.registry, next);
         for id in 1..=CAMERA_COUNT {
+            let apcr = self.lab.settings.registry.apcr_bindings.get(&id);
+            if old.apcr_bindings.get(&id) != apcr {
+                let c = &mut self.cameras[usize::from(id - 1)];
+                c.apcr_lan = apcr.is_none();
+                c.gimbal = apcr.is_none();
+                c.speed = 0;
+                c.owner = None;
+                if c.pending_position {
+                    c.pending = None;
+                }
+                if c.cue.as_ref().is_some_and(|r| r.gimbal()) {
+                    c.cue = None;
+                }
+            }
             let binding = self.lab.settings.registry.at(id);
             if old.at(id) == binding {
                 continue;
@@ -149,6 +203,43 @@ mod tests {
             device: None,
             ip: ip.into(),
             kind: kind.into(),
+            confirmed_ip: None,
+        }
+    }
+
+    #[test]
+    fn bound_ip_change_requires_current_address_and_version() {
+        for kind in ["canon", "apcr"] {
+            let mut s = Studio::default();
+            s.change_devices(0, save("10.0.0.1", kind)).unwrap();
+            s.change_devices(
+                1,
+                Change::Bind {
+                    device: 1,
+                    cam: Some(3),
+                },
+            )
+            .unwrap();
+            let edit = |confirmed_ip| Change::Save {
+                device: Some(1),
+                ip: "10.0.0.2".into(),
+                kind: kind.into(),
+                confirmed_ip,
+            };
+            let old = "10.0.0.1".parse().unwrap();
+            assert!(s.change_devices(2, edit(None)).is_err());
+            assert!(s
+                .change_devices(2, edit(Some(Ipv4Addr::LOCALHOST)))
+                .is_err());
+            assert!(s.change_devices(1, edit(Some(old))).is_err());
+            assert_eq!(s.lab.settings.registry.devices[&1].ip, old);
+            s.change_devices(2, edit(Some(old))).unwrap();
+            let registry = &s.lab.settings.registry;
+            assert_eq!(registry.devices[&1].ip.to_string(), "10.0.0.2");
+            assert_eq!(
+                registry.bindings.get(&3).or(registry.apcr_bindings.get(&3)),
+                Some(&1)
+            );
         }
     }
 
@@ -196,6 +287,50 @@ mod tests {
             )
             .is_err());
         assert_eq!(s.lab.settings.registry.devices.len(), 1);
+    }
+
+    #[test]
+    fn apcr_is_independent_of_camera_and_blocks_simulated_motion() {
+        use crate::studio::lab::Action;
+        let mut s = Studio::default();
+        let mut legacy = serde_json::to_value(Registry::default()).unwrap();
+        legacy.as_object_mut().unwrap().remove("apcr_bindings");
+        s.install_registry(serde_json::from_value(legacy).unwrap())
+            .unwrap();
+        s.change_devices(0, save("10.0.0.1", "apcr")).unwrap();
+        assert!(s.change_devices(1, save("10.0.0.1", "canon")).is_err());
+        s.cameras[0].speed = 25;
+        s.change_devices(
+            1,
+            Change::Bind {
+                device: 1,
+                cam: Some(1),
+            },
+        )
+        .unwrap();
+        let c = &s.cameras[0];
+        assert!(c.online && !c.gimbal && !c.apcr_lan);
+        assert_eq!(c.speed, 0);
+        assert!(s.act(1, 1, Action::Apcr { online: true }).is_err());
+        assert!(s.act(1, 1, Action::Gimbal { online: true }).is_err());
+        assert!(s.act(1, 1, Action::SwapBindings).is_err());
+        s.change_devices(2, save("10.0.0.2", "canon")).unwrap();
+        s.change_devices(
+            3,
+            Change::Bind {
+                device: 3,
+                cam: Some(1),
+            },
+        )
+        .unwrap();
+        let session = s.cameras[0].session;
+        let mut invalid = s.lab.settings.registry.clone();
+        invalid.bindings.insert(1, 1);
+        assert!(s.install_registry(invalid).is_err());
+        s.change_devices(4, Change::Remove { device: 1 }).unwrap();
+        assert_eq!(s.lab.settings.registry.bindings[&1], 3);
+        assert_eq!(s.cameras[0].session, session);
+        assert!(s.cameras[0].apcr_lan && s.cameras[0].gimbal);
     }
 
     #[test]

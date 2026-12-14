@@ -11,62 +11,78 @@ export function deviceAt(studio, cam) {
 export default function Cameras({ studio }) {
   const [editing, open] = useState(null)
   const { devices } = studio.lab.settings.registry
-  return <>
-    <strong>APC-R devices</strong>
-    <button disabled title="Chưa hỗ trợ APC-R qua IP">＋<span>Add APC-R by IP…</span></button>
-    <strong>Cameras</strong>
-    <button title="Add by IP…" aria-label="Add by IP…" onClick={()=>open(0)}>＋<span>Add by IP…</span></button>
-    {Object.entries(devices).map(([id,d])=>
+  function group(apcr, title, label) {
+    return <>
+    <strong>{title}</strong>
+    <button title={label} aria-label={label} onClick={()=>open(apcr?'apcr':'camera')}>＋<span>{label}</span></button>
+    {Object.entries(devices).filter(([,d])=>(d.kind==='apcr')===apcr).map(([id,d])=>
       <button key={id} title={d.name+' · '+d.ip} onClick={()=>open(Number(id))}>
         <span className="glyph" aria-hidden="true">&#xe722;</span><span>{d.ip}</span>
       </button>)}
-    {(editing===0 || devices[editing]) && createPortal(<Editor key={editing} id={editing} studio={studio} open={open}/>, document.body)}
+    </>
+  }
+  return <>
+    {group(true,'APC-R devices','Add APC-R by IP…')}
+    {group(false,'Cameras','Add by IP…')}
+    {editing && createPortal(<Editor key={editing} id={Number(editing)||0} apcr={editing==='apcr'||devices[editing]?.kind==='apcr'} studio={studio} open={open}/>, document.body)}
   </>
 }
 
-function Editor({ id, studio, open }) {
+function Editor({ id, apcr, studio, open }) {
   const dialog = useRef(null)
-  const { devices, bindings, version } = studio.lab.settings.registry
+  const { devices, bindings, apcr_bindings, version } = studio.lab.settings.registry
+  const links = apcr ? apcr_bindings : bindings
   const device = devices[id]
   const [ip, setIp] = useState(device?.ip ?? '')
-  const [kind, setKind] = useState(device?.kind ?? types[0].code)
+  const [kind, setKind] = useState(device?.kind ?? (apcr?'apcr':types[0].code))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [confirm, setConfirm] = useState(null)
-  const assigned = studio.cameras.find(c=>bindings[c.id]===id)
+  const assigned = studio.cameras.find(c=>links[c.id]===id)
   const duplicate = Object.keys(devices).find(k=>Number(k)!==id && devices[k].ip===ip.trim())
   useEffect(()=>{ dialog.current.showModal() }, [])
   const dirty = device && (device.ip!==ip || device.kind!==kind)
 
-  async function send(change, target=assigned ?? studio.cameras[0]) {
+  async function send(change, target=assigned ?? studio.cameras[0], expectedVersion=version) {
     if (busy) return
     setBusy(true)
     setError('')
     try {
-      await invoke('lab_action', { id:target.id, session:target.session, action:{ type:'devices', version, change } })
+      await invoke('lab_action', { id:target.id, session:target.session, action:{ type:'devices', version:expectedVersion, change } })
       if (!id) open(version+1)
       else if (change.op==='remove') open(null)
       setConfirm(null)
-    } catch (e) { setError(String(e)) }
+    } catch (e) { setConfirm(null); setError(String(e)) }
     finally { setBusy(false) }
   }
 
   return <dialog className="ip-editor" ref={dialog} aria-labelledby="ip-title"
     onCancel={e=>{ e.preventDefault(); if (!busy) open(null) }}>
-    <h2 id="ip-title">{device ? device.name+' · '+device.ip : 'Add camera by IP'}</h2>
+    <h2 id="ip-title">{device ? device.name+' · '+device.ip : apcr?'Add APC-R by IP':'Add camera by IP'}</h2>
     {device && <p>Chưa hỗ trợ giao thức · {assigned ? 'CAM '+assigned.id : 'Chưa gán CAM'}</p>}
+    {device && apcr && <p>LAN APC-R · Chưa xác minh<br/>Gimbal · Chưa xác minh</p>}
     <form onSubmit={e=>{
       e.preventDefault()
-      if (!duplicate) send({op:'save',device:id||null,ip,kind})
+      if (duplicate || confirm) return
+      const change = {op:'save',device:id||null,ip:ip.trim(),kind}
+      const octets = change.ip.split('.')
+      if (octets.length!==4 || octets.some(x=>!/^(0|[1-9]\d{0,2})$/.test(x) || Number(x)>255)) {
+        setError('Nhập IPv4 hợp lệ, ví dụ 192.168.10.84')
+        return
+      }
+      if (assigned && device.ip!==change.ip) {
+        setError('')
+        setConfirm({change:{...change,confirmed_ip:device.ip},target:assigned,version})
+      } else send(change)
     }}>
       <fieldset disabled={busy || !!confirm}>
         <label>IP address<input autoFocus placeholder="192.168.10.84" value={ip}
           onChange={e=>{ setIp(e.target.value); setError('') }}/></label>
         {duplicate && <button type="button" onClick={()=>open(Number(duplicate))}>IP đã tồn tại · Mở {devices[duplicate].name}</button>}
         {error && <div role="alert">{error}</div>}
-        <label>Camera type<select value={kind} onChange={e=>setKind(e.target.value)}>
+        {!apcr && <label>Camera type<select value={kind} onChange={e=>setKind(e.target.value)}>
           {types.map(t=><option key={t.code} value={t.code}>{t.label}</option>)}
-        </select></label>
+        </select></label>}
         <footer>
           <button type="button" onClick={()=>open(null)}>{device?'Đóng':'Cancel'}</button>
           <button className="primary" disabled={!!duplicate || (device && !dirty)}>{device?'Lưu':'Add'}</button>
@@ -84,13 +100,20 @@ function Editor({ id, studio, open }) {
       </select></label>
       <button onClick={()=>setConfirm('delete')}>Xóa thiết bị</button>
     </fieldset>}
-    {confirm && <fieldset disabled={busy}>
+    {confirm?.change ? <fieldset disabled={busy}>
+      <p>CAM {confirm.target.id} · Đổi IP từ {confirm.change.confirmed_ip} sang {confirm.change.ip}?</p>
+      <p>Chưa xác minh danh tính thiết bị tại IP mới. Kiểm tra địa chỉ trước khi giữ liên kết CAM.</p>
+      <footer>
+        <button onClick={()=>setConfirm(null)}>Hủy</button>
+        <button onClick={()=>send(confirm.change,confirm.target,confirm.version)}>Xác nhận đổi IP</button>
+      </footer>
+    </fieldset> : confirm && <fieldset disabled={busy}>
       {confirm==='delete' ? <p>Xóa {device.ip} và bỏ gán CAM?</p> :
-        <p>CAM {confirm.id} · Thay {deviceAt(studio,confirm.id)?.ip ?? confirm.name+' (SIM)'} bằng {device.ip}?</p>}
+        <p>CAM {confirm.id} · Thay {devices[links[confirm.id]]?.ip ?? (apcr?'APC-R':confirm.name)+' (SIM)'} bằng {device.ip}?</p>}
       <footer>
         <button onClick={()=>setConfirm(null)}>Hủy</button>
         {confirm==='delete' ? <button onClick={()=>send({op:'remove',device:id})}>Xác nhận xóa</button> :
-          <button onClick={()=>send({op:'bind',device:id,cam:confirm.id},confirm)}>Thay camera</button>}
+          <button onClick={()=>send({op:'bind',device:id,cam:confirm.id},confirm)}>{apcr?'Thay APC-R':'Thay camera'}</button>}
       </footer>
     </fieldset>}
   </dialog>

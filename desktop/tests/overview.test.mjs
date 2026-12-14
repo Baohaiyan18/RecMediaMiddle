@@ -86,7 +86,7 @@ test('Overview routes delayed replies, recovers after reload and rejects a stale
     const layout = await monitor.locator('canvas').evaluate(canvas => ({
       dpr: devicePixelRatio, width: canvas.clientWidth, viewport: innerWidth,
     }))
-    assert.equal(layout.dpr, scale)
+    assert.ok(Math.abs(layout.dpr - scale) < 1e-6, `DPR ${layout.dpr} expected ${scale}`)
     assert.ok(layout.width > 0 && layout.width <= layout.viewport)
   }
   await display.send('Emulation.clearDeviceMetricsOverride')
@@ -144,15 +144,71 @@ test('IP camera persists independently and replaces CAM 3 only after confirmatio
   assert.equal(await details.getByLabel('Gán CAM').inputValue(),'3')
   if (process.env.CAMERA_SCREENSHOT) await reopened.screenshot({path:process.env.CAMERA_SCREENSHOT})
   await details.getByLabel('Camera type').selectOption('sony')
+  await details.getByLabel('IP address').fill('192.168.10.256')
+  await details.getByText('Lưu',{exact:true}).click()
+  await details.getByRole('alert').waitFor()
+  assert.equal(await details.getByText('Xác nhận đổi IP').count(),0)
   await details.getByLabel('IP address').fill('192.168.10.85')
   await details.getByText('Lưu',{exact:true}).click()
+  await details.getByText('CAM 3 · Đổi IP từ 192.168.10.84 sang 192.168.10.85?').waitFor()
+  if (process.env.IP_CONFIRM_SCREENSHOT) await reopened.screenshot({path:process.env.IP_CONFIRM_SCREENSHOT})
+  await details.getByText('Hủy',{exact:true}).click()
+  await details.getByRole('heading',{name:/192\.168\.10\.84/}).waitFor()
+  assert.equal(await details.getByLabel('Gán CAM').inputValue(),'3')
+  await details.getByText('Lưu',{exact:true}).click()
+  await details.getByText('Xác nhận đổi IP').click()
   await details.getByRole('heading',{name:/192\.168\.10\.85/}).waitFor()
+  assert.equal(await details.getByLabel('Gán CAM').inputValue(),'3')
   await details.getByLabel('Gán CAM').selectOption('')
   await details.getByText(/Chưa gán CAM/).waitFor()
   await details.getByText('Xóa thiết bị').click()
   await details.getByText('Xác nhận xóa').click()
   await details.waitFor({state:'detached'})
   assert.equal(await reopened.locator('nav').getByText(/192\.168/).count(),0)
+})
+
+test('APC-R and camera share CAM 3 across restart and unbind independently', async t => {
+  const { page, child, configDir } = await openDesktop(t)
+  const editor = page.locator('.ip-editor')
+  const button = name => editor.getByRole('button',{name,exact:true})
+  const ip = editor.getByLabel('IP address')
+  const camera = '192.168.10.84'
+  const apcr = '192.168.10.85'
+  for (const [label,address,confirm] of [['Add by IP…',camera,'Thay camera'],['Add APC-R by IP…',apcr,'Thay APC-R']]) {
+    await page.getByRole('button',{name:label,exact:true}).click()
+    if (address===apcr) {
+      assert.equal(await editor.getByLabel('Camera type').count(),0)
+      await ip.fill(camera)
+      assert.ok(await button('Add').isDisabled())
+    }
+    await ip.fill(address)
+    await button('Add').click()
+    await editor.getByLabel('Gán CAM').selectOption('3')
+    await button(confirm).click()
+    await editor.getByText('Chưa hỗ trợ giao thức · CAM 3').waitFor()
+    await button('Đóng').click()
+  }
+  const exited = new Promise(resolve=>child.once('exit',resolve))
+  child.kill()
+  await exited
+  const { page: reopened } = await openDesktop(t,configDir,undefined,false)
+  const details = reopened.locator('.ip-editor')
+  const cam = details.getByLabel('Gán CAM')
+  await reopened.locator('nav').getByText(apcr).click()
+  await details.getByText(/LAN APC-R.*Gimbal/).waitFor()
+  assert.equal(await cam.inputValue(),'3')
+  if (process.env.APCR_SCREENSHOT) await reopened.screenshot({path:process.env.APCR_SCREENSHOT})
+  await details.getByLabel('IP address').fill('192.168.10.86')
+  await details.getByText('Lưu',{exact:true}).click()
+  await details.getByText('Xác nhận đổi IP').click()
+  await details.getByRole('heading',{name:/192\.168\.10\.86/}).waitFor()
+  assert.equal(await cam.inputValue(),'3')
+  await cam.selectOption('')
+  await details.getByText(/Chưa gán CAM/).waitFor()
+  await details.getByText('Đóng',{exact:true}).click()
+  await reopened.locator('nav').getByText(camera).click()
+  assert.equal(await cam.inputValue(),'3')
+  assert.equal(await details.getByLabel('Camera type').inputValue(),'canon')
 })
 
 test('All 13 camera types retain their labels after restart and reject a duplicate edit', async t => {

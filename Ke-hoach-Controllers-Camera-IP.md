@@ -1,6 +1,6 @@
 # Kế hoạch triển khai Controllers và thêm camera bằng IP
 
-**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · Mốc 2 chờ kiểm thử thiết bị
+**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · F02.1 đã lưu và gán APC-R · Mốc 2 chờ kiểm thử thiết bị · Mốc 3 đã có xác nhận đổi IP thủ công
 
 Tài liệu này chi tiết hóa [F01 và F02 trong kế hoạch tổng](./Ke-hoach-trien-khai-Middle-Control-Windows.md#L295) theo ba ảnh giao diện Middle Control 4.2.0 do người dùng cung cấp.
 
@@ -79,7 +79,8 @@ Giữ thứ tự 13 lựa chọn nhìn thấy trong ảnh. Mã loại lưu trong
 ### Mốc 3 · P1 · Phát hiện thiết bị và kết nối lại
 
 - [ ] **F01.7–8** Cho chọn card mạng, tìm thiết bị theo cơ chế được model hỗ trợ và hiển thị kết quả chưa thêm. Giữ nhập IP thủ công khi không tìm thấy camera.
-- [ ] Đối chiếu danh tính phần cứng khi có. Nếu IP đổi hoặc trỏ sang thiết bị khác, yêu cầu xác nhận trước khi chuyển liên kết CAM. Không tự hợp nhất hai camera chỉ vì trùng model.
+- [x] Khi sửa IP thủ công của camera hoặc APC-R đang gán CAM, [hiển thị CAM, IP cũ và IP mới](./docs/camera-ip-confirm.png). Hủy giữ nguyên dữ liệu đã lưu. Rust từ chối đổi IP nếu thiếu xác nhận, sai IP cũ hoặc phiên bản danh sách đã thay đổi.
+- [ ] Đối chiếu danh tính phần cứng khi phát hiện thiết bị hoặc kết nối lại. Nếu IP đổi hoặc trỏ sang thiết bị khác, yêu cầu xác nhận trước khi chuyển liên kết CAM. Không tự hợp nhất hai camera chỉ vì trùng model.
 
 **Nghiệm thu** — Quét hai lần và thêm thủ công cùng một camera chỉ tạo một bản ghi. Camera chưa thêm không chiếm CAM. Khởi động lại vẫn giữ camera đã lưu dù thiết bị đang tắt.
 
@@ -93,12 +94,26 @@ Giữ thứ tự 13 lựa chọn nhìn thấy trong ảnh. Mã loại lưu trong
 
 ### Nhánh F02.1 · APC-R qua IP
 
-- [ ] Sau mốc 1, bổ sung **Controllers → APC-R devices → Add APC-R by IP…**. Dùng chung kiểm tra IP và lưu thiết bị, giữ loại APC-R riêng với danh mục camera.
-- [ ] Cho phép ghép một APC-R và một camera vào cùng CAM. Hiển thị riêng trạng thái LAN của APC-R và trạng thái gimbal. Giữ luồng thiết lập USB thuộc F02.
+- [x] Bổ sung **Controllers → APC-R devices → Add APC-R by IP…**. Dùng chung kiểm tra IP và lưu thiết bị, giữ loại APC-R riêng với danh mục camera.
+- [x] Cho phép gán một APC-R và một camera vào cùng CAM, bỏ gán độc lập và khôi phục khi mở lại. Giữ luồng thiết lập USB thuộc F02.
+- [ ] Đọc trạng thái LAN và gimbal từ APC-R thật. Kiểm tra ngắt gimbal khi LAN vẫn kết nối.
+
+**Kết quả ngày 14/12/2026** · Windows x64, Middle Control 0.1.0 debug, Rust GNU. [Ảnh sau khi mở lại với Pro tắt](./docs/apcr-ip.png) cho thấy APC-R `192.168.10.85` trên CAM 3. Test xác nhận camera Canon `192.168.10.84` vẫn gán CAM 3 sau khi bỏ gán APC-R. Hai nhóm dùng chung kiểm tra IP trùng.
+
+Khi gán APC-R qua IP, ứng dụng dừng chuyển động gimbal mô phỏng và hiển thị riêng LAN và gimbal là **Chưa xác minh**. Bỏ gán sẽ khôi phục APC-R và gimbal mô phỏng. Chưa có trình điều khiển APC-R thật.
 
 **Nghiệm thu** — Ngắt gimbal khi APC-R vẫn online phải khóa điều khiển chuyển động và giữ kết nối camera. Bỏ gán APC-R không xóa camera cùng CAM.
 
 ## 5. Kiểm thử và bàn giao
+
+### Hồi quy F02.1 và đổi IP thủ công · 14/12/2026
+
+- [x] Build React và đóng gói NSIS thành công trên Windows x64, Middle Control 0.1.0 debug, Rust MSVC. SHA-256 của EXE chạy test là `7EB047B9C29EC7787918EC39A43182687FE2C7EA6E2E768FD86B24504587F98B`.
+- [x] Rust đạt 24/24. Đã kiểm tra cấu hình cũ, gán độc lập, IP trùng, sai IP cũ và phiên bản danh sách hết hiệu lực.
+- [x] Desktop đạt 58/58 khi chạy lại toàn bộ trên cùng EXE. Lượt đầu đạt 54/58. Đã sửa test để chờ WebView2 nhả tệp, chờ trạng thái cue hiển thị và tính đến sai số làm tròn DPI và tọa độ. Đã thử hủy và xác nhận đổi IP camera, đổi IP APC-R rồi bỏ gán mà camera vẫn giữ CAM 3.
+- [ ] Chờ kiểm thử thiết bị thật cho VISCA, nhận diện phần cứng và trạng thái LAN/gimbal APC-R.
+
+### Ca kiểm thử
 
 | Ca kiểm thử | Kết quả cần đạt |
 |---|---|

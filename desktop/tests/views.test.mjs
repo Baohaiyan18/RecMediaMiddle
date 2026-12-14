@@ -55,7 +55,12 @@ test('HTTP 4/9 sources, isolated recovery, UI-05 labels and OSD pixels', async t
     for(const i of [0,1]){
       const tile=tiles.nth(i)
       assert.match(await tile.innerText(),i===0?/CAM 1 .*ACTIVE[\s\S]*PGM .*REC/:/CAM 2 [\s\S]*PVW .*REC/)
-      assert.ok(await tile.evaluate(e=>e.scrollWidth<=e.clientWidth && e.querySelector('.source').nextElementSibling.getBoundingClientRect().bottom<=e.querySelector('canvas').getBoundingClientRect().top))
+      assert.ok(await tile.evaluate(e=>{
+        const bottom=e.querySelector('.source').nextElementSibling.getBoundingClientRect().bottom
+        const top=e.querySelector('canvas').getBoundingClientRect().top
+        // WebView2 rounds offscreen coordinates independently at fractional Windows scaling.
+        return e.scrollWidth<=e.clientWidth && bottom-top<0.01
+      }))
       await page.locator('.camera').nth(i).click()
       await click('Input 50%')
       await page.locator('.lab p').filter({hasText:'CAM '+(i+1)+' · pan 50%'}).waitFor()
