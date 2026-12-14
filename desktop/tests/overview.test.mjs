@@ -172,7 +172,7 @@ test('IP camera persists independently and replaces CAM 3 only after confirmatio
   await add.click()
   await page.keyboard.press('Escape')
   await add.click()
-  assert.equal(await dialog.getByLabel('Camera type').locator('option').count(),13)
+  assert.equal(await dialog.getByLabel('Camera type').locator('option').count(),14)
   const address = '192.168.10.84'
   await ip.fill(address)
   await button('Add').click()
@@ -265,14 +265,14 @@ test('APC-R and camera share CAM 3 across restart and unbind independently', asy
   assert.equal(await details.getByLabel('Camera type').inputValue(),'canon')
 })
 
-test('All 13 camera types retain their labels after restart and reject a duplicate edit', async t => {
+test('All 14 camera types retain their labels after restart and reject a duplicate edit', async t => {
   const { page, child, configDir } = await openDesktop(t)
   const add = page.getByRole('button',{name:'Add by IP…',exact:true})
   const form = page.locator('.ip-editor')
   await add.click()
   const options = await form.getByLabel('Camera type').locator('option').evaluateAll(items =>
     items.map(item=>({code:item.value,label:item.textContent})))
-  assert.equal(new Set(options.map(o=>o.code)).size,13)
+  assert.equal(new Set(options.map(o=>o.code)).size,14)
   for (const [i,option] of options.entries()) {
     if (i) await add.click()
     await form.getByLabel('IP address').fill('10.0.0.'+(i+1))
@@ -307,6 +307,12 @@ async function mockDiscovery(page){
       const json = data=>Response.json(data,{headers:{'Tauri-Response':'ok'}})
       if (String(url).endsWith('/camera_interfaces')) {
         return json([{index:7,name:'Studio LAN',ip:'192.0.2.1',prefix:24}])
+      }
+      if (String(url).endsWith('/camera_visca')) {
+        const args = JSON.parse(init.body)
+        window.viscaRequests.push(args)
+        if (window.viscaOffline) return Response.json('Ngoại tuyến',{headers:{'Tauri-Response':'error'}})
+        return json({vendor:1,model:0x051e,rom:0x0102,backlight:args.previous ? !args.previous.backlight : false})
       }
       if (String(url).endsWith('/camera_identity')) {
         const {index,ip,prefix,target} = JSON.parse(init.body)
@@ -713,4 +719,41 @@ test('Saved camera recheck isolates results and retains CAM after silence and re
   await reopened.getByLabel('Serial trên nhãn camera').fill('')
   await reopened.getByText('Xóa serial').click()
   await reopened.getByText('Ghi serial camera').waitFor()
+})
+
+test('Generic VISCA reads, changes and restores backlight, then clears controls on timeout', async t=>{
+  const {page}=await openDesktop(t)
+  await page.locator('.camera').first().waitFor()
+  const dialog=page.locator('.ip-editor')
+  const button=name=>dialog.getByRole('button',{name,exact:true})
+  await page.getByRole('button',{name:'Add by IP…',exact:true}).click()
+  await dialog.getByLabel('IP address').fill('192.0.2.84')
+  await dialog.getByLabel('Camera type').selectOption('visca_ip')
+  await button('Add').click()
+  await dialog.getByText('VISCA over IP · UDP 52381').waitFor()
+  // Exercise real IPC with stale registry and invalid NIC before stubbing the network.
+  const rejected=version=>page.evaluate(version=>window.__TAURI_INTERNALS__.invoke('camera_visca',{
+    device:1,version,index:0,ip:'127.0.0.1',prefix:8,previous:{vendor:1,model:1310,rom:258,backlight:false}
+  }).catch(String),version)
+  assert.match(await rejected(0),/Camera VISCA đã thay đổi/)
+  assert.match(await rejected(1),/Chọn lại card/)
+  await mockDiscovery(page)
+  await page.evaluate(()=>{window.viscaRequests=[]})
+  await dialog.getByText('Kiểm tra mạng IPv4',{exact:true}).click()
+  const nic=dialog.getByRole('combobox',{name:'Card mạng',exact:true})
+  await nic.selectOption('7@192.0.2.1/24')
+  await button('Đọc VISCA').click()
+  await dialog.getByText(/Model 051E · ROM 0102/).waitFor()
+  await button('Bật bù sáng ngược').click()
+  await button('Khôi phục bù sáng · Tắt').click()
+  await button('Bật bù sáng ngược').waitFor()
+  const requests=await page.evaluate(()=>window.viscaRequests)
+  assert.deepEqual(requests[0],{device:1,version:1,index:7,ip:'192.0.2.1',prefix:24,previous:null})
+  assert.deepEqual(requests.slice(1).map(r=>r.previous.backlight),[false,true])
+  await page.evaluate(()=>{window.viscaOffline=true})
+  await button('Đọc VISCA').click()
+  await dialog.getByText('Ngoại tuyến',{exact:true}).waitFor()
+  assert.equal(await button('Bật bù sáng ngược').count(),0)
+  await nic.selectOption('')
+  assert.equal(await button('Đọc VISCA').count(),0)
 })

@@ -6,7 +6,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import './style.css'
 import MediaProbe from './MediaProbe'
 import GamepadInput from './GamepadInput'
-import Cameras, { deviceAt } from './Cameras'
+import Cameras, { deviceAt, protocolLabel } from './Cameras'
 import Lab from './Lab'
 import Views, { Output, OutputControls } from './Views'
 
@@ -83,7 +83,7 @@ function Controls({ camera, studio, select, command, cameraIds }) {
     <h1>Camera Control</h1>
     {cameraIds}
     <div className="card"><h2>CAM {camera.id} · {device.name}</h2>
-      <p>{device.ip} · Chưa hỗ trợ giao thức</p>
+      <p>{device.ip} · {protocolLabel(device)}</p>
     </div>
   </section>
   const recorder = studio.recorders.devices[camera.serial]
@@ -178,7 +178,7 @@ function Overview() {
       {studio.cameras.map(c => <button className="camera" key={c.id} aria-pressed={c.id === selected} onClick={() => { select(c.id); location.hash="cameras"; document.getElementById("cameras").scrollIntoView() }}>
         <span className="camname">CAM {c.id} · {deviceAt(studio,c.id)?.name ?? c.name}</span>
         <span><span className="glyph" aria-hidden="true">&#xE722;</span> {deviceAt(studio,c.id)?.ip ?? c.model}</span>
-        <span>{deviceAt(studio,c.id) ? 'Chưa hỗ trợ giao thức' : c.online ? 'Đã kết nối' : 'Mất kết nối'}</span>
+        <span>{deviceAt(studio,c.id) ? protocolLabel(deviceAt(studio,c.id)) : c.online ? 'Đã kết nối' : 'Mất kết nối'}</span>
         <span className="readback">{!deviceAt(studio,c.id) && `WB ${c.wb} K · `}Phiên {c.session}</span>
         <span>{[studio.lab.pgm === c.id && 'PGM', studio.lab.pvw === c.id && 'PVW', !studio.lab.switcher && 'Tally cũ', studio.recorders.devices[c.serial]?.unknown ? 'REC chưa xác nhận' : c.recording && 'REC'].filter(Boolean).join(' · ')}</span>
         {c.pending != null && <span>Chờ phản hồi #{c.pending}</span>}

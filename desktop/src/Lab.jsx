@@ -1,3 +1,4 @@
+import { deviceAt, protocolLabel } from './Cameras'
 import Panels from './Panels'
 import Shading from './Shading'
 import RecordCenter from './RecordCenter'
@@ -53,7 +54,7 @@ export default function Lab({ camera, studio, cameraIds }) {
       <button onClick={() => showScan(true)}>Quét thiết bị mô phỏng</button>
       {scan && <><p>{studio.cameras.filter(c=>!lab.settings.registry.bindings[c.id]).map(c=>`${c.serial} · ${c.endpoint} · CAM ${c.id}`).join(' / ')}</p>
         <button onClick={()=>act('swap_bindings')}>Đổi binding CAM 1 ↔ CAM 2</button></>}
-      {lab.settings.registry.bindings[camera.id] ? <p>Camera IP · Chưa hỗ trợ giao thức</p> : <>
+      {lab.settings.registry.bindings[camera.id] ? <p>Camera IP · {protocolLabel(deviceAt(studio,camera.id))}</p> : <>
       <label>Endpoint<input placeholder={camera.endpoint} value={endpoint} onChange={e => endpointTo(e.target.value)}/></label>
       <label>Mã ghép (SIM)<input value={code} onChange={e => codeTo(e.target.value)}/></label>
       <button onClick={() => act('pair',{endpoint,code})}>Ghép CAM {camera.id}</button></>}

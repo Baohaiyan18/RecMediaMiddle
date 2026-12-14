@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod camera_visca;
 mod companion;
 mod discovery;
 mod identity;
@@ -235,6 +236,7 @@ fn main() {
             interfaces::camera_interfaces,
             discovery::discover_cameras,
             identity::camera_identity,
+            camera_visca::camera_visca,
             set_connection,
             set_wb,
             displays,

@@ -238,6 +238,48 @@ function ConfirmUpdate({confirm, send, cancel, nic}) {
   </>
 }
 
+export function protocolLabel(device) {
+  return device.kind==='visca_ip' ? 'VISCA thử nghiệm · Mở Controllers để kiểm tra' : 'Chưa hỗ trợ giao thức'
+}
+
+function ViscaControl({id,version,nic,busy,setBusy}) {
+  const [reading,setReading] = useState(null)
+  const [initial,setInitial] = useState(null)
+  const [error,setError] = useState('')
+  const hex = n=>n.toString(16).toUpperCase().padStart(4,'0')
+  const label = value=>value?'Bật':'Tắt'
+  async function run(previous) {
+    setBusy(true)
+    setError('')
+    try {
+      const result = await invoke('camera_visca',{device:id,version,index:nic.index,ip:nic.ip,prefix:nic.prefix,previous})
+      setReading(result)
+      setInitial(first=>first ?? result.backlight)
+    } catch(e) {
+      setReading(null)
+      setError(String(e)+(previous?' Kiểm tra lại giá trị trên máy trước khi tiếp tục.':''))
+    } finally { setBusy(false) }
+  }
+  return <fieldset className="network-check" disabled={busy || !nic}>
+    <strong>VISCA over IP · UDP 52381</strong>
+    {!nic ? <span>Chọn card trong Kiểm tra mạng IPv4 để đọc camera.</span> : <>
+      <span>{nic.name} · {nic.ip}</span>
+      <button type="button" onClick={()=>run(null)}>Đọc VISCA</button>
+      {error && <div role="alert">{error}</div>}
+      <div role="status">{busy?'Đang kiểm tra VISCA…':reading && <>
+        Hãng {hex(reading.vendor)} · Model {hex(reading.model)} · ROM {hex(reading.rom)}<br/>
+        Bù sáng ngược · Ban đầu {label(initial)} · Vừa đọc {label(reading.backlight)}
+      </>}</div>
+      {reading && <>
+        <p>Lệnh thay đổi hình ảnh trên camera thật. Kiểm tra đúng máy trước khi bấm. VISCA không xác minh serial.</p>
+        <button type="button" onClick={()=>run(reading)}>
+          {initial!==reading.backlight?'Khôi phục bù sáng · '+label(initial):label(!reading.backlight)+' bù sáng ngược'}
+        </button>
+      </>}
+    </>}
+  </fieldset>
+}
+
 function Editor({ id, apcr, studio, open, nic, selectNic }) {
   const dialog = useRef(null)
   const { devices, bindings, apcr_bindings, version } = studio.lab.settings.registry
@@ -271,7 +313,7 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
   return <dialog className="ip-editor" ref={dialog} aria-labelledby="ip-title"
     onCancel={e=>{ e.preventDefault(); if (!busy) open(null) }}>
     <h2 id="ip-title">{device ? device.name+' · '+device.ip : apcr?'Add APC-R by IP':'Add camera by IP'}</h2>
-    {device && <p>Chưa hỗ trợ giao thức · {assigned ? 'CAM '+assigned.id : 'Chưa gán CAM'}</p>}
+    {device && <p>{device.kind==='visca_ip'?'VISCA thử nghiệm':'Chưa hỗ trợ giao thức'} · {assigned ? 'CAM '+assigned.id : 'Chưa gán CAM'}</p>}
     {device?.onvif_uuid && <p>UUID ONVIF · {device.onvif_uuid}</p>}
     {device && apcr && <p>LAN APC-R · Chưa xác minh<br/>Gimbal · Chưa xác minh</p>}
     <form hidden={confirm?.change?.op==='confirm_onvif' || !!(confirm?.cam && device.hardware_id && nic)} onSubmit={e=>{
@@ -316,6 +358,8 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
         </footer>
       </fieldset>
     </form>
+    {device?.kind==='visca_ip' && !dirty && !confirm &&
+      <ViscaControl key={version+'@'+nic?.index+'@'+nic?.ip+'/'+nic?.prefix} id={id} version={version} nic={nic} busy={busy} setBusy={setBusy}/>}
     {device && !confirm && <fieldset disabled={busy || dirty}>
       {!apcr && <button style={{overflowWrap:'anywhere'}} onClick={()=>setConfirm({op:'set_serial',serial:device.hardware_id || '',version})}>
         {device.hardware_id?'Serial nhập tay · '+device.hardware_id:'Ghi serial camera'}

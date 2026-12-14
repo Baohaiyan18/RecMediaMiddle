@@ -62,6 +62,18 @@ impl Device {
 }
 
 impl Registry {
+    pub fn visca_target(
+        &self,
+        id: u64,
+        version: u64,
+    ) -> Result<(Ipv4Addr, Option<String>), String> {
+        let device = self
+            .devices
+            .get(&id)
+            .filter(|d| self.version == version && d.kind == "visca_ip")
+            .ok_or("Camera VISCA đã thay đổi. Mở lại thiết bị.")?;
+        Ok((device.ip, device.hardware_id.clone()))
+    }
     fn validate(&self) -> Result<(), String> {
         #[derive(Deserialize)]
         struct Kind {
@@ -473,7 +485,7 @@ mod tests {
         s.lab.settings = serde_json::from_value(legacy).unwrap();
         let types: Vec<serde_json::Value> =
             serde_json::from_str(include_str!("../../../src/camera-types.json")).unwrap();
-        assert_eq!(types.len(), 13);
+        assert_eq!(types.len(), 14);
         for (i, t) in types.iter().enumerate() {
             s.change_devices(
                 i as u64,

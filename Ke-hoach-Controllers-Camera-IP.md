@@ -1,6 +1,6 @@
 # Kế hoạch triển khai Controllers và thêm camera bằng IP
 
-**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · F02.1 đã lưu và gán APC-R · Mốc 2 chờ kiểm thử thiết bị · Mốc 3 kiểm tra lại serial khi xác nhận cập nhật ONVIF
+**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · F02.1 đã lưu và gán APC-R · Mốc 2 đã có driver VISCA thử nghiệm, chờ kiểm thử thiết bị · Mốc 3 kiểm tra lại serial khi xác nhận cập nhật ONVIF
 
 Tài liệu này chi tiết hóa [F01 và F02 trong kế hoạch tổng](./Ke-hoach-trien-khai-Middle-Control-Windows.md#L295) theo ba ảnh giao diện Middle Control 4.2.0 do người dùng cung cấp.
 
@@ -44,8 +44,9 @@ Giữ thứ tự 13 lựa chọn nhìn thấy trong ảnh. Mã loại lưu trong
 | 11 | BirdDog |
 | 12 | AIDA Imaging |
 | 13 | Telycam |
+| 14 | Generic VISCA over IP (thử nghiệm) |
 
-**Đề xuất bổ sung** lựa chọn Generic VISCA over IP ở cuối danh sách để thử camera VISCA bằng IP. Ảnh trang chi tiết có chữ “Visca camera”, nhưng chưa xác nhận lựa chọn này có trong dropdown gốc. Không tự chọn giao thức chỉ dựa vào tên hãng.
+Lựa chọn thứ 14 do dự án bổ sung để thử giao thức. Chưa xác nhận mục này có trong dropdown gốc. Người dùng chọn giao thức trực tiếp, ứng dụng không suy ra từ tên hãng.
 
 ## 4. Thứ tự triển khai
 
@@ -70,8 +71,10 @@ Giữ thứ tự 13 lựa chọn nhìn thấy trong ảnh. Mã loại lưu trong
 
 **Chờ kiểm thử thiết bị** · Chưa xác minh model, firmware, cổng và card mạng. Test UDP của panel không xác nhận khả năng điều khiển camera thật.
 
-- [ ] **F01.5** Chọn một camera có sẵn để thử VISCA. Ghi model, firmware, giao thức, cổng và card mạng đã xác minh trước khi viết phần giao tiếp.
-- [ ] Tách kết nối tới camera khỏi UDP listener dành cho panel. Đặt thời hạn chờ phản hồi, xử lý mất mạng và kiểm tra đúng thiết bị khi kết nối lại.
+- [x] **F01.5 · Driver thử nghiệm.** Chọn Generic VISCA over IP khi lưu camera. Trong chi tiết camera, chọn card cùng mạng con rồi bấm **Đọc VISCA**. Driver dùng socket UDP riêng, cổng đích 52381, thời hạn 1,5 giây mỗi yêu cầu, kiểm tra IP nguồn và số thứ tự, không tự gửi lại.
+- [x] **F01.5 · Bù sáng ngược.** Đọc mã hãng, model, ROM và trạng thái bù sáng. Khi bấm đổi hoặc khôi phục, kiểm tra lại mã và giá trị cũ, chờ camera hoàn tất lệnh rồi đọc lại. Nếu có serial đã lưu, phải đọc khớp qua ONVIF trước khi ghi. Xem [quy trình thử](./docs/F01-kiem-thu-camera.md#kiểm-tra-điều-khiển).
+- [ ] **F01.5** Ghi model, firmware, giao thức, cổng và card mạng đã xác minh trên camera thật.
+- [ ] Thử mất mạng và kiểm tra đúng thiết bị khi kết nối lại trên LAN thật.
 - [ ] Đọc một thông số được hỗ trợ, thay đổi trong giới hạn thiết bị, đọc lại từ camera và khôi phục giá trị ban đầu. Nếu thử PTZ, kiểm tra dừng khi nhả cần hoặc đổi CAM.
 
 **Nghiệm thu** — Lưu bằng chứng giá trị trước, sau và sau khi khôi phục trên thiết bị thật. Rút mạng phải thấy trạng thái ngoại tuyến. Cắm lại không được tự phát lại lệnh điều khiển cũ. Nếu chưa có phần cứng, ghi rõ “Chờ kiểm thử thiết bị”.
@@ -120,6 +123,13 @@ Khi gán APC-R qua IP, ứng dụng dừng chuyển động gimbal mô phỏng v
 **Nghiệm thu** — Ngắt gimbal khi APC-R vẫn online phải khóa điều khiển chuyển động và giữ kết nối camera. Bỏ gán APC-R không xóa camera cùng CAM.
 
 ## 5. Kiểm thử và bàn giao
+
+### F01.5 · Generic VISCA over IP · 14/12/2026
+
+- [x] Build React, Tauri debug Windows x64 MSVC và bộ cài NSIS. SHA-256 của EXE chạy test là 042DC328167C51102AF2B099C66E47B6AD61527721A19B40B54AB915931AA9B7.
+- [x] Kiểm tra định dạng và 39/39 test Rust đạt. Camera UDP trên loopback mô phỏng đọc, đổi, khôi phục, gói sai số thứ tự, trạng thái cũ, lỗi giao thức và mất phản hồi. Kiểm tra không phát lại lệnh khi hết hạn.
+- [x] Desktop đạt đủ 68 ca qua hai lượt. Lượt toàn bộ đạt 67/68, ca VISCA mới chọn trùng hai phần tử trên giao diện. Sửa bộ chọn và chạy lại toàn bộ Overview đạt 15/15, gồm kiểm tra Rust từ chối phiên bản cũ và card sai, WebView2 mô phỏng đọc, đổi, khôi phục và khóa điều khiển khi mất phản hồi.
+- [ ] Chờ kiểm thử thiết bị trên LAN. Chưa xác minh tương thích với model hoặc firmware cụ thể.
 
 ### F01.7–8 · Kiểm tra lại serial khi xác nhận cập nhật ONVIF · 14/12/2026
 
@@ -213,7 +223,7 @@ Khi gán APC-R qua IP, ứng dụng dừng chuyển động gimbal mô phỏng v
 | Ca kiểm thử | Kết quả cần đạt |
 |---|---|
 | Bỏ trống IP, nhập `192.168.1.999`, bấm Cancel hoặc Esc | Không tạo bản ghi. Lỗi nhập liệu có hướng dẫn sửa. |
-| Thử lần lượt 13 loại, lưu và mở lại | Mã loại và nhãn khớp lựa chọn. Không tự chuyển về Canon. |
+| Thử lần lượt 14 loại, lưu và mở lại | Mã loại và nhãn khớp lựa chọn. Không tự chuyển về Canon. |
 | Bấm Add liên tiếp, nhập lại IP đã lưu hoặc đổi sang IP trùng | Chỉ tồn tại một bản ghi cho cùng endpoint. |
 | Gán CAM đang dùng rồi hủy thay thế | Camera, gimbal và mapping cũ giữ nguyên. |
 | Sai xác thực, sai loại, hết thời gian chờ | Hiển thị nguyên nhân khi xác định được. Không báo kết nối thành công. |

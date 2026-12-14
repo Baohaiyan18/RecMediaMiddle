@@ -50,5 +50,9 @@
   {
     "code": "telycam",
     "label": "Telycam"
+  },
+  {
+    "code": "visca_ip",
+    "label": "Generic VISCA over IP"
   }
 ]

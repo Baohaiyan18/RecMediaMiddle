@@ -1,6 +1,6 @@
 # F01 · Kiểm thử camera theo model và firmware
 
-Chưa có kết quả từ thiết bị thật. Các dòng dưới đây dành cho lần thử đầu tiên. Ưu tiên máy VISCA có sẵn cho F01.5, tiếp theo là Canon CR-N và Panasonic AW khi có máy. Mã nhóm lấy từ [danh mục camera](../desktop/src/camera-types.json). Dòng F01.5 là ca kiểm thử, không thêm loại camera vào ứng dụng.
+Chưa có kết quả từ thiết bị thật. Các dòng dưới đây dành cho lần thử đầu tiên. Ưu tiên máy VISCA có sẵn cho F01.5, tiếp theo là Canon CR-N và Panasonic AW khi có máy. Mã nhóm lấy từ [danh mục camera](../desktop/src/camera-types.json). Dòng F01.5 dùng loại Generic VISCA over IP do dự án bổ sung.
 
 ## Bảng kết quả
 
@@ -10,7 +10,7 @@ Mỗi tổ hợp model, firmware và đường điều khiển có một dòng r
 
 | Nhóm | Model | Firmware | Đường điều khiển | Kết nối | Đọc trạng thái | Iris | WB | PTZ | Preset | Ghi hình | Video | Biên bản |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Máy thử F01.5 | — | — | VISCA qua IP | — | — | — | — | — | — | — | — | — |
+| visca_ip (F01.5) | — | — | VISCA qua UDP 52381 | — | — | — | — | — | — | — | — | — |
 | canon | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
 | canon-eos-r | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
 | panasonic-aw-cx | — | — | Chưa xác định | — | — | — | — | — | — | — | — | — |
@@ -59,6 +59,13 @@ Mỗi tổ hợp model, firmware và đường điều khiển có một dòng r
 8. Chọn **Add this camera** rồi đổi card hoặc làm mới danh sách card trước khi lưu. Kiểm tra IP và UUID từ lần tìm cũ biến mất, còn IP nhập tay vẫn giữ khi đổi card. Tìm lại và lưu camera có UUID, chưa gán CAM và chưa ghi serial. Đổi IP thủ công, kiểm tra cảnh báo xóa UUID rồi hủy. Mở lại để kiểm tra IP và UUID cũ. Trên bản ghi thử, xác nhận đổi IP và kiểm tra UUID đã xóa, CAM vẫn chưa gán.
 
 ### Kiểm tra điều khiển
+
+**F01.5 · Thử ngoài giờ phát hình.** Driver tham chiếu [danh sách lệnh VISCA của Sony](https://pro.sony/s3/2022/09/03065933/VISCA_Command_List_v4.pdf), gồm gói có header VISCA over IP, truy vấn phiên bản và bù sáng ngược. Camera chỉ nhận VISCA dạng raw hoặc cổng khác chưa được hỗ trợ.
+
+1. Mở **Controllers → Cameras → Add by IP…**, nhập IP, chọn **Generic VISCA over IP** rồi **Add**. Chọn card cùng mạng con trong **Kiểm tra mạng IPv4**. Có thể thử trước khi gán CAM.
+2. Bấm **Đọc VISCA**. Ghi mã hãng, model và ROM dạng hex, chụp giá trị ban đầu. Đối chiếu model và firmware trên máy. ROM là mã phiên bản trả về qua VISCA. Hai máy cùng model có thể trả về cùng bộ mã. Nếu đã ghi serial thủ công, thao tác ghi yêu cầu ONVIF đọc được serial khớp qua HTTP cổng 80.
+3. Xác minh đúng camera và chế độ phơi sáng cho phép bù sáng ngược. Bấm **Bật** hoặc **Tắt bù sáng ngược**. Ghi giá trị đọc lại và kiểm tra trên máy. Bấm **Khôi phục bù sáng** ngay trong cùng cửa sổ rồi kiểm tra lần nữa. Mỗi lần bấm thay đổi hình ảnh thật. Ứng dụng chỉ nhớ giá trị đầu trong phiên mở thiết bị với card hiện tại.
+4. Sau khi khôi phục, rút mạng và bấm **Đọc VISCA**. Kiểm tra thông báo lỗi và nút ghi biến mất. Cắm lại, kiểm tra đúng máy và đọc lại thủ công. Nếu mất phản hồi trong lúc ghi, kiểm tra trực tiếp trên máy và phục hồi theo giá trị đã chụp. Ứng dụng không tự phát lại lệnh.
 
 Chỉ thử khi đã xác minh đúng thiết bị, giao thức và phạm vi giá trị. Ghi số đọc từ camera ở mỗi bước. Nếu không đọc lại được, đánh dấu bước đó chưa đạt.
 

@@ -12,7 +12,7 @@ const FAILED: &str = "Không đọc được ONVIF qua HTTP cổng 80. Kiểm tr
 pub struct Identity {
     model: String,
     firmware: String,
-    serial: String,
+    pub serial: String,
 }
 
 fn same_lan(local: Ipv4Addr, prefix: u8, target: Ipv4Addr) -> bool {
@@ -38,6 +38,13 @@ pub async fn camera_identity(
     prefix: u8,
     target: Ipv4Addr,
 ) -> Result<Identity, String> {
+    check_lan(index, ip, prefix, target)?;
+    read_identity(ip, SocketAddrV4::new(target, 80))
+        .await
+        .map_err(String::from)
+}
+
+pub fn check_lan(index: u32, ip: Ipv4Addr, prefix: u8, target: Ipv4Addr) -> Result<(), String> {
     let cards = crate::interfaces::camera_interfaces()?;
     if !cards
         .iter()
@@ -47,9 +54,7 @@ pub async fn camera_identity(
     {
         return Err("Chọn lại card cùng mạng con với camera (không hỗ trợ link-local).".into());
     }
-    read_identity(ip, SocketAddrV4::new(target, 80))
-        .await
-        .map_err(String::from)
+    Ok(())
 }
 
 async fn read_identity(local: Ipv4Addr, target: SocketAddrV4) -> Result<Identity, &'static str> {
