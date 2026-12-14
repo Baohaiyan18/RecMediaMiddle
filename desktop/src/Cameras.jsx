@@ -201,7 +201,8 @@ function ConfirmUpdate({confirm, send, cancel, nic}) {
   const [serial, setSerial] = useState('')
   const {change, target, version, expected} = confirm
   const onvif = change.op==='confirm_onvif'
-  const identity = useCameraIdentity(nic,change.ip,expected)
+  const recheck = onvif && !!expected
+  const identity = useCameraIdentity(nic,change.ip,expected,recheck)
   const mismatch = expected && serial.trim()!==expected
   return <>
     {onvif ? <>
@@ -209,6 +210,11 @@ function ConfirmUpdate({confirm, send, cancel, nic}) {
       <div>Đã lưu · {change.old_ip}<br/>UUID · {change.old_uuid || 'Chưa lưu'}</div>
       <div>Phát hiện · {change.ip}<br/>UUID · {change.onvif_uuid}</div>
       <p>UUID do thiết bị tự khai báo. Kiểm tra camera trước khi cập nhật.</p>
+      {recheck && <div className="discovery">
+        <span>Kiểm tra lại {change.ip} qua {nic.name} · {nic.ip}</span>
+        {identity.panel}
+        {!identity.matched && <span>Cần đọc lại đúng serial ONVIF trước khi cập nhật. Nếu không đọc được, hãy hủy và kiểm tra IP thủ công.</span>}
+      </div>}
     </> : <>
       <p>{target ? 'CAM '+target.id : 'Chưa gán CAM'} · Đổi IP từ {change.confirmed_ip} sang {change.ip}?</p>
       {confirm.clearUuid && <p>Đổi IP thủ công sẽ xóa UUID ONVIF đã lưu. Để giữ UUID, hãy hủy và dùng Kiểm tra lại ONVIF tại IP cũ.</p>}
@@ -225,7 +231,7 @@ function ConfirmUpdate({confirm, send, cancel, nic}) {
     </label>}
     <footer>
       <button onClick={cancel}>Hủy</button>
-      <button disabled={!!mismatch || identity.blocked} onClick={()=>send({...change,checked_serial:serial.trim()},target,version)}>
+      <button disabled={!!mismatch || identity.blocked || (recheck && !identity.matched)} onClick={()=>send({...change,checked_serial:serial.trim()},target,version)}>
         {onvif?'Xác nhận cập nhật':'Xác nhận đổi IP'}
       </button>
     </footer>
