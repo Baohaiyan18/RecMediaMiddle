@@ -1,6 +1,6 @@
 # Kế hoạch triển khai Controllers và thêm camera bằng IP
 
-**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · F02.1 đã lưu và gán APC-R · Mốc 2 chờ kiểm thử thiết bị · Mốc 3 đã có xác nhận đổi IP thủ công
+**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · F02.1 đã lưu và gán APC-R · Mốc 2 chờ kiểm thử thiết bị · Mốc 3 đã có chọn card mạng và xác nhận đổi IP thủ công
 
 Tài liệu này chi tiết hóa [F01 và F02 trong kế hoạch tổng](./Ke-hoach-trien-khai-Middle-Control-Windows.md#L295) theo ba ảnh giao diện Middle Control 4.2.0 do người dùng cung cấp.
 
@@ -78,7 +78,9 @@ Giữ thứ tự 13 lựa chọn nhìn thấy trong ảnh. Mã loại lưu trong
 
 ### Mốc 3 · P1 · Phát hiện thiết bị và kết nối lại
 
-- [ ] **F01.7–8** Cho chọn card mạng, tìm thiết bị theo cơ chế được model hỗ trợ và hiển thị kết quả chưa thêm. Giữ nhập IP thủ công khi không tìm thấy camera.
+- [x] **F01.7 · Chọn card mạng trên Windows.** Mở [Kiểm tra mạng IPv4](./docs/camera-ip-network.png) khi thêm hoặc sửa camera và APC-R. Chọn card theo tên, IPv4 và độ dài tiền tố. Bấm **Làm mới card mạng** sau khi đổi mạng. Ứng dụng nhớ lựa chọn trong phiên và vẫn cho lưu IP thủ công nếu không có card phù hợp.
+- [x] Đối chiếu IP nhập với mạng con của card đã chọn. Cảnh báo khi trùng IP của card, nhập địa chỉ mạng, địa chỉ quảng bá hoặc khác mạng con. Kết quả chỉ dựa trên cấu hình Windows, chưa xác minh kết nối đến thiết bị.
+- [ ] **F01.7–8 · Phát hiện thiết bị.** Dùng card đã chọn để tìm thiết bị theo cơ chế được model hỗ trợ và hiển thị kết quả chưa thêm. Giữ nhập IP thủ công khi không tìm thấy camera.
 - [x] Khi sửa IP thủ công của camera hoặc APC-R đang gán CAM, [hiển thị CAM, IP cũ và IP mới](./docs/camera-ip-confirm.png). Hủy giữ nguyên dữ liệu đã lưu. Rust từ chối đổi IP nếu thiếu xác nhận, sai IP cũ hoặc phiên bản danh sách đã thay đổi.
 - [ ] Đối chiếu danh tính phần cứng khi phát hiện thiết bị hoặc kết nối lại. Nếu IP đổi hoặc trỏ sang thiết bị khác, yêu cầu xác nhận trước khi chuyển liên kết CAM. Không tự hợp nhất hai camera chỉ vì trùng model.
 
@@ -105,6 +107,12 @@ Khi gán APC-R qua IP, ứng dụng dừng chuyển động gimbal mô phỏng v
 **Nghiệm thu** — Ngắt gimbal khi APC-R vẫn online phải khóa điều khiển chuyển động và giữ kết nối camera. Bỏ gán APC-R không xóa camera cùng CAM.
 
 ## 5. Kiểm thử và bàn giao
+
+### F01.7 · Chọn card mạng · 14/12/2026
+
+- [x] Build React, kiểm tra định dạng Rust và đóng gói NSIS thành công trên Windows x64, Middle Control 0.1.0 debug, Rust MSVC. SHA-256 của EXE chạy test là `843F8B7D9D086B7C5C22F4CC1393BDD19E0BF27F52947D2BFBD5CD5F970DD6B0`.
+- [x] Rust đạt 25/25. Test Windows đọc danh sách IPv4 đang hoạt động và thử mở socket UDP cục bộ trên từng địa chỉ trả về, không gửi gói tin.
+- [x] Desktop đạt 60/60. Đã thử các tiền tố /0, /20, /31, /32, cảnh báo trùng IP của card, làm mới danh sách, giữ lựa chọn khi chuyển từ camera sang APC-R và lưu thiết bị chưa gán CAM khi tắt Pro.
 
 ### Hồi quy F02.1 và đổi IP thủ công · 14/12/2026
 

@@ -163,4 +163,8 @@ dialog::backdrop { background: #0009 }
 .ip-editor select { width: 100% }
 .ip-editor footer { display: flex; justify-content: flex-end; gap: 8px }
 .ip-editor .primary { background: #2964bb; min-width: 88px }
+.network-check { min-width: 0; background: #28282c; padding: 10px; border-radius: 6px }
+.network-check summary { cursor: pointer }
+.network-check label, .network-check [role=status] { margin: 10px 0 }
+.network-check [role=status] { color: #c1d9ff; font-size: 14px }
 .ip-editor p { color: #ffd199 }

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { invoke } from '@tauri-apps/api/core'
 import types from './camera-types.json'
+import { networkHint, parseIPv4 } from './ipv4.mjs'
 
 export function deviceAt(studio, cam) {
   const { devices, bindings } = studio.lab.settings.registry
@@ -10,6 +11,7 @@ export function deviceAt(studio, cam) {
 
 export default function Cameras({ studio }) {
   const [editing, open] = useState(null)
+  const [nic, selectNic] = useState('')
   const { devices } = studio.lab.settings.registry
   function group(apcr, title, label) {
     return <>
@@ -24,11 +26,42 @@ export default function Cameras({ studio }) {
   return <>
     {group(true,'APC-R devices','Add APC-R by IP…')}
     {group(false,'Cameras','Add by IP…')}
-    {editing && createPortal(<Editor key={editing} id={Number(editing)||0} apcr={editing==='apcr'||devices[editing]?.kind==='apcr'} studio={studio} open={open}/>, document.body)}
+    {editing && createPortal(<Editor key={editing} id={Number(editing)||0} apcr={editing==='apcr'||devices[editing]?.kind==='apcr'} studio={studio} open={open} nic={nic} selectNic={selectNic}/>, document.body)}
   </>
 }
 
-function Editor({ id, apcr, studio, open }) {
+function NetworkCheck({ip, nic, selectNic}) {
+  const [interfaces, setInterfaces] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [message, setMessage] = useState('')
+  const key = i=>i.index+'@'+i.ip+'/'+i.prefix
+  async function refresh() {
+    setLoading(true)
+    setMessage('')
+    try {
+      const items = await invoke('camera_interfaces')
+      setInterfaces(items)
+      if (!items.length) setMessage('Không có card IPv4 đang hoạt động. Vẫn có thể lưu IP thủ công.')
+      else if (nic && !items.some(i=>key(i)===nic)) setMessage('Card đã chọn không còn khả dụng. Hãy chọn lại.')
+    } catch {
+      setInterfaces([])
+      setMessage('Không đọc được card mạng. Vẫn có thể lưu IP thủ công.')
+    } finally { setLoading(false) }
+  }
+  const selected = interfaces.find(i=>key(i)===nic)
+  return <details className="network-check" onToggle={e=>{ if (e.currentTarget.open) refresh() }}>
+    <summary>Kiểm tra mạng IPv4</summary>
+    <label>Card mạng<select value={selected?nic:''} disabled={loading || !interfaces.length}
+      onChange={e=>{ selectNic(e.target.value); setMessage('') }}>
+      <option value="">Chọn card mạng…</option>
+      {interfaces.map(i=><option key={key(i)} value={key(i)}>{i.name} · {i.ip}/{i.prefix}</option>)}
+    </select></label>
+    <div role="status">{loading?'Đang đọc card mạng…':message || networkHint(ip,selected) || 'Chỉ đối chiếu mạng con, không quét LAN.'}</div>
+    <button type="button" disabled={loading} onClick={refresh}>Làm mới card mạng</button>
+  </details>
+}
+
+function Editor({ id, apcr, studio, open, nic, selectNic }) {
   const dialog = useRef(null)
   const { devices, bindings, apcr_bindings, version } = studio.lab.settings.registry
   const links = apcr ? apcr_bindings : bindings
@@ -65,8 +98,7 @@ function Editor({ id, apcr, studio, open }) {
       e.preventDefault()
       if (duplicate || confirm) return
       const change = {op:'save',device:id||null,ip:ip.trim(),kind}
-      const octets = change.ip.split('.')
-      if (octets.length!==4 || octets.some(x=>!/^(0|[1-9]\d{0,2})$/.test(x) || Number(x)>255)) {
+      if (parseIPv4(change.ip)===null) {
         setError('Nhập IPv4 hợp lệ, ví dụ 192.168.10.84')
         return
       }
@@ -80,6 +112,7 @@ function Editor({ id, apcr, studio, open }) {
           onChange={e=>{ setIp(e.target.value); setError('') }}/></label>
         {duplicate && <button type="button" onClick={()=>open(Number(duplicate))}>IP đã tồn tại · Mở {devices[duplicate].name}</button>}
         {error && <div role="alert">{error}</div>}
+        <NetworkCheck ip={ip} nic={nic} selectNic={selectNic}/>
         {!apcr && <label>Camera type<select value={kind} onChange={e=>setKind(e.target.value)}>
           {types.map(t=><option key={t.code} value={t.code}>{t.label}</option>)}
         </select></label>}

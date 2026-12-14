@@ -1,6 +1,60 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { openDesktop } from './desktop-session.mjs'
+import { networkHint, parseIPv4 } from '../src/ipv4.mjs'
+
+test('IPv4 hints use the actual prefix and distinguish local, network and broadcast addresses',()=>{
+  const nic = {ip:'192.168.17.3',prefix:20}
+  for (const invalid of ['192.168.01.1','1.2.3.256','127.0.0','::1','']) {
+    assert.equal(parseIPv4(invalid),null)
+    assert.equal(networkHint(invalid,nic),'')
+  }
+  assert.match(networkHint('192.168.17.3',nic),/IP trùng/)
+  assert.match(networkHint('192.168.16.0',nic),/địa chỉ mạng/)
+  assert.match(networkHint('192.168.31.255',nic),/quảng bá/)
+  assert.match(networkHint(' 192.168.31.254 ',nic),/Cùng mạng con/)
+  assert.match(networkHint('192.168.32.0',nic),/Khác mạng con/)
+  assert.match(networkHint('192.168.17.2',{...nic,prefix:31}),/Cùng mạng con/)
+  assert.match(networkHint('192.168.17.2',{...nic,prefix:32}),/Khác mạng con/)
+  assert.match(networkHint('10.1.2.3',{...nic,prefix:0}),/Cùng mạng con/)
+})
+
+test('Windows IPv4 selection refreshes across camera and APC-R without blocking manual add', async t=>{
+  const {page} = await openDesktop(t,undefined,undefined,false)
+  await page.locator('.camera').first().waitFor()
+  const list = await page.evaluate(()=>window.__TAURI_INTERNALS__.invoke('camera_interfaces'))
+  const dialog = page.locator('.ip-editor')
+  const card = dialog.getByRole('combobox',{name:'Card mạng',exact:true})
+  const status = dialog.getByRole('status')
+  const refresh = dialog.getByRole('button',{name:'Làm mới card mạng'})
+  async function show(label) {
+    await page.getByRole('button',{name:label,exact:true}).click()
+    await dialog.getByText('Kiểm tra mạng IPv4',{exact:true}).click()
+    if (list.length) await card.locator('option').nth(1).waitFor({state:'attached'})
+    else await status.filter({hasText:'Không có card IPv4'}).waitFor()
+  }
+  await show('Add by IP…')
+  assert.equal(await card.locator('option').count(),list.length+1)
+  const ip = dialog.getByLabel('IP address')
+  await ip.fill('192.168.10.84')
+  if (process.env.NIC_SCREENSHOT) await dialog.screenshot({path:process.env.NIC_SCREENSHOT})
+  if (list.length) {
+    await card.selectOption({index:1})
+    await ip.fill(list[0].ip)
+    await status.filter({hasText:'IP trùng địa chỉ'}).waitFor()
+    await refresh.click()
+    await status.filter({hasText:'IP trùng địa chỉ'}).waitFor()
+  }
+  await dialog.getByText('Cancel',{exact:true}).click()
+  await show('Add APC-R by IP…')
+  if (list.length) {
+    await ip.fill(list[0].ip)
+    await status.filter({hasText:'IP trùng địa chỉ'}).waitFor()
+  }
+  await ip.fill('192.0.2.80')
+  await dialog.getByRole('button',{name:'Add',exact:true}).click()
+  await dialog.getByText(/Chưa gán CAM/).waitFor()
+})
 
 test('Camera Control shares the selected ID with Motion and Presets', async t => {
   const { page, context } = await openDesktop(t)

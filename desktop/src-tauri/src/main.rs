@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod companion;
+mod interfaces;
 mod studio;
 
 use std::path::PathBuf;
@@ -229,6 +230,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             snapshot,
+            interfaces::camera_interfaces,
             set_connection,
             set_wb,
             displays,
