@@ -17,7 +17,8 @@ fn apply(app: &AppHandle, id: u8, session: u64, action: Action) -> Result<Studio
     let mut studio = state.lock().unwrap();
     let persist = matches!(
         action,
-        Action::Arm { .. }
+        Action::Devices { .. }
+            | Action::Arm { .. }
             | Action::RecordSync { .. }
             | Action::SaveCue { .. }
             | Action::Map { .. }
@@ -188,7 +189,7 @@ fn main() {
             studio.pro = std::env::var("MIDDLE_CONTROL_PRO").as_deref() != Ok("0");
             match std::fs::File::open(&path) {
                 Ok(file) => {
-                    let settings = serde_json::from_reader::<_, Settings>(file)?;
+                    let mut settings = serde_json::from_reader::<_, Settings>(file)?;
                     if settings.mappings.iter().any(|m| {
                         !(1..=studio::CAMERA_COUNT).contains(&m.cam)
                             || m.operator > 2
@@ -201,7 +202,9 @@ fn main() {
                     if settings.swapped {
                         studio.act(1, 1, Action::SwapBindings)?;
                     }
+                    let registry = std::mem::take(&mut settings.registry);
                     studio.lab.settings = settings;
+                    studio.install_registry(registry)?;
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
                 Err(e) => return Err(e.into()),

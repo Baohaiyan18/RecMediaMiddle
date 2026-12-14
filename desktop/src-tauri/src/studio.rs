@@ -1,6 +1,7 @@
 use serde::Serialize;
 use std::collections::VecDeque;
 pub mod cue;
+pub mod devices;
 pub mod lab;
 pub mod panel;
 pub mod recorder;
@@ -201,6 +202,9 @@ impl Studio {
     }
 
     pub fn connect(&mut self, id: u8, session: u64, online: bool) -> Result<(), String> {
+        if online && self.lab.settings.registry.bindings.contains_key(&id) {
+            return Err("Chưa hỗ trợ giao thức".into());
+        }
         let switcher = self.lab.switcher;
         let camera = self.camera(id, session)?;
         if online && camera.serial == "ATEM-SIM-02" && !switcher {

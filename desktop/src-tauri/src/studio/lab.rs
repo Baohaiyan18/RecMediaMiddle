@@ -38,6 +38,8 @@ fn sync_enabled() -> bool {
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Settings {
+    #[serde(default)]
+    pub registry: super::devices::Registry,
     #[serde(default = "sync_enabled")]
     pub ui_to_master: bool,
     #[serde(default = "sync_enabled")]
@@ -54,6 +56,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            registry: Default::default(),
             armed: Default::default(),
             ui_to_master: true,
             master_to_group: true,
@@ -101,6 +104,10 @@ impl Default for Lab {
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Action {
+    Devices {
+        version: u64,
+        change: super::devices::Change,
+    },
     Feed {
         url: String,
         mjpeg: bool,
@@ -515,7 +522,8 @@ impl Studio {
         self.camera(id, session)?;
         if !self.pro {
             match &action {
-                Action::Feed { .. }
+                Action::Devices { .. }
+                | Action::Feed { .. }
                 | Action::Video { .. }
                 | Action::SwapBindings
                 | Action::Pair { .. }
@@ -543,7 +551,13 @@ impl Studio {
                 _ => return Err("Pro đang tắt".into()),
             }
         }
+        if self.lab.settings.registry.bindings.contains_key(&id)
+            && matches!(action, Action::Feed { .. } | Action::Video { .. })
+        {
+            return Err("Chưa hỗ trợ giao thức".into());
+        }
         match action {
+            Action::Devices { version, change } => self.change_devices(version, change)?,
             Action::PanelSession { xc, online } => {
                 self.release_device(3 + u8::from(xc));
                 let p = &mut self.panels[usize::from(xc)];
@@ -598,6 +612,16 @@ impl Studio {
             }
             Action::Video { on } => self.camera(id, session)?.video = on,
             Action::SwapBindings => {
+                if self
+                    .lab
+                    .settings
+                    .registry
+                    .bindings
+                    .keys()
+                    .any(|id| *id <= 2)
+                {
+                    return Err("Bỏ gán camera IP trước khi đổi CAM 1 và 2".into());
+                }
                 self.lab.settings.swapped = !self.lab.settings.swapped;
                 let session = self.cameras.iter().map(|c| c.session).max().unwrap() + 1;
                 self.cameras.swap(0, 1);
@@ -637,7 +661,9 @@ impl Studio {
                         .iter()
                         .find(|c| c.serial == "ATEM-SIM-02")
                         .unwrap();
-                    self.connect(c.id, c.session, online)?;
+                    if !self.lab.settings.registry.bindings.contains_key(&c.id) {
+                        self.connect(c.id, c.session, online)?;
+                    }
                 }
             }
             Action::Tally { program } => {

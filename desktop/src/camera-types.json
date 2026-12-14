@@ -1,0 +1,54 @@
+[
+  {
+    "code": "canon",
+    "label": "Canon (CR-N PTZ / Cinema EOS / XF)"
+  },
+  {
+    "code": "canon-eos-r",
+    "label": "Canon EOS R (CCAPI — R1/R5 II/R6/R50 V…)"
+  },
+  {
+    "code": "panasonic-aw-cx",
+    "label": "Panasonic AW / CX (PTZ + camcorders)"
+  },
+  {
+    "code": "lumix",
+    "label": "Panasonic LUMIX (GH / S / BS1H / BGH1)"
+  },
+  {
+    "code": "blackmagic",
+    "label": "Blackmagic (Pyxis / URSA / Studio)"
+  },
+  {
+    "code": "sony",
+    "label": "Sony Alpha / FX3 / FX30 / FX6 / FR7 / Z200 / Z300"
+  },
+  {
+    "code": "sony-legacy",
+    "label": "Sony FX9 / Z280 / Z190 (Legacy Control)"
+  },
+  {
+    "code": "z-cam",
+    "label": "Z CAM (E2 family)"
+  },
+  {
+    "code": "ptzoptics",
+    "label": "PTZOptics"
+  },
+  {
+    "code": "obsbot",
+    "label": "OBSBOT"
+  },
+  {
+    "code": "birddog",
+    "label": "BirdDog"
+  },
+  {
+    "code": "aida",
+    "label": "AIDA Imaging"
+  },
+  {
+    "code": "telycam",
+    "label": "Telycam"
+  }
+]

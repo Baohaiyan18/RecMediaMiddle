@@ -6,6 +6,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import './style.css'
 import MediaProbe from './MediaProbe'
 import GamepadInput from './GamepadInput'
+import Cameras, { deviceAt } from './Cameras'
 import Lab from './Lab'
 import Views, { Output, OutputControls } from './Views'
 
@@ -47,9 +48,10 @@ function Sidebar({ studio, monitor, isMain }) {
       {link('controllers','Motion',0xe7c2)}
       {link('presets','Presets',0xe7b3)}
       <strong>Controllers</strong>
+      <Cameras studio={studio}/>
       {jump('mapping','Joystick mapping',0xe7fc)}
       {studio.pro && <>{link('visca','VISCA',0xe839)}{link('xc','Canon XC',0xe839)}</>}
-      <strong>Cameras</strong>
+      <strong>Monitoring</strong>
       {link('views',studio.pro?'Live / Multi View':'Live',0xe714)}
       {link('setup','Camera và ATEM',0xe710)}
       <strong>Setup</strong>
@@ -76,6 +78,14 @@ function Controls({ camera, studio, select, command, cameraIds }) {
     try { await command(name, { id: camera.id, session: camera.session, ...args }) }
     catch (e) { setError(String(e)) }
   }
+  const device = deviceAt(studio,camera.id)
+  if (device) return <section className="controls" id="cameras" tabIndex={-1}>
+    <h1>Camera Control</h1>
+    {cameraIds}
+    <div className="card"><h2>CAM {camera.id} · {device.name}</h2>
+      <p>{device.ip} · Chưa hỗ trợ giao thức</p>
+    </div>
+  </section>
   const recorder = studio.recorders.devices[camera.serial]
   const locked = !camera.online || camera.pending != null
   const { wb_min, wb_max, wb_step } = camera.profile
@@ -166,10 +176,10 @@ function Overview() {
     {studio && <><Controls cameraIds={cameraIds} camera={camera} studio={studio} select={select} command={invoke}/>
     <section id="overview" tabIndex={-1}><h1>Overview</h1><p>Every paired device at a glance.</p><div className="rack" role="group" aria-label="Danh sách camera">
       {studio.cameras.map(c => <button className="camera" key={c.id} aria-pressed={c.id === selected} onClick={() => { select(c.id); location.hash="cameras"; document.getElementById("cameras").scrollIntoView() }}>
-        <span className="camname">CAM {c.id} · {c.name}</span>
-        <span><span className="glyph" aria-hidden="true">&#xE722;</span> {c.model}</span>
-        <span>{c.online ? 'Đã kết nối' : 'Mất kết nối'}</span>
-        <span className="readback">WB {c.wb} K · Phiên {c.session}</span>
+        <span className="camname">CAM {c.id} · {deviceAt(studio,c.id)?.name ?? c.name}</span>
+        <span><span className="glyph" aria-hidden="true">&#xE722;</span> {deviceAt(studio,c.id)?.ip ?? c.model}</span>
+        <span>{deviceAt(studio,c.id) ? 'Chưa hỗ trợ giao thức' : c.online ? 'Đã kết nối' : 'Mất kết nối'}</span>
+        <span className="readback">{!deviceAt(studio,c.id) && `WB ${c.wb} K · `}Phiên {c.session}</span>
         <span>{[studio.lab.pgm === c.id && 'PGM', studio.lab.pvw === c.id && 'PVW', !studio.lab.switcher && 'Tally cũ', studio.recorders.devices[c.serial]?.unknown ? 'REC chưa xác nhận' : c.recording && 'REC'].filter(Boolean).join(' · ')}</span>
         {c.pending != null && <span>Chờ phản hồi #{c.pending}</span>}
       </button>)}

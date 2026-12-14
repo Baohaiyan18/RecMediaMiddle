@@ -1,0 +1,121 @@
+# Kế hoạch triển khai Controllers và thêm camera bằng IP
+
+**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · Mốc 2 chờ kiểm thử thiết bị
+
+Tài liệu này chi tiết hóa [F01 và F02 trong kế hoạch tổng](./Ke-hoach-trien-khai-Middle-Control-Windows.md#L295) theo ba ảnh giao diện Middle Control 4.2.0 do người dùng cung cấp.
+
+**Mốc bàn giao đầu tiên** là thêm camera bằng IPv4, chọn loại camera, lưu thiết bị và gán CAM. Người dùng có thể kiểm tra mốc này khi chưa có camera thật. Mốc tiếp theo cần chứng minh ứng dụng điều khiển và đọc lại trạng thái trên một camera VISCA thật.
+
+## 1. Điểm xuất phát trước mốc 1
+
+| Thành phần | Hiện trạng cần tính đến |
+|---|---|
+| [Sidebar](./desktop/src/main.jsx#L49) | Controllers có Joystick mapping và các panel Pro. Chưa có danh sách thiết bị và nút Add by IP. |
+| [Camera và ATEM](./desktop/src/Lab.jsx#L51) | Quét chỉ hiển thị thiết bị mô phỏng có sẵn. Biểu mẫu ghép yêu cầu endpoint và mã SIM. |
+| [Trạng thái Rust](./desktop/src-tauri/src/studio.rs#L97) | Khởi tạo 9 CAM với model Studio Sim và endpoint cố định. |
+| [Ghép camera](./desktop/src-tauri/src/studio/lab.rs#L624) | Chỉ chấp nhận endpoint của CAM đang chọn và mã SIM. Giữ luồng này cho kiểm thử mô phỏng. |
+| [VISCA UDP](./desktop/src-tauri/src/studio/visca.rs) | Trạm nhận lệnh từ panel. Cần bổ sung chiều ứng dụng gửi lệnh tới camera và xử lý phản hồi. |
+
+## 2. Luồng thao tác cần đạt
+
+1. Mở **Controllers → Cameras → Add by IP…**. Hộp thoại **Add camera by IP** gồm **IP address**, **Camera type**, **Add** và **Cancel**. Giữ các mục điều hướng hiện có để người dùng vẫn truy cập được panel, Camera và ATEM.
+2. Nhập IPv4 và chọn loại camera. Khi IP sai, hiển thị lỗi cạnh ô nhập. Khi IP đã tồn tại, dẫn tới thiết bị hiện có và cho phép sửa loại camera. Cancel hoặc Esc đóng hộp thoại và giữ nguyên dữ liệu.
+3. Bấm **Add** để lưu thiết bị và mở trang chi tiết. Hiển thị tên, IP, loại, trạng thái kết nối và CAM đã gán. Cho phép lưu thiết bị khi chưa có mạng.
+4. Chọn CAM 1–9 trên trang chi tiết. Nếu CAM đã có camera, hiển thị thiết bị cũ và mới, yêu cầu xác nhận trước khi thay. Giữ nguyên liên kết gimbal và mapping theo CAM. Không tự ghi đè cấu hình CAM khi chỉ bấm Add.
+5. Khi đã có trình điều khiển phù hợp, thử kết nối, yêu cầu xác thực nếu cần và đọc thông tin thiết bị. Chỉ bật các thao tác đã xác định là được hỗ trợ. Hiển thị rõ **Chưa hỗ trợ giao thức**, **Đang kết nối**, **Cần xác thực**, **Ngoại tuyến** hoặc **Đã kết nối**.
+6. Với camera phát hiện trên LAN, hiển thị biểu tượng kính lúp và trạng thái **Found on the network — not added yet**. Nút **Add this camera** dùng chung bước kiểm tra trùng, lưu và gán CAM với luồng nhập tay.
+
+## 3. Danh mục Camera type
+
+Giữ thứ tự 13 lựa chọn nhìn thấy trong ảnh. Mã loại lưu trong cấu hình cần ổn định khi đổi nhãn hiển thị. Theo dõi riêng kết quả kiểm thử từng model và firmware trước khi công bố khả năng điều khiển.
+
+| STT | Nhãn trong danh sách |
+|---:|---|
+| 1 | Canon (CR-N PTZ / Cinema EOS / XF) |
+| 2 | Canon EOS R (CCAPI — R1/R5 II/R6/R50 V…) |
+| 3 | Panasonic AW / CX (PTZ + camcorders) |
+| 4 | Panasonic LUMIX (GH / S / BS1H / BGH1) |
+| 5 | Blackmagic (Pyxis / URSA / Studio) |
+| 6 | Sony Alpha / FX3 / FX30 / FX6 / FR7 / Z200 / Z300 |
+| 7 | Sony FX9 / Z280 / Z190 (Legacy Control) |
+| 8 | Z CAM (E2 family) |
+| 9 | PTZOptics |
+| 10 | OBSBOT |
+| 11 | BirdDog |
+| 12 | AIDA Imaging |
+| 13 | Telycam |
+
+**Đề xuất bổ sung** lựa chọn Generic VISCA over IP ở cuối danh sách để thử camera VISCA bằng IP. Ảnh trang chi tiết có chữ “Visca camera”, nhưng chưa xác nhận lựa chọn này có trong dropdown gốc. Không tự chọn giao thức chỉ dựa vào tên hãng.
+
+## 4. Thứ tự triển khai
+
+### Mốc 1 · P0 · Thêm, lưu và gán camera
+
+- [x] **F01.1** Bổ sung hai nhóm APC-R devices và Cameras trong sidebar. Giữ đường dẫn đến Joystick mapping và các panel Pro. Chỉ bật Add APC-R by IP khi có luồng lưu APC-R.
+- [x] **F01.2–3** Tạo hộp thoại và danh mục loại camera dùng chung giữa React và Rust. Kiểm tra IPv4 và loại hợp lệ ở Rust, hiển thị lỗi tại React. Chặn gửi hai lần khi đang lưu.
+- [x] **F01.4** Lưu danh sách thiết bị độc lập với 9 vị trí CAM. Mỗi thiết bị có ID nội bộ, IPv4, mã loại, tên và danh tính phần cứng nếu đọc được. Lưu liên kết CAM riêng. Cho phép sửa IP, đổi loại, bỏ gán và xóa thiết bị.
+- [x] Khôi phục danh sách sau khi khởi động. Đọc được cấu hình cũ chưa có danh sách thiết bị. Kiểm tra lại kết nối trước khi báo online. Không lưu mật khẩu dạng văn bản trong cấu hình hoặc log.
+- [x] Khi thay camera, tăng phiên kết nối và bỏ phản hồi từ phiên cũ. Khóa lệnh mô phỏng đối với CAM đã gán thiết bị thật.
+
+**Nghiệm thu** — Thêm `192.168.10.84` với loại Canon, gán CAM 3, mở lại ứng dụng và thấy đúng IP, loại và CAM. Nếu chưa có trình điều khiển Canon, giao diện ghi rõ giới hạn này. CAM khác vẫn giữ cấu hình ban đầu.
+
+**Kết quả ngày 14/12/2026** · Windows x64, Middle Control 0.1.0 debug, Rust GNU, NSIS. [Ảnh sau khi mở lại với Pro tắt](./docs/camera-ip.png) cho thấy Canon tại `192.168.10.84` vẫn gắn với CAM 3. Mở **Controllers → Cameras → Add by IP…** để thêm thiết bị. Chọn IP đã lưu để sửa thông tin hoặc thay liên kết CAM. Khi bỏ gán, CAM trở về mô phỏng.
+
+- 22/22 test Rust đạt, gồm đọc cấu hình cũ, lưu và đọc lại 13 loại, chặn dữ liệu sai hoặc trùng và bỏ phản hồi WB của phiên cũ.
+- 57/57 test desktop đạt sau khi đóng gói xong, gồm kiểm tra 13 mã và nhãn sau khi khởi động lại, sửa IP trùng, hủy thay thế, gán CAM 3, sửa, bỏ gán và xóa thiết bị.
+- Build React và bộ cài NSIS thành công. MinGW cảnh báo nhiều manifest khi liên kết file thực thi.
+- Chưa có trình điều khiển camera IP trong mốc này. Ứng dụng không báo online cho camera chỉ mới lưu IP. Nút thêm APC-R vẫn khóa.
+
+### Mốc 2 · P0 · Điều khiển một camera thật
+
+**Chờ kiểm thử thiết bị** · Chưa xác minh model, firmware, cổng và card mạng. Test UDP của panel không xác nhận khả năng điều khiển camera thật.
+
+- [ ] **F01.5** Chọn một camera có sẵn để thử VISCA. Ghi model, firmware, giao thức, cổng và card mạng đã xác minh trước khi viết phần giao tiếp.
+- [ ] Tách kết nối tới camera khỏi UDP listener dành cho panel. Đặt thời hạn chờ phản hồi, xử lý mất mạng và kiểm tra đúng thiết bị khi kết nối lại.
+- [ ] Đọc một thông số được hỗ trợ, thay đổi trong giới hạn thiết bị, đọc lại từ camera và khôi phục giá trị ban đầu. Nếu thử PTZ, kiểm tra dừng khi nhả cần hoặc đổi CAM.
+
+**Nghiệm thu** — Lưu bằng chứng giá trị trước, sau và sau khi khôi phục trên thiết bị thật. Rút mạng phải thấy trạng thái ngoại tuyến. Cắm lại không được tự phát lại lệnh điều khiển cũ. Nếu chưa có phần cứng, ghi rõ “Chờ kiểm thử thiết bị”.
+
+### Mốc 3 · P1 · Phát hiện thiết bị và kết nối lại
+
+- [ ] **F01.7–8** Cho chọn card mạng, tìm thiết bị theo cơ chế được model hỗ trợ và hiển thị kết quả chưa thêm. Giữ nhập IP thủ công khi không tìm thấy camera.
+- [ ] Đối chiếu danh tính phần cứng khi có. Nếu IP đổi hoặc trỏ sang thiết bị khác, yêu cầu xác nhận trước khi chuyển liên kết CAM. Không tự hợp nhất hai camera chỉ vì trùng model.
+
+**Nghiệm thu** — Quét hai lần và thêm thủ công cùng một camera chỉ tạo một bản ghi. Camera chưa thêm không chiếm CAM. Khởi động lại vẫn giữ camera đã lưu dù thiết bị đang tắt.
+
+### Mốc 4 · P1–P2 · Mở rộng theo model và tích hợp
+
+- [ ] **F01.6** Ưu tiên Canon CR-N và Panasonic AW nếu có máy thử. Với các nhóm còn lại, xếp thứ tự theo thiết bị đang dùng, tài liệu API, điều kiện xác thực và khả năng kiểm thử.
+- [ ] Lập bảng theo model và firmware cho kết nối, đọc trạng thái, iris, WB, PTZ, preset, ghi hình và video. Phân biệt kết nối Blackmagic trực tiếp qua IP với đường điều khiển qua input ATEM.
+- [ ] Kiểm tra Camera, Motion, Presets, Joystick, ATEM Link, Automations, Record Center và Live/Multi View theo khả năng từng thiết bị. Kiểm tra luồng video riêng với kết nối điều khiển.
+
+**Nghiệm thu** — Mỗi tính năng được bật có kết quả thử đúng model. Khi đổi CAM trong lúc chờ lệnh, phản hồi cũ không làm thay đổi camera mới.
+
+### Nhánh F02.1 · APC-R qua IP
+
+- [ ] Sau mốc 1, bổ sung **Controllers → APC-R devices → Add APC-R by IP…**. Dùng chung kiểm tra IP và lưu thiết bị, giữ loại APC-R riêng với danh mục camera.
+- [ ] Cho phép ghép một APC-R và một camera vào cùng CAM. Hiển thị riêng trạng thái LAN của APC-R và trạng thái gimbal. Giữ luồng thiết lập USB thuộc F02.
+
+**Nghiệm thu** — Ngắt gimbal khi APC-R vẫn online phải khóa điều khiển chuyển động và giữ kết nối camera. Bỏ gán APC-R không xóa camera cùng CAM.
+
+## 5. Kiểm thử và bàn giao
+
+| Ca kiểm thử | Kết quả cần đạt |
+|---|---|
+| Bỏ trống IP, nhập `192.168.1.999`, bấm Cancel hoặc Esc | Không tạo bản ghi. Lỗi nhập liệu có hướng dẫn sửa. |
+| Thử lần lượt 13 loại, lưu và mở lại | Mã loại và nhãn khớp lựa chọn. Không tự chuyển về Canon. |
+| Bấm Add liên tiếp, nhập lại IP đã lưu hoặc đổi sang IP trùng | Chỉ tồn tại một bản ghi cho cùng endpoint. |
+| Gán CAM đang dùng rồi hủy thay thế | Camera, gimbal và mapping cũ giữ nguyên. |
+| Sai xác thực, sai loại, hết thời gian chờ | Hiển thị nguyên nhân khi xác định được. Không báo kết nối thành công. |
+| Mở cấu hình cũ, chạy chế độ mô phỏng, bật và tắt Pro | Luồng ghép SIM, Overview, panel và mapping hiện có vẫn hoạt động theo chế độ. |
+
+Thêm kiểm thử Rust cho lưu, khôi phục, phát hiện trùng và phiên kết nối. Bổ sung ca giao diện vào bộ kiểm thử desktop hiện có. Chạy từ thư mục `desktop` theo [hướng dẫn build Windows](./README.md#L10) sau khi triển khai:
+
+```powershell
+npm run build
+cargo test --manifest-path src-tauri/Cargo.toml --locked
+npm run tauri build -- --debug --bundles nsis
+npm run test:desktop
+```
+
+Khi bàn giao từng mốc, ghi phiên bản build, kết quả kiểm thử, ảnh giao diện và các mục còn chờ. Với phần cứng, ghi thêm model, firmware, giao thức và giá trị đọc lại. Chỉ đánh dấu hoàn thành phần điều khiển thật khi có bằng chứng từ thiết bị.

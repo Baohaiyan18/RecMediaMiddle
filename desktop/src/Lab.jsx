@@ -50,11 +50,12 @@ export default function Lab({ camera, studio, cameraIds }) {
     {error && <p role="alert">{error}</p>}
     <fieldset id="setup" tabIndex={-1}><legend>Camera và ATEM</legend>
       <button onClick={() => showScan(true)}>Quét thiết bị mô phỏng</button>
-      {scan && <><p>{studio.cameras.map(c=>`${c.serial} · ${c.endpoint} · CAM ${c.id}`).join(' / ')}</p>
+      {scan && <><p>{studio.cameras.filter(c=>!lab.settings.registry.bindings[c.id]).map(c=>`${c.serial} · ${c.endpoint} · CAM ${c.id}`).join(' / ')}</p>
         <button onClick={()=>act('swap_bindings')}>Đổi binding CAM 1 ↔ CAM 2</button></>}
+      {lab.settings.registry.bindings[camera.id] ? <p>Camera IP · Chưa hỗ trợ giao thức</p> : <>
       <label>Endpoint<input placeholder={camera.endpoint} value={endpoint} onChange={e => endpointTo(e.target.value)}/></label>
       <label>Mã ghép (SIM)<input value={code} onChange={e => codeTo(e.target.value)}/></label>
-      <button onClick={() => act('pair',{endpoint,code})}>Ghép CAM {camera.id}</button>
+      <button onClick={() => act('pair',{endpoint,code})}>Ghép CAM {camera.id}</button></>}
       <label>Iris đọc lại<select disabled={!camera.online||camera.iris_auto} value={camera.iris} onChange={e => act('iris',{value:+e.target.value})}>
         {Array.from({length:camera.profile.iris_max-camera.profile.iris_min+1},(_,i) => <option key={i}>{i+camera.profile.iris_min}</option>)}</select></label>
       <label>Input ATEM<select value={tallyCam} onChange={e => tallyTo(+e.target.value)}>{studio.cameras.map(c=><option value={c.id} key={c.id}>CAM {c.id}</option>)}</select></label>

@@ -157,3 +157,10 @@ dialog::backdrop { background: #0009 }
 .deck-binding { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0 }
 .deck-binding label { flex-wrap: wrap; min-width: 0 }
 .recorder strong, .deck-binding span { overflow-wrap: anywhere }
+.ip-editor { width: min(480px, 94vw); border-radius: 10px }
+.ip-editor fieldset { margin: 18px 0 0; padding: 0; border: 0; display: grid; gap: 14px; min-width: 0 }
+.ip-editor label { display: grid; gap: 6px; min-width: 0 }
+.ip-editor select { width: 100% }
+.ip-editor footer { display: flex; justify-content: flex-end; gap: 8px }
+.ip-editor .primary { background: #2964bb; min-width: 88px }
+.ip-editor p { color: #ffd199 }
