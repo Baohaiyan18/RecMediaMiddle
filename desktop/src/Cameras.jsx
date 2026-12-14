@@ -122,7 +122,26 @@ function useCameraIdentity(selected, target, expected, autoRead=false, label='Đ
         : 'Serial ONVIF khớp bản ghi.'} Dữ liệu do camera tự khai báo.</span>
     </>}
   </>
-  return {panel, blocked:reading || mismatch}
+  return {panel, blocked:reading || mismatch, matched:!!info && info.serial===expected}
+}
+
+function ConfirmBinding({device, previous, cam, nic, cancel, bind}) {
+  const check = !!(device.hardware_id && nic)
+  const identity = useCameraIdentity(nic,device.ip,device.hardware_id,check)
+  return <>
+    <p>CAM {cam.id} · Thay {previous?.ip ?? (device.kind==='apcr'?'APC-R':cam.name)+' (SIM)'} bằng {device.ip}?</p>
+    {check ? <div className="discovery" aria-live="polite">
+      <span>Kiểm tra {device.ip} qua {nic.name} · {nic.ip}</span>
+      {identity.panel}
+      {!identity.matched && <span>Chỉ có thể thay camera khi serial ONVIF khớp bản ghi.</span>}
+    </div> : device.hardware_id && <p>Chưa chọn card mạng. Kiểm tra serial trên nhãn trước khi gán ngoại tuyến.</p>}
+    <footer>
+      <button onClick={cancel}>Hủy</button>
+      <button disabled={check && (identity.blocked || !identity.matched)} onClick={bind}>
+        {device.kind==='apcr'?'Thay APC-R':'Thay camera'}
+      </button>
+    </footer>
+  </>
 }
 
 function CameraResult({camera,match,conflict,unchanged,selected,review,choose,saved}) {
@@ -247,7 +266,7 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
     {device && <p>Chưa hỗ trợ giao thức · {assigned ? 'CAM '+assigned.id : 'Chưa gán CAM'}</p>}
     {device?.onvif_uuid && <p>UUID ONVIF · {device.onvif_uuid}</p>}
     {device && apcr && <p>LAN APC-R · Chưa xác minh<br/>Gimbal · Chưa xác minh</p>}
-    <form hidden={confirm?.change?.op==='confirm_onvif'} onSubmit={e=>{
+    <form hidden={confirm?.change?.op==='confirm_onvif' || !!(confirm?.cam && device.hardware_id && nic)} onSubmit={e=>{
       e.preventDefault()
       if (duplicate || confirm) return
       const change = {op:'save',device:id||null,ip:ip.trim(),kind,onvif_uuid:picked?.onvif_uuid}
@@ -295,7 +314,7 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
       </button>}
       <label>Gán CAM<select value={assigned?.id ?? ''} onChange={e=>{
         const cam=studio.cameras.find(c=>c.id===Number(e.target.value))
-        if (cam) setConfirm(cam)
+        if (cam) setConfirm({cam,version})
         else send({op:'bind',device:id,cam:null})
       }}>
         <option value="">Bỏ gán</option>
@@ -317,13 +336,15 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
     </fieldset> : confirm?.change ? <fieldset disabled={busy}>
       <ConfirmUpdate nic={nic} confirm={confirm} send={send} cancel={()=>setConfirm(null)}/>
     </fieldset> : confirm && <fieldset disabled={busy}>
-      {confirm==='delete' ? <p>Xóa {device.ip} và bỏ gán CAM?</p> :
-        <p>CAM {confirm.id} · Thay {devices[links[confirm.id]]?.ip ?? (apcr?'APC-R':confirm.name)+' (SIM)'} bằng {device.ip}?</p>}
-      <footer>
-        <button onClick={()=>setConfirm(null)}>Hủy</button>
-        {confirm==='delete' ? <button onClick={()=>send({op:'remove',device:id})}>Xác nhận xóa</button> :
-          <button onClick={()=>send({op:'bind',device:id,cam:confirm.id},confirm)}>{apcr?'Thay APC-R':'Thay camera'}</button>}
-      </footer>
+      {confirm==='delete' ? <>
+        <p>Xóa {device.ip} và bỏ gán CAM?</p>
+        <footer>
+          <button onClick={()=>setConfirm(null)}>Hủy</button>
+          <button onClick={()=>send({op:'remove',device:id})}>Xác nhận xóa</button>
+        </footer>
+      </> : <ConfirmBinding device={device} previous={devices[links[confirm.cam.id]]} cam={confirm.cam}
+        nic={nic} cancel={()=>setConfirm(null)}
+        bind={()=>send({op:'bind',device:id,cam:confirm.cam.id},confirm.cam,confirm.version)}/>}
     </fieldset>}
   </dialog>
 }

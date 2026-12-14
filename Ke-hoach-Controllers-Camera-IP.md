@@ -1,6 +1,6 @@
 # Kế hoạch triển khai Controllers và thêm camera bằng IP
 
-**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · F02.1 đã lưu và gán APC-R · Mốc 2 chờ kiểm thử thiết bị · Mốc 3 tự đối chiếu serial khi tìm lại và cho phép đọc serial ONVIF trực tiếp tại IP đã lưu hoặc IP mới
+**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · F02.1 đã lưu và gán APC-R · Mốc 2 chờ kiểm thử thiết bị · Mốc 3 đối chiếu serial ONVIF khi tìm lại, đổi IP và gán CAM
 
 Tài liệu này chi tiết hóa [F01 và F02 trong kế hoạch tổng](./Ke-hoach-trien-khai-Middle-Control-Windows.md#L295) theo ba ảnh giao diện Middle Control 4.2.0 do người dùng cung cấp.
 
@@ -90,6 +90,7 @@ Giữ thứ tự 13 lựa chọn nhìn thấy trong ảnh. Mã loại lưu trong
 - [x] **F01.7–8 · Tự đối chiếu serial khi phát hiện.** Khi bấm **Tìm camera ONVIF** hoặc **Kiểm tra lại ONVIF**, ứng dụng tự đọc serial của kết quả khớp IP hoặc UUID với camera đã ghi serial, kể cả khi IP và UUID không đổi. Bỏ qua kết quả xung đột. Trong lúc đọc hoặc [khi serial khác bản ghi](./docs/camera-onvif-auto.png), nút **Đối chiếu camera** bị khóa. Nếu serial khớp, vẫn cần nhập serial trên nhãn và xác nhận thay đổi. Camera chưa ghi serial vẫn có thể đọc theo yêu cầu.
 - [x] **F01.7–8 · Đối chiếu serial tại IP nhập tay.** Mở camera đã ghi serial, chọn card trong **Kiểm tra mạng IPv4**, nhập IP mới và bấm **Lưu**. Chọn **Đọc serial ONVIF** để kiểm tra trực tiếp IP mới mà không cần tìm camera. Trong hộp xác nhận, nút **Xác nhận đổi IP** bị khóa khi đang đọc hoặc [khi serial khác bản ghi](./docs/camera-manual-onvif.png). Nếu đã phát hiện sai serial, phải đọc lại khớp để mở khóa trong lần xác nhận này. Vẫn cần nhập đúng serial trên nhãn và xác nhận thủ công.
 - [x] **F01.7–8 · Đọc serial trực tiếp tại IP đã lưu.** Mở camera đã lưu, chọn card trong **Kiểm tra mạng IPv4** rồi bấm **Đọc serial tại IP đã lưu**. Có thể đọc trước khi tìm hoặc khi **Kiểm tra lại ONVIF** không trả về kết quả liên quan. Ứng dụng hiển thị model, firmware và serial, so sánh với serial nhập tay nếu có. Thao tác này không sửa bản ghi, chuyển CAM hay xác nhận kết nối điều khiển.
+- [x] **F01.7–8 · Đối chiếu serial trước khi gán CAM.** Khi đã chọn card mạng và camera có serial nhập tay, chọn **Gán CAM** để đọc lại serial tại IP đã lưu. Giao diện khóa **Thay camera** trong lúc đọc, khi đọc lỗi hoặc [khi serial không khớp](./docs/camera-bind-onvif.png). Đọc lại khớp rồi xác nhận để chuyển CAM. Nếu muốn gán ngoại tuyến, bấm **Hủy**, bỏ chọn card mạng và kiểm tra nhãn máy. Camera chưa ghi serial và APC-R giữ luồng gán cũ.
 - [ ] Kiểm chứng danh tính phần cứng trên LAN thật và khi kết nối lại. Nếu IP đổi hoặc trỏ sang thiết bị khác, yêu cầu xác nhận trước khi chuyển liên kết CAM. Không tự hợp nhất hai camera chỉ vì trùng model.
 
 **Nghiệm thu** — Quét hai lần và thêm thủ công cùng một camera chỉ tạo một bản ghi. Camera chưa thêm không chiếm CAM. Khởi động lại vẫn giữ camera đã lưu dù thiết bị đang tắt.
@@ -116,6 +117,12 @@ Khi gán APC-R qua IP, ứng dụng dừng chuyển động gimbal mô phỏng v
 **Nghiệm thu** — Ngắt gimbal khi APC-R vẫn online phải khóa điều khiển chuyển động và giữ kết nối camera. Bỏ gán APC-R không xóa camera cùng CAM.
 
 ## 5. Kiểm thử và bàn giao
+
+### F01.7–8 · Đối chiếu serial khi gán CAM · 14/12/2026
+
+- [x] Build React và đóng gói NSIS thành công trên Windows x64, Middle Control 0.1.0 debug, Rust MSVC. Kiểm tra định dạng Rust đạt, 35/35 test Rust đạt. SHA-256 của EXE chạy test là `AEF97546B9F153D5FC2EED2F3396C9CEF335F56B4E4B82D88A50523DEB094657`.
+- [x] Desktop đạt 66/66. WebView2 mô phỏng ONVIF, Rust lưu liên kết CAM. Gán ngoại tuyến vào CAM 3, chọn card rồi thử chuyển sang CAM 4. Nút xác nhận bị khóa khi chờ, sai serial và gặp lỗi xác thực. Hủy giữ CAM 3. Đọc lại khớp và xác nhận chuyển thành công sang CAM 4.
+- [ ] Thử trên LAN thật theo bước 7 trong [biên bản F01](./docs/F01-kiem-thu-camera.md#kiểm-tra-phát-hiện-và-kết-nối-lại). Serial ONVIF do thiết bị tự khai báo.
 
 ### F01.7–8 · Đọc serial tại IP đã lưu · 14/12/2026
 

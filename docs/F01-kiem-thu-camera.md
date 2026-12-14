@@ -52,6 +52,8 @@ Mỗi tổ hợp model, firmware và đường điều khiển có một dòng r
 
 6. Mở lại camera, chọn card cùng mạng con và bấm **Đọc serial tại IP đã lưu** trước khi tìm kiếm. Ghi IP đích, model, firmware, serial và so sánh với nhãn máy. Nếu **Kiểm tra lại ONVIF** không tìm thấy camera, thử đọc trực tiếp lần nữa. Ghi riêng kết quả tìm kiếm và kết quả đọc. Kiểm tra IP, serial nhập tay và CAM vẫn giữ nguyên kể cả khi đọc lỗi hoặc serial khác.
 
+7. Với camera đã ghi serial và đang gán CAM 3, chọn card rồi chọn CAM 4. Kiểm tra IP đích và card trong hộp xác nhận. Khi đang đọc, sai serial hoặc camera yêu cầu đăng nhập, nút **Thay camera** phải bị khóa. Bấm **Hủy** và kiểm tra cả hai CAM giữ nguyên. Thử lại với đúng thiết bị, đối chiếu serial trên nhãn rồi bấm **Thay camera**. Mở lại và kiểm tra CAM 4. Bỏ chọn card và thử gán ngoại tuyến để kiểm tra cảnh báo.
+
 ### Kiểm tra điều khiển
 
 Chỉ thử khi đã xác minh đúng thiết bị, giao thức và phạm vi giá trị. Ghi số đọc từ camera ở mỗi bước. Nếu không đọc lại được, đánh dấu bước đó chưa đạt.
