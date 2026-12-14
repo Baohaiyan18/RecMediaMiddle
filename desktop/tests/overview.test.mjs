@@ -297,3 +297,53 @@ test('All 13 camera types retain their labels after restart and reject a duplica
     await details.getByText('Đóng',{exact:true}).click()
   }
 })
+
+test('ONVIF search offers unsaved cameras and reuses manual IP validation', async t=>{
+  const {page} = await openDesktop(t,undefined,undefined,false)
+  await page.locator('.camera').first().waitFor()
+  // Stub only network IPC. Saving, reopening and duplicate checks use the real registry.
+  await page.evaluate(()=>{
+    const original = window.fetch.bind(window)
+    window.fetch = async (url,init)=>{
+      const json = data=>Response.json(data,{headers:{'Tauri-Response':'ok'}})
+      if (String(url).endsWith('/camera_interfaces')) {
+        return json([{index:7,name:'Studio LAN',ip:'192.0.2.1',prefix:24}])
+      }
+      if (String(url).endsWith('/discover_cameras')) {
+        const {index,ip,prefix} = JSON.parse(init.body)
+        return json(index===7 && ip==='192.0.2.1' && prefix===24 ? ['192.0.2.84'] : [])
+      }
+      return original(url,init)
+    }
+  })
+  const dialog = page.locator('.ip-editor')
+  const search = dialog.getByText('Tìm camera ONVIF',{exact:true})
+  const choose = dialog.getByText('Add this camera',{exact:true})
+  async function show(){
+    await page.getByRole('button',{name:'Add by IP…',exact:true}).click()
+    await dialog.getByText('Kiểm tra mạng IPv4').click()
+    await search.waitFor()
+  }
+  await show()
+  assert.ok(await search.isDisabled())
+  await dialog.getByRole('combobox',{name:'Card mạng',exact:true}).selectOption('7@192.0.2.1/24')
+  await search.click()
+  await choose.waitFor()
+  await search.click()
+  await choose.waitFor()
+  assert.equal(await choose.count(),1)
+  const input = dialog.getByLabel('IP address')
+  assert.equal(await input.inputValue(),'')
+  if (process.env.ONVIF_SCREENSHOT) await dialog.screenshot({path:process.env.ONVIF_SCREENSHOT})
+  await choose.click()
+  assert.equal(await input.inputValue(),'192.0.2.84')
+  await dialog.getByRole('button',{name:'Add',exact:true}).click()
+  await dialog.getByText(/Chưa gán CAM/).waitFor()
+  await dialog.getByText('Đóng',{exact:true}).click()
+  await show()
+  await search.click()
+  await dialog.getByText(/Không tìm thấy camera mới/).waitFor()
+  await input.fill('192.0.2.84')
+  await dialog.getByText(/IP đã tồn tại/).waitFor()
+  assert.ok(await dialog.getByRole('button',{name:'Add',exact:true}).isDisabled())
+})

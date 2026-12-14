@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod companion;
+mod discovery;
 mod interfaces;
 mod studio;
 
@@ -231,6 +232,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             snapshot,
             interfaces::camera_interfaces,
+            discovery::discover_cameras,
             set_connection,
             set_wb,
             displays,

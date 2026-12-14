@@ -30,7 +30,38 @@ export default function Cameras({ studio }) {
   </>
 }
 
-function NetworkCheck({ip, nic, selectNic}) {
+function Discovery({selected, devices, choose}) {
+  const [results, setResults] = useState(null)
+  const [searching, setSearching] = useState(false)
+  const [error, setError] = useState('')
+  async function search() {
+    setSearching(true)
+    setResults(null)
+    setError('')
+    try {
+      const {index,ip,prefix} = selected
+      setResults(await invoke('discover_cameras',{index,ip,prefix}))
+    } catch (e) {
+      setError('Không tìm được camera. Vẫn có thể nhập IP thủ công. '+String(e))
+    } finally { setSearching(false) }
+  }
+  const pending = results?.filter(ip=>!Object.values(devices).some(d=>d.ip===ip))
+  return <div className="discovery" aria-live="polite">
+    <button type="button" disabled={!selected || searching} onClick={search}>
+      {searching?'Đang tìm…':'Tìm camera ONVIF'}
+    </button>
+    {error}
+    {pending?.length===0 && 'Không tìm thấy camera mới. Có thể nhập IP thủ công.'}
+    {pending?.map(ip=><div key={ip}>
+      <strong>🔍 {ip}</strong>
+      <div>Found on the network — not added yet</div>
+      <button type="button" onClick={()=>choose(ip)}>Add this camera</button>
+    </div>)}
+    {!!pending?.length && 'Chọn camera để điền IP, kiểm tra loại rồi bấm Add.'}
+  </div>
+}
+
+function NetworkCheck({ip, nic, selectNic, devices, choose}) {
   const [interfaces, setInterfaces] = useState([])
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
@@ -56,8 +87,9 @@ function NetworkCheck({ip, nic, selectNic}) {
       <option value="">Chọn card mạng…</option>
       {interfaces.map(i=><option key={key(i)} value={key(i)}>{i.name} · {i.ip}/{i.prefix}</option>)}
     </select></label>
-    <div role="status">{loading?'Đang đọc card mạng…':message || networkHint(ip,selected) || 'Chỉ đối chiếu mạng con, không quét LAN.'}</div>
+    <div role="status">{loading?'Đang đọc card mạng…':message || networkHint(ip,selected) || (selected?'Đã chọn card mạng.':'Chọn card để kiểm tra mạng con.')}</div>
     <button type="button" disabled={loading} onClick={refresh}>Làm mới card mạng</button>
+    {choose && !loading && <Discovery key={nic} selected={selected} devices={devices} choose={choose}/>}
   </details>
 }
 
@@ -112,7 +144,8 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
           onChange={e=>{ setIp(e.target.value); setError('') }}/></label>
         {duplicate && <button type="button" onClick={()=>open(Number(duplicate))}>IP đã tồn tại · Mở {devices[duplicate].name}</button>}
         {error && <div role="alert">{error}</div>}
-        <NetworkCheck ip={ip} nic={nic} selectNic={selectNic}/>
+        <NetworkCheck ip={ip} nic={nic} selectNic={selectNic} devices={devices}
+          choose={!apcr && !id ? value=>{ setIp(value); setError('') } : null}/>
         {!apcr && <label>Camera type<select value={kind} onChange={e=>setKind(e.target.value)}>
           {types.map(t=><option key={t.code} value={t.code}>{t.label}</option>)}
         </select></label>}

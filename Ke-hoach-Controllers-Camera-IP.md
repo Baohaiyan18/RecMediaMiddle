@@ -1,6 +1,6 @@
 # Kế hoạch triển khai Controllers và thêm camera bằng IP
 
-**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · F02.1 đã lưu và gán APC-R · Mốc 2 chờ kiểm thử thiết bị · Mốc 3 đã có chọn card mạng và xác nhận đổi IP thủ công
+**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · F02.1 đã lưu và gán APC-R · Mốc 2 chờ kiểm thử thiết bị · Mốc 3 đã có chọn card mạng, tìm camera ONVIF và xác nhận đổi IP thủ công
 
 Tài liệu này chi tiết hóa [F01 và F02 trong kế hoạch tổng](./Ke-hoach-trien-khai-Middle-Control-Windows.md#L295) theo ba ảnh giao diện Middle Control 4.2.0 do người dùng cung cấp.
 
@@ -80,7 +80,8 @@ Giữ thứ tự 13 lựa chọn nhìn thấy trong ảnh. Mã loại lưu trong
 
 - [x] **F01.7 · Chọn card mạng trên Windows.** Mở [Kiểm tra mạng IPv4](./docs/camera-ip-network.png) khi thêm hoặc sửa camera và APC-R. Chọn card theo tên, IPv4 và độ dài tiền tố. Bấm **Làm mới card mạng** sau khi đổi mạng. Ứng dụng nhớ lựa chọn trong phiên và vẫn cho lưu IP thủ công nếu không có card phù hợp.
 - [x] Đối chiếu IP nhập với mạng con của card đã chọn. Cảnh báo khi trùng IP của card, nhập địa chỉ mạng, địa chỉ quảng bá hoặc khác mạng con. Kết quả chỉ dựa trên cấu hình Windows, chưa xác minh kết nối đến thiết bị.
-- [ ] **F01.7–8 · Phát hiện thiết bị.** Dùng card đã chọn để tìm thiết bị theo cơ chế được model hỗ trợ và hiển thị kết quả chưa thêm. Giữ nhập IP thủ công khi không tìm thấy camera.
+- [x] **F01.7–8 · Tìm camera ONVIF qua WS-Discovery.** Mở **Controllers → Cameras → Add by IP… → Kiểm tra mạng IPv4**, chọn card và bấm **Tìm camera ONVIF**. Trong [danh sách kết quả mô phỏng](./docs/camera-onvif.png), bấm **Add this camera** để điền IP. Kiểm tra loại camera rồi bấm **Add** để lưu. Vẫn có thể nhập IP thủ công.
+- [ ] Xác minh phát hiện trên LAN với từng model và firmware thật. Phiên bản này chỉ nhận phản hồi có kiểu `NetworkVideoTransmitter` theo [tài liệu ONVIF](https://www.onvif.org/wp-content/uploads/2026/01/ONVIF_Device_Feature_Discovery_Specification_25.06.pdf#page=51). Thiết bị chỉ khai báo `tds:Device` có thể không xuất hiện.
 - [x] Khi sửa IP thủ công của camera hoặc APC-R đang gán CAM, [hiển thị CAM, IP cũ và IP mới](./docs/camera-ip-confirm.png). Hủy giữ nguyên dữ liệu đã lưu. Rust từ chối đổi IP nếu thiếu xác nhận, sai IP cũ hoặc phiên bản danh sách đã thay đổi.
 - [ ] Đối chiếu danh tính phần cứng khi phát hiện thiết bị hoặc kết nối lại. Nếu IP đổi hoặc trỏ sang thiết bị khác, yêu cầu xác nhận trước khi chuyển liên kết CAM. Không tự hợp nhất hai camera chỉ vì trùng model.
 
@@ -107,6 +108,13 @@ Khi gán APC-R qua IP, ứng dụng dừng chuyển động gimbal mô phỏng v
 **Nghiệm thu** — Ngắt gimbal khi APC-R vẫn online phải khóa điều khiển chuyển động và giữ kết nối camera. Bỏ gán APC-R không xóa camera cùng CAM.
 
 ## 5. Kiểm thử và bàn giao
+
+### F01.7–8 · Tìm camera ONVIF · 14/12/2026
+
+- [x] Build React, kiểm tra định dạng Rust và đóng gói NSIS thành công trên Windows x64, Middle Control 0.1.0 debug, Rust MSVC. SHA-256 của EXE chạy test là `977AD1701C68E0BCE04832CB97CE5A5A79FD718D2E9756BFCBC37A5019056D57`.
+- [x] Rust đạt 27/27. Test UDP loopback gửi hai phản hồi cùng IP và nhận một kết quả. Test XML loại phản hồi sai mã truy vấn, sai namespace, sai loại thiết bị hoặc không đọc được.
+- [x] Desktop đạt 61/61. Test giao diện ONVIF trên WebView2 dùng card và phản hồi mô phỏng, lưu bằng Rust thật. Tìm hai lần, chọn IP, lưu khi chưa gán CAM, tìm lại và nhập trùng IP thủ công.
+- [ ] Trên LAN thật, chọn card và kiểm tra camera trả lời trong 3 giây. Ghi model, firmware và IP nguồn. Tắt camera, tìm lại và mở lại ứng dụng để xác nhận bản ghi đã lưu vẫn còn. Kết quả tìm kiếm chưa xác minh danh tính hay khả năng điều khiển.
 
 ### F01.7 · Chọn card mạng · 14/12/2026
 

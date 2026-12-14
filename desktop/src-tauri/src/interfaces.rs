@@ -2,10 +2,10 @@ use std::net::Ipv4Addr;
 
 #[derive(serde::Serialize)]
 pub struct Interface {
-    index: u32,
+    pub(crate) index: u32,
     name: String,
-    ip: Ipv4Addr,
-    prefix: u8,
+    pub(crate) ip: Ipv4Addr,
+    pub(crate) prefix: u8,
 }
 
 #[tauri::command]
