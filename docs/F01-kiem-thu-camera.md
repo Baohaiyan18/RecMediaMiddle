@@ -50,6 +50,8 @@ Mỗi tổ hợp model, firmware và đường điều khiển có một dòng r
 
 5. Đổi IP thủ công trên camera đã ghi serial. Chọn card cùng mạng con với IP mới rồi bấm **Lưu → Đọc serial ONVIF**. Ghi IP đích, model, firmware và serial trả về. Nếu serial khác nhãn đã lưu, kiểm tra **Xác nhận đổi IP** vẫn bị khóa kể cả khi nhập đúng serial cũ. Hủy và kiểm tra IP, UUID và CAM không đổi. Thử lại với đúng camera, nhập serial trên nhãn, xác nhận rồi mở lại để kiểm tra IP và CAM.
 
+6. Mở lại camera, chọn card cùng mạng con và bấm **Đọc serial tại IP đã lưu** trước khi tìm kiếm. Ghi IP đích, model, firmware, serial và so sánh với nhãn máy. Nếu **Kiểm tra lại ONVIF** không tìm thấy camera, thử đọc trực tiếp lần nữa. Ghi riêng kết quả tìm kiếm và kết quả đọc. Kiểm tra IP, serial nhập tay và CAM vẫn giữ nguyên kể cả khi đọc lỗi hoặc serial khác.
+
 ### Kiểm tra điều khiển
 
 Chỉ thử khi đã xác minh đúng thiết bị, giao thức và phạm vi giá trị. Ghi số đọc từ camera ở mỗi bước. Nếu không đọc lại được, đánh dấu bước đó chưa đạt.

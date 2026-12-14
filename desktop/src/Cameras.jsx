@@ -73,6 +73,8 @@ function Discovery({selected, devices, choose, review, current}) {
     {pending?.length===0 && (device
       ? 'Không nhận được phản hồi khớp IP hoặc UUID trong 3 giây. Bản ghi vẫn được giữ.'
       : 'Không tìm thấy camera mới. Có thể nhập IP thủ công.')}
+    {device && selected && !searching && !pending?.length &&
+      <SavedCameraIdentity key={device.hardware_id} selected={selected} device={device}/>}
     {pending?.map(({camera,match,conflict,unchanged})=><div key={scan+'@'+camera.ip}>
       <strong>🔍 {camera.ip}</strong>
       {camera.onvif_uuid && <span>UUID · {camera.onvif_uuid}</span>}
@@ -81,7 +83,12 @@ function Discovery({selected, devices, choose, review, current}) {
   </div>
 }
 
-function useCameraIdentity(selected, target, expected, autoRead=false) {
+function SavedCameraIdentity({selected,device}) {
+  const {panel} = useCameraIdentity(selected,device.ip,device.hardware_id,false,'Đọc serial tại IP đã lưu')
+  return panel
+}
+
+function useCameraIdentity(selected, target, expected, autoRead=false, label='Đọc serial ONVIF') {
   const [reading,setReading] = useState(autoRead)
   const [info,setInfo] = useState(null)
   const [error,setError] = useState('')
@@ -103,7 +110,7 @@ function useCameraIdentity(selected, target, expected, autoRead=false) {
   }
   const panel = <>
     <button type="button" disabled={reading} onClick={readIdentity}>
-      {reading?'Đang đọc…':'Đọc serial ONVIF'}
+      {reading?'Đang đọc…':label}
     </button>
     {error && <span role="alert">{error} {mismatch
       ? 'Lần đọc trước sai serial. Cần đọc lại khớp trước khi cập nhật.'
