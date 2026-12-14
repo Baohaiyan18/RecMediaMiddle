@@ -307,6 +307,11 @@ async function mockDiscovery(page){
       if (String(url).endsWith('/camera_interfaces')) {
         return json([{index:7,name:'Studio LAN',ip:'192.0.2.1',prefix:24}])
       }
+      if (String(url).endsWith('/camera_identity')) {
+        const {index,ip,prefix,target} = JSON.parse(init.body)
+        if (index!==7 || ip!=='192.0.2.1' || prefix!==24) throw Error('Wrong interface')
+        return json({model:'TestCam',firmware:'1.1',serial:window.testSerial ?? 'SN-0'+target.split('.').pop()})
+      }
       if (String(url).endsWith('/discover_cameras')) {
         const {index,ip,prefix} = JSON.parse(init.body)
         return json(index===7 && ip==='192.0.2.1' && prefix===24 ? window.testResults ?? [{ip:'192.0.2.84',onvif_uuid:'aabbccdd-1234-4123-8111-123456789abc'}] : [])
@@ -417,6 +422,10 @@ test('Saved camera recheck isolates results and retains CAM after silence and re
   await network.click()
   await scan([{ip,onvif_uuid:uuid}])
   await dialog.getByText(/IP và UUID khớp/).waitFor()
+  const read = dialog.getByText('Đọc serial ONVIF',{exact:true})
+  await read.click()
+  await dialog.getByText('TestCam · Firmware 1.1 · Serial SN-084').waitFor()
+  await dialog.getByText(/Serial ONVIF khớp/).waitFor()
   await scan([{ip,onvif_uuid:null}])
   await dialog.getByText(/thiếu UUID hợp lệ/).waitFor()
   await scan([{ip:'192.0.2.89',onvif_uuid:null,conflicting_uuids:[uuid]}])
@@ -427,6 +436,12 @@ test('Saved camera recheck isolates results and retains CAM after silence and re
   assert.equal(await review.count(),0)
   await scan([moved])
   await dialog.getByText(/IP đã thay đổi/).waitFor()
+  await read.click()
+  await dialog.getByText(/Serial ONVIF khác/).waitFor()
+  assert.ok(await review.isDisabled())
+  await page.evaluate(()=>{ window.testSerial='SN-084' })
+  await read.click()
+  await dialog.getByText(/Serial ONVIF khớp/).waitFor()
   if (process.env.RECHECK_SCREENSHOT) await dialog.locator('.network-check').screenshot({path:process.env.RECHECK_SCREENSHOT})
   await review.click()
   const serial = dialog.getByLabel(/Nhập serial/)

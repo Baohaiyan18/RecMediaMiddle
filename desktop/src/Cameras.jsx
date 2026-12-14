@@ -74,20 +74,51 @@ function Discovery({selected, devices, choose, review, current}) {
     {pending?.map(({camera,match,conflict,unchanged})=><div key={camera.ip}>
       <strong>🔍 {camera.ip}</strong>
       {camera.onvif_uuid && <span>UUID · {camera.onvif_uuid}</span>}
-      {conflict ? <span>Xung đột IP hoặc UUID. Kiểm tra thiết bị trên mạng.</span> :
-        unchanged ? <span>{camera.onvif_uuid
-          ? 'IP và UUID khớp bản ghi. Chưa xác minh phần cứng.'
-          : 'IP khớp nhưng thiếu UUID hợp lệ. Chưa xác minh danh tính.'}</span> :
-        match ? <>
-          <span>{devices[match].name} · {devices[match].ip!==camera.ip ? 'IP đã thay đổi' :
-            devices[match].onvif_uuid ? 'UUID khác bản ghi đã lưu' : 'Chưa lưu UUID'}</span>
-          <button type="button" onClick={()=>review(Number(match),camera)}>Đối chiếu camera</button>
-        </> : <>
-          <div>Found on the network — not added yet</div>
-          <button type="button" onClick={()=>choose(camera)}>Add this camera</button>
-        </>}
+      <CameraResult key={match+'@'+devices[match]?.hardware_id} {...{camera,match,conflict,unchanged,selected,review,choose}} saved={devices[match]}/>
     </div>)}
   </div>
+}
+
+function CameraResult({camera,match,conflict,unchanged,selected,review,choose,saved}) {
+  const [reading,setReading] = useState(false)
+  const [info,setInfo] = useState(null)
+  const [error,setError] = useState('')
+  const mismatch = !!(saved?.hardware_id && info && saved.hardware_id!==info.serial)
+  async function readIdentity() {
+    setReading(true)
+    setError('')
+    try {
+      const {index,ip,prefix} = selected
+      setInfo(await invoke('camera_identity',{index,ip,prefix,target:camera.ip}))
+    } catch (e) { setError(String(e)) }
+    finally { setReading(false) }
+  }
+  return <>
+    {!conflict && <>
+      <button type="button" disabled={reading} onClick={readIdentity}>
+        {reading?'Đang đọc…':'Đọc serial ONVIF'}
+      </button>
+      {error && <span role="alert">{error}</span>}
+      {info && <>
+        <span>{info.model} · Firmware {info.firmware} · Serial {info.serial}</span>
+        <span>{!saved?.hardware_id?'Chưa lưu serial để đối chiếu.':mismatch
+          ? 'Serial ONVIF khác bản ghi. Không thể cập nhật từ kết quả này.'
+          : 'Serial ONVIF khớp bản ghi.'} Dữ liệu do camera tự khai báo.</span>
+      </>}
+    </>}
+    {conflict ? <span>Xung đột IP hoặc UUID. Kiểm tra thiết bị trên mạng.</span> :
+      unchanged ? <span>{camera.onvif_uuid
+        ? 'IP và UUID khớp bản ghi. Chưa xác minh phần cứng.'
+        : 'IP khớp nhưng thiếu UUID hợp lệ. Chưa xác minh danh tính.'}</span> :
+      match ? <>
+        <span>{saved.name} · {saved.ip!==camera.ip ? 'IP đã thay đổi' :
+          saved.onvif_uuid ? 'UUID khác bản ghi đã lưu' : 'Chưa lưu UUID'}</span>
+        <button type="button" disabled={reading || mismatch} onClick={()=>review(Number(match),camera)}>Đối chiếu camera</button>
+      </> : <>
+        <div>Found on the network — not added yet</div>
+        <button type="button" onClick={()=>choose(camera)}>Add this camera</button>
+      </>}
+  </>
 }
 
 function NetworkCheck({ip, nic, selectNic, devices, choose, review, current}) {
@@ -245,7 +276,7 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
     {confirm?.op==='set_serial' ? <fieldset disabled={busy}>
       <label>Serial trên nhãn camera<input maxLength={64} value={confirm.serial}
         onChange={e=>setConfirm({...confirm,serial:e.target.value})}/></label>
-      <p>Đối chiếu thủ công khi đổi IP hoặc UUID. Ứng dụng chưa đọc serial từ thiết bị.</p>
+      <p>Đối chiếu thủ công khi đổi IP hoặc UUID. Có thể đọc serial ONVIF trong kết quả tìm camera để so sánh.</p>
       <footer>
         <button onClick={()=>setConfirm(null)}>Hủy</button>
         <button disabled={confirm.serial.trim()===(device.hardware_id || '')}

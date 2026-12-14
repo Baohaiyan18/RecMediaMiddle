@@ -1817,6 +1817,7 @@ dependencies = [
 name = "middle-control"
 version = "0.1.0"
 dependencies = [
+ "reqwest",
  "roxmltree",
  "serde",
  "serde_json",

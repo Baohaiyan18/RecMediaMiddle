@@ -86,6 +86,7 @@ Giữ thứ tự 13 lựa chọn nhìn thấy trong ảnh. Mã loại lưu trong
 - [x] **F01.7–8 · Đối chiếu UUID ONVIF khi tìm lại.** Khi chọn **Add this camera**, lưu UUID hợp lệ từ `EndpointReference` cùng IP nguồn. Nếu cùng UUID chuyển sang IP mới hoặc IP đã lưu trả về UUID khác, chọn **Đối chiếu camera** để [xem thông tin cũ và mới](./docs/camera-onvif-uuid.png). Chỉ cập nhật sau khi xác nhận. Giữ nguyên CAM, tăng phiên khi thay IP hoặc UUID. Có thể bổ sung UUID cho camera đã nhập tay tại cùng IP.
 - [x] **F01.7–8 · Kiểm tra lại camera đã lưu.** Mở IP trong **Controllers → Cameras → Kiểm tra mạng IPv4**, chọn card rồi bấm [Kiểm tra lại ONVIF](./docs/camera-onvif-recheck.png). Chỉ hiển thị kết quả liên quan đến IP hoặc UUID đã lưu. Có thể bổ sung UUID hoặc xác nhận đổi IP từ đây. Khi IP cũ vẫn trả lời và UUID xuất hiện ở IP mới, ứng dụng báo xung đột và chặn cập nhật từ kết quả tìm kiếm. Nếu không có phản hồi phù hợp, giữ nguyên bản ghi và CAM.
 - [x] **F01.7–8 · Đối chiếu serial thủ công.** Mở camera đã lưu, chọn **Ghi serial camera** và nhập serial từ nhãn máy. Khi đổi IP thủ công hoặc xác nhận cập nhật ONVIF, nhập lại serial tại thiết bị đích. [Nếu serial không khớp](./docs/camera-serial.png), ứng dụng chặn cập nhật. Chọn **Serial nhập tay** để sửa hoặc xóa giá trị đã lưu. Camera chưa ghi serial vẫn dùng luồng xác nhận IP và UUID hiện có.
+- [x] **F01.7–8 · Đọc serial ONVIF theo yêu cầu.** Sau khi tìm hoặc kiểm tra lại camera, chọn **Đọc serial ONVIF** ở kết quả không xung đột. Ứng dụng hiển thị model, firmware và serial từ [GetDeviceInformation](https://www.onvif.org/specs/core/ONVIF-Core-Specification-v1906.pdf#page=61). Nếu serial khác bản ghi, giao diện khóa **Đối chiếu camera** cho kết quả đó. Nếu khớp, vẫn phải xác nhận thay đổi như trước. Ứng dụng không tự lưu serial hoặc chuyển CAM.
 - [ ] Đọc và đối chiếu danh tính phần cứng từ thiết bị khi phát hiện hoặc kết nối lại. Nếu IP đổi hoặc trỏ sang thiết bị khác, yêu cầu xác nhận trước khi chuyển liên kết CAM. Không tự hợp nhất hai camera chỉ vì trùng model.
 
 **Nghiệm thu** — Quét hai lần và thêm thủ công cùng một camera chỉ tạo một bản ghi. Camera chưa thêm không chiếm CAM. Khởi động lại vẫn giữ camera đã lưu dù thiết bị đang tắt.
@@ -112,6 +113,13 @@ Khi gán APC-R qua IP, ứng dụng dừng chuyển động gimbal mô phỏng v
 **Nghiệm thu** — Ngắt gimbal khi APC-R vẫn online phải khóa điều khiển chuyển động và giữ kết nối camera. Bỏ gán APC-R không xóa camera cùng CAM.
 
 ## 5. Kiểm thử và bàn giao
+
+### F01.7–8 · Đọc serial ONVIF · 14/12/2026
+
+- [x] Build React, kiểm tra định dạng Rust và đóng gói NSIS trên Windows x64, Middle Control 0.1.0 debug, Rust MSVC. SHA-256 của EXE chạy test là `18B98DE2EBE9F22EB5E935B472B58C962DFA6FA5E062C627E5846951CE783F2E`.
+- [x] Rust đạt 35/35. Thử HTTP với máy chủ cục bộ, kiểm tra mạng con, serial thiếu hoặc mâu thuẫn, lỗi xác thực, chuyển hướng và phản hồi quá 64 KiB.
+- [x] Desktop đạt 62/62. Với ONVIF mô phỏng, kiểm tra model, firmware, serial khớp và khác bản ghi, khóa cập nhật khi sai serial và giữ CAM 3 sau khi xác nhận rồi mở lại.
+- [ ] Chờ thử trên LAN thật theo [biên bản F01](./docs/F01-kiem-thu-camera.md). Chỉ hỗ trợ HTTP cổng 80 tại `/onvif/device_service` cùng mạng con, không dùng địa chỉ link-local, không gửi thông tin đăng nhập và chờ tối đa 3 giây. Nếu không đọc được, vẫn có thể đối chiếu nhãn thủ công. Serial tự khai báo chưa xác thực danh tính phần cứng.
 
 ### F01.7–8 · Đối chiếu serial thủ công · 14/12/2026
 

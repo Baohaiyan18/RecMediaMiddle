@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod companion;
 mod discovery;
+mod identity;
 mod interfaces;
 mod studio;
 
@@ -233,6 +234,7 @@ fn main() {
             snapshot,
             interfaces::camera_interfaces,
             discovery::discover_cameras,
+            identity::camera_identity,
             set_connection,
             set_wb,
             displays,
