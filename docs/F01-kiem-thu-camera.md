@@ -54,6 +54,8 @@ Mỗi tổ hợp model, firmware và đường điều khiển có một dòng r
 
 7. Với camera đã ghi serial và đang gán CAM 3, chọn card rồi chọn CAM 4. Kiểm tra IP đích và card trong hộp xác nhận. Khi đang đọc, sai serial hoặc camera yêu cầu đăng nhập, nút **Thay camera** phải bị khóa. Bấm **Hủy** và kiểm tra cả hai CAM giữ nguyên. Thử lại với đúng thiết bị, đối chiếu serial trên nhãn rồi bấm **Thay camera**. Mở lại và kiểm tra CAM 4. Bỏ chọn card và thử gán ngoại tuyến để kiểm tra cảnh báo.
 
+8. Chọn **Add this camera** rồi đổi card hoặc làm mới danh sách card trước khi lưu. Kiểm tra IP và UUID từ lần tìm cũ biến mất, còn IP nhập tay vẫn giữ khi đổi card. Tìm lại và lưu camera có UUID, chưa gán CAM và chưa ghi serial. Đổi IP thủ công, kiểm tra cảnh báo xóa UUID rồi hủy. Mở lại để kiểm tra IP và UUID cũ. Trên bản ghi thử, xác nhận đổi IP và kiểm tra UUID đã xóa, CAM vẫn chưa gán.
+
 ### Kiểm tra điều khiển
 
 Chỉ thử khi đã xác minh đúng thiết bị, giao thức và phạm vi giá trị. Ghi số đọc từ camera ở mỗi bước. Nếu không đọc lại được, đánh dấu bước đó chưa đạt.

@@ -170,6 +170,7 @@ function NetworkCheck({ip, nic, selectNic, devices, choose, review, current}) {
   const [message, setMessage] = useState('')
   const key = i=>i.index+'@'+i.ip+'/'+i.prefix
   async function refresh() {
+    choose?.(null)
     setLoading(true)
     setMessage('')
     try {
@@ -186,7 +187,7 @@ function NetworkCheck({ip, nic, selectNic, devices, choose, review, current}) {
   return <details className="network-check" onToggle={e=>{ if (e.currentTarget.open) refresh() }}>
     <summary>Kiểm tra mạng IPv4</summary>
     <label>Card mạng<select value={selected?key(selected):''} disabled={loading || !interfaces.length}
-      onChange={e=>{ selectNic(interfaces.find(i=>key(i)===e.target.value) ?? null); setMessage('') }}>
+      onChange={e=>{ choose?.(null); selectNic(interfaces.find(i=>key(i)===e.target.value) ?? null); setMessage('') }}>
       <option value="">Chọn card mạng…</option>
       {interfaces.map(i=><option key={key(i)} value={key(i)}>{i.name} · {i.ip}/{i.prefix}</option>)}
     </select></label>
@@ -210,6 +211,7 @@ function ConfirmUpdate({confirm, send, cancel, nic}) {
       <p>UUID do thiết bị tự khai báo. Kiểm tra camera trước khi cập nhật.</p>
     </> : <>
       <p>{target ? 'CAM '+target.id : 'Chưa gán CAM'} · Đổi IP từ {change.confirmed_ip} sang {change.ip}?</p>
+      {confirm.clearUuid && <p>Đổi IP thủ công sẽ xóa UUID ONVIF đã lưu. Để giữ UUID, hãy hủy và dùng Kiểm tra lại ONVIF tại IP cũ.</p>}
       {expected && nic ? <div className="discovery">
         <span>Kiểm tra {change.ip} qua {nic.name} · {nic.ip}</span>
         {identity.panel}
@@ -274,9 +276,9 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
         setError('Nhập IPv4 hợp lệ, ví dụ 192.168.10.84')
         return
       }
-      if ((assigned || device?.hardware_id) && device.ip!==change.ip) {
+      if ((assigned || device?.hardware_id || device?.onvif_uuid) && device.ip!==change.ip) {
         setError('')
-        setConfirm({change:{...change,confirmed_ip:device.ip},target:assigned,version,expected:device.hardware_id})
+        setConfirm({change:{...change,confirmed_ip:device.ip},target:assigned,version,expected:device.hardware_id,clearUuid:!!device.onvif_uuid})
       } else send(change)
     }}>
       <fieldset disabled={busy || !!confirm}>

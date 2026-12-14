@@ -1,6 +1,6 @@
 # Kế hoạch triển khai Controllers và thêm camera bằng IP
 
-**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · F02.1 đã lưu và gán APC-R · Mốc 2 chờ kiểm thử thiết bị · Mốc 3 đối chiếu serial ONVIF khi tìm lại, đổi IP và gán CAM
+**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · F02.1 đã lưu và gán APC-R · Mốc 2 chờ kiểm thử thiết bị · Mốc 3 đối chiếu serial và cảnh báo trước khi xóa UUID ONVIF
 
 Tài liệu này chi tiết hóa [F01 và F02 trong kế hoạch tổng](./Ke-hoach-trien-khai-Middle-Control-Windows.md#L295) theo ba ảnh giao diện Middle Control 4.2.0 do người dùng cung cấp.
 
@@ -91,6 +91,8 @@ Giữ thứ tự 13 lựa chọn nhìn thấy trong ảnh. Mã loại lưu trong
 - [x] **F01.7–8 · Đối chiếu serial tại IP nhập tay.** Mở camera đã ghi serial, chọn card trong **Kiểm tra mạng IPv4**, nhập IP mới và bấm **Lưu**. Chọn **Đọc serial ONVIF** để kiểm tra trực tiếp IP mới mà không cần tìm camera. Trong hộp xác nhận, nút **Xác nhận đổi IP** bị khóa khi đang đọc hoặc [khi serial khác bản ghi](./docs/camera-manual-onvif.png). Nếu đã phát hiện sai serial, phải đọc lại khớp để mở khóa trong lần xác nhận này. Vẫn cần nhập đúng serial trên nhãn và xác nhận thủ công.
 - [x] **F01.7–8 · Đọc serial trực tiếp tại IP đã lưu.** Mở camera đã lưu, chọn card trong **Kiểm tra mạng IPv4** rồi bấm **Đọc serial tại IP đã lưu**. Có thể đọc trước khi tìm hoặc khi **Kiểm tra lại ONVIF** không trả về kết quả liên quan. Ứng dụng hiển thị model, firmware và serial, so sánh với serial nhập tay nếu có. Thao tác này không sửa bản ghi, chuyển CAM hay xác nhận kết nối điều khiển.
 - [x] **F01.7–8 · Đối chiếu serial trước khi gán CAM.** Khi đã chọn card mạng và camera có serial nhập tay, chọn **Gán CAM** để đọc lại serial tại IP đã lưu. Giao diện khóa **Thay camera** trong lúc đọc, khi đọc lỗi hoặc [khi serial không khớp](./docs/camera-bind-onvif.png). Đọc lại khớp rồi xác nhận để chuyển CAM. Nếu muốn gán ngoại tuyến, bấm **Hủy**, bỏ chọn card mạng và kiểm tra nhãn máy. Camera chưa ghi serial và APC-R giữ luồng gán cũ.
+- [x] **F01.7–8 · Đổi card sau khi chọn kết quả ONVIF.** Sau **Add this camera**, nếu đổi, bỏ chọn hoặc làm mới card mạng, ứng dụng bỏ IP và UUID lấy từ kết quả cũ. IP do người dùng nhập tay vẫn được giữ.
+- [x] **F01.7–8 · Xác nhận trước khi xóa UUID.** Khi đổi IP thủ công, [cảnh báo UUID sẽ bị xóa](./docs/camera-uuid-reset.png) kể cả khi chưa gán CAM và chưa ghi serial. Chọn **Hủy** để giữ bản ghi. Muốn tìm IP mới theo UUID, mở lại camera từ IP đã lưu rồi chọn **Kiểm tra lại ONVIF**. Rust từ chối thay đổi nếu thiếu hoặc sai xác nhận IP cũ.
 - [ ] Kiểm chứng danh tính phần cứng trên LAN thật và khi kết nối lại. Nếu IP đổi hoặc trỏ sang thiết bị khác, yêu cầu xác nhận trước khi chuyển liên kết CAM. Không tự hợp nhất hai camera chỉ vì trùng model.
 
 **Nghiệm thu** — Quét hai lần và thêm thủ công cùng một camera chỉ tạo một bản ghi. Camera chưa thêm không chiếm CAM. Khởi động lại vẫn giữ camera đã lưu dù thiết bị đang tắt.
@@ -117,6 +119,13 @@ Khi gán APC-R qua IP, ứng dụng dừng chuyển động gimbal mô phỏng v
 **Nghiệm thu** — Ngắt gimbal khi APC-R vẫn online phải khóa điều khiển chuyển động và giữ kết nối camera. Bỏ gán APC-R không xóa camera cùng CAM.
 
 ## 5. Kiểm thử và bàn giao
+
+### F01.7–8 · Đổi card mạng và xác nhận xóa UUID · 14/12/2026
+
+- [x] Build React và đóng gói NSIS thành công trên Windows x64, Middle Control 0.1.0 debug, Rust MSVC. SHA-256 của EXE chạy test là `D419AFD85A3D5C8B4079A003C1D172FAA5B937A4D7C875C076BFFF339E959787`.
+- [x] Định dạng Rust đạt, 36/36 test Rust đạt. Camera có UUID chưa gán CAM từ chối đổi IP khi thiếu hoặc sai IP cũ. Xác nhận đúng mới xóa UUID.
+- [x] Desktop đạt 67/67. WebView2 dùng ONVIF mô phỏng và lưu qua Rust. Đã thử bỏ chọn và làm mới card, giữ IP nhập tay, hủy đổi IP để giữ UUID rồi xác nhận đổi IP và kiểm tra camera vẫn chưa gán CAM.
+- [ ] Kiểm tra với card mạng và camera thật theo bước 8 trong [biên bản F01](./docs/F01-kiem-thu-camera.md#kiểm-tra-phát-hiện-và-kết-nối-lại).
 
 ### F01.7–8 · Đối chiếu serial khi gán CAM · 14/12/2026
 

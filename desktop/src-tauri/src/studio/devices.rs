@@ -165,14 +165,13 @@ impl Studio {
                         onvif_uuid = old.onvif_uuid.clone();
                     } else {
                         old.check_serial(checked_serial.as_deref())?;
-                        if confirmed_ip != Some(old.ip)
-                            && next
-                                .bindings
-                                .values()
-                                .chain(next.apcr_bindings.values())
-                                .any(|&bound| bound == id)
-                        {
-                            return Err("Cần xác nhận đổi IP của thiết bị đang gán CAM".into());
+                        let bound = next
+                            .bindings
+                            .values()
+                            .chain(next.apcr_bindings.values())
+                            .any(|&bound| bound == id);
+                        if confirmed_ip != Some(old.ip) && (bound || old.onvif_uuid.is_some()) {
+                            return Err("Cần xác nhận địa chỉ IP cũ trước khi đổi IP".into());
                         }
                     }
                     hardware_id = old.hardware_id.clone();
@@ -327,6 +326,43 @@ mod tests {
                 Some(&1)
             );
         }
+    }
+
+    #[test]
+    fn unbound_uuid_requires_confirmation_before_manual_ip_change() {
+        let mut s = Studio::default();
+        let uuid = uuid::Uuid::new_v4().to_string();
+        let old = Ipv4Addr::new(10, 0, 0, 1);
+        s.change_devices(
+            0,
+            Change::Save {
+                device: None,
+                ip: old.to_string(),
+                kind: "canon".into(),
+                confirmed_ip: None,
+                checked_serial: None,
+                onvif_uuid: Some(uuid.clone()),
+            },
+        )
+        .unwrap();
+        let edit = |confirmed_ip| Change::Save {
+            device: Some(1),
+            ip: "10.0.0.2".into(),
+            kind: "canon".into(),
+            confirmed_ip,
+            checked_serial: None,
+            onvif_uuid: None,
+        };
+        assert!(s.change_devices(1, edit(None)).is_err());
+        assert!(s
+            .change_devices(1, edit(Some(Ipv4Addr::LOCALHOST)))
+            .is_err());
+        assert_eq!(
+            s.lab.settings.registry.devices[&1].onvif_uuid.as_ref(),
+            Some(&uuid)
+        );
+        s.change_devices(1, edit(Some(old))).unwrap();
+        assert_eq!(s.lab.settings.registry.devices[&1].onvif_uuid, None);
     }
 
     #[test]
