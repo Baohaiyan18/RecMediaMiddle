@@ -16,7 +16,7 @@ export default function Cameras({ studio }) {
   function group(apcr, title, label) {
     return <>
     <strong>{title}</strong>
-    <button title={label} aria-label={label} onClick={()=>open(apcr?'apcr':'camera')}>＋<span>{label}</span></button>
+    <button title={label} aria-label={label} onClick={()=>open(apcr?'apcr':'camera')}><span className="glyph" aria-hidden="true">&#xE710;</span><span>{label}</span></button>
     {Object.entries(devices).filter(([,d])=>(d.kind==='apcr')===apcr).map(([id,d])=>
       <button key={id} title={d.name+' · '+d.ip} onClick={()=>open(Number(id))}>
         <span className="glyph" aria-hidden="true">&#xe722;</span><span>{d.ip}</span>
@@ -76,7 +76,7 @@ function Discovery({selected, devices, choose, review, current}) {
     {device && selected && !searching && !pending?.length &&
       <SavedCameraIdentity key={device.hardware_id} selected={selected} device={device}/>}
     {pending?.map(({camera,match,conflict,unchanged})=><div key={scan+'@'+camera.ip}>
-      <strong>🔍 {camera.ip}</strong>
+      <strong>{camera.ip}</strong>
       {camera.onvif_uuid && <span>UUID · {camera.onvif_uuid}</span>}
       <CameraResult key={match+'@'+devices[match]?.hardware_id} {...{camera,match,conflict,unchanged,selected,review,choose}} saved={devices[match]}/>
     </div>)}

@@ -14,7 +14,28 @@ function Glyph({ code }) {
   return <span className="glyph" aria-hidden="true">{String.fromCodePoint(code)}</span>
 }
 
-function Sidebar({ studio, monitor, isMain }) {
+function ThemeIcon({ light }) {
+  return <span className="glyph" aria-hidden="true">{light
+    ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>}
+  </span>
+}
+
+function useTheme() {
+  const [theme, setTheme] = useState(() => localStorage.getItem('theme') === 'light' ? 'light' : 'dark')
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    localStorage.setItem('theme', theme)
+  }, [theme])
+  useEffect(() => {
+    const sync = e => { if (e.key === 'theme' && (e.newValue === 'light' || e.newValue === 'dark')) setTheme(e.newValue) }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  }, [])
+  return [theme, () => setTheme(t => t === 'light' ? 'dark' : 'light')]
+}
+
+function Sidebar({ studio, monitor, isMain, theme, toggleTheme }) {
   const [collapsed, toggle] = useState(() => matchMedia('(max-width: 840px)').matches)
   useEffect(() => {
     const narrow = matchMedia('(max-width: 840px)')
@@ -39,8 +60,16 @@ function Sidebar({ studio, monitor, isMain }) {
       <Glyph code={icon}/><span>{title}</span>
     </a>
   }
+  const isLight = theme === 'light'
+  const themeLabel = isLight ? 'Chế độ tối' : 'Chế độ sáng'
   return <aside className={collapsed?'compact':''}>
-    <button aria-label="Menu" aria-expanded={!collapsed} onClick={()=>toggle(!collapsed)}><Glyph code={0xe700}/></button>
+    <div className="sidebar-top">
+      <a className="brand-link" href="#cameras" aria-label="RecMedia Middle Control">
+        <img className="brand-logo" src={isLight ? '/recmedia-logo-light.png' : '/recmedia-logo-dark.png'} alt="RecMedia" />
+        <img className="brand-mark" src="/recmedia-mark.png" alt="RecMedia" />
+      </a>
+      <button className="menu-toggle" aria-label="Menu" aria-expanded={!collapsed} onClick={()=>toggle(!collapsed)}><Glyph code={0xe700}/></button>
+    </div>
     <nav aria-label="Điều hướng trạm" onClick={()=>{ if (matchMedia('(max-width: 840px)').matches) toggle(true) }}>
       <strong>Control</strong>
       {jump('overview','Overview',0xe9d5)}
@@ -64,7 +93,12 @@ function Sidebar({ studio, monitor, isMain }) {
       </>}
       {monitor}
     </nav>
-    <small>Trạm mô phỏng{!studio.pro && ' · Pro tắt'}</small>
+    <div className="sidebar-footer">
+      <button aria-label={themeLabel} title={themeLabel} aria-pressed={isLight} onClick={toggleTheme}>
+        <ThemeIcon light={isLight}/><span>{themeLabel}</span>
+      </button>
+      <small>Trạm mô phỏng{!studio.pro && ' · Pro tắt'}</small>
+    </div>
   </aside>
 }
 
@@ -133,7 +167,7 @@ function Controls({ camera, studio, select, command, cameraIds }) {
     <label>Độ trễ phản hồi<select value={delay} onChange={e => setDelay(Number(e.target.value))}>
       <option value={0}>0 ms</option><option value={1200}>1.200 ms</option><option value={5000}>5.000 ms</option>
     </select></label>
-    <button disabled={!camera.online || camera.pending != null} onClick={() => send('set_wb', { wb: Number(wb), delayMs: delay })}>Gửi WB · CAM {camera.id}</button>
+    <button className="primary" disabled={!camera.online || camera.pending != null} onClick={() => send('set_wb', { wb: Number(wb), delayMs: delay })}>Gửi WB · CAM {camera.id}</button>
     <button className="secondary" onClick={() => send('set_connection', { online: !camera.online })}>{camera.online ? 'Ngắt' : 'Nối lại'} CAM {camera.id}</button>
     </div>
   </section>
@@ -141,6 +175,7 @@ function Controls({ camera, studio, select, command, cameraIds }) {
 
 function Overview() {
   const window = getCurrentWindow()
+  const [theme, toggleTheme] = useTheme()
   const [studio, setStudio] = useState(null)
   const [selected, select] = useState(1)
   const [error, setError] = useState('')
@@ -167,20 +202,23 @@ function Overview() {
     </div></div>
   )
   return <div className="station">
-    {studio && <Sidebar isMain={window.label==='main'} studio={studio} monitor={window.label==='main'
+    {studio && <Sidebar isMain={window.label==='main'} studio={studio} theme={theme} toggleTheme={toggleTheme} monitor={window.label==='main'
       ? <button aria-label="Mở Monitor" title="Mở Monitor" onClick={() => invoke('open_monitor').catch(e => setError(String(e)))}><Glyph code={0xe7f4}/><span>Mở Monitor</span></button>
       : <button aria-label="Đóng Monitor" title="Đóng Monitor" onClick={() => window.close().catch(e => setError(String(e)))}><Glyph code={0xe8bb}/><span>Đóng Monitor</span></button>}/>}
     <main>
     {error && <p role="alert">{error}</p>}
     {!studio && !error && <p>Đang đọc trạng thái trạm…</p>}
     {studio && <><Controls cameraIds={cameraIds} camera={camera} studio={studio} select={select} command={invoke}/>
-    <section id="overview" tabIndex={-1}><h1>Overview</h1><p>Every paired device at a glance.</p><div className="rack" role="group" aria-label="Danh sách camera">
+    <section id="overview" tabIndex={-1}><h1>Overview</h1><p>Every paired device at a glance</p><div className="rack" role="group" aria-label="Danh sách camera">
       {studio.cameras.map(c => <button className="camera" key={c.id} aria-pressed={c.id === selected} onClick={() => { select(c.id); location.hash="cameras"; document.getElementById("cameras").scrollIntoView() }}>
         <span className="camname">CAM {c.id} · {deviceAt(studio,c.id)?.name ?? c.name}</span>
         <span><span className="glyph" aria-hidden="true">&#xE722;</span> {deviceAt(studio,c.id)?.ip ?? c.model}</span>
         <span>{deviceAt(studio,c.id) ? protocolLabel(deviceAt(studio,c.id)) : c.online ? 'Đã kết nối' : 'Mất kết nối'}</span>
         <span className="readback">{!deviceAt(studio,c.id) && `WB ${c.wb} K · `}Phiên {c.session}</span>
-        <span>{[studio.lab.pgm === c.id && 'PGM', studio.lab.pvw === c.id && 'PVW', !studio.lab.switcher && 'Tally cũ', studio.recorders.devices[c.serial]?.unknown ? 'REC chưa xác nhận' : c.recording && 'REC'].filter(Boolean).join(' · ')}</span>
+        {(() => {
+          const tags = [studio.lab.pgm === c.id && 'PGM', studio.lab.pvw === c.id && 'PVW', !studio.lab.switcher && 'Tally cũ', studio.recorders.devices[c.serial]?.unknown ? 'REC chưa xác nhận' : c.recording && 'REC'].filter(Boolean).join(' · ')
+          return tags ? <span>{tags}</span> : null
+        })()}
         {c.pending != null && <span>Chờ phản hồi #{c.pending}</span>}
       </button>)}
     </div></section>
