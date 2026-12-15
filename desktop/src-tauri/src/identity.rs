@@ -10,8 +10,8 @@ const FAILED: &str = "Không đọc được ONVIF qua HTTP cổng 80. Kiểm tr
 
 #[derive(serde::Serialize, Debug)]
 pub struct Identity {
-    model: String,
-    firmware: String,
+    pub model: String,
+    pub firmware: String,
     pub serial: String,
 }
 

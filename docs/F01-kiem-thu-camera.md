@@ -32,11 +32,11 @@ Mỗi tổ hợp model, firmware và đường điều khiển có một dòng r
 2. Đối chiếu **Giao thức kiểm tra** với tài liệu đúng model. Bấm **Đọc trạng thái camera**. Ghi lại thông số trên máy và so với [kết quả hiển thị](./camera-probe.png). Ảnh minh họa dùng phản hồi mô phỏng.
 3. Khi có serial đã lưu và giao thức trả về serial khác, ứng dụng báo lỗi. Nếu thiếu serial, kiểm tra nhãn thiết bị hoặc đọc ONVIF riêng. Đổi card, đổi giao thức hoặc sửa IP phải xóa kết quả cũ.
 4. Rút mạng và bấm đọc lại. Ghi lỗi, nối lại và bấm đọc lần nữa. Kết quả là ảnh chụp trạng thái tại thời điểm đọc. Không có giám sát liên tục, tự gán CAM hay tự ghi thông số.
-5. HTTP chỉ dùng GET, tối đa 3 giây và 64 KiB mỗi phản hồi. Không theo chuyển hướng, không gửi mật khẩu. Ghi riêng 401/403, máy yêu cầu HTTPS hoặc ghép cặp và model không hỗ trợ. Giữ nguyên cấu hình bảo mật của máy.
+5. Các trình đọc HTTP của hãng chỉ dùng GET, tối đa 3 giây và 64 KiB mỗi phản hồi. Không theo chuyển hướng, không gửi mật khẩu. Ghi riêng 401/403, máy yêu cầu HTTPS hoặc ghép cặp và model không hỗ trợ. Giữ nguyên cấu hình bảo mật của máy.
 
 | Đường thử | Trường cần đối chiếu và giới hạn |
 |---|---|
-| [Canon XC](https://output.nl/u/images/canon-xc-control-protocol-specifications-005.pdf#page=60) | Một lần đọc info.cgi cho nhóm s và c. Đối chiếu model, firmware và các giá trị phơi sáng, khẩu độ, WB, pan, tilt, zoom có trong phản hồi. Giữ đơn vị gốc. |
+| [Canon XC](https://output.nl/u/images/canon-xc-control-protocol-specifications-005.pdf#page=60) | Một lần đọc info.cgi cho nhóm s và c. Đối chiếu model, firmware và các giá trị phơi sáng, khẩu độ, WB, pan, tilt, zoom có trong phản hồi. Giữ đơn vị gốc. So sánh thêm [chế độ và vị trí lấy nét](https://output.nl/u/images/canon-xc-control-protocol-specifications-005.pdf#page=68) nếu có c.1.focus và c.1.focus.value. |
 | [Panasonic AW](https://eww.pass.panasonic.co.jp/pro-av/support/content/guide/DEF/UE4/AW-UE4_InterfaceSpecification_V1.00J.pdf#page=30) | QID đọc model AW, tiếp theo QSV đọc phiên bản phần mềm. Ghi rõ thành phần mà model đó báo qua QSV. Đối chiếu [vị trí ống kính AW-UE150A](https://eww.pass.panasonic.co.jp/pro-av/support/content/guide/DEF/UE150A/AW-UE150A_InterfaceSpecification_E.pdf#page=44) qua #GZ, #GF và #GI. Thử tắt nguồn camera ở chế độ chờ và kiểm tra phản hồi --- nếu có. Nếu một truy vấn vị trí lỗi, hai vị trí khác vẫn được đọc. |
 | [Canon CCAPI](https://github.com/horshack-dpreview/Canomate/blob/master/canomate.py) | deviceinformation v100 trả về tên sản phẩm, firmware và serial nếu có. |
 | [LUMIX](https://github.com/bitfocus/companion-module-requests/issues/402) | getstate cần trả về chế độ. Kiểm tra thêm pin, ghi hình và version nếu có. Chưa ghép cặp LUMIX Tether. |
@@ -45,9 +45,23 @@ Mỗi tổ hợp model, firmware và đường điều khiển có một dòng r
 | [Z CAM](https://github.com/imaginevision/Z-Camera-Doc/blob/master/E1/http.md) | /info đọc model và sw theo định dạng E1. Cần xác minh riêng trên E2. |
 | [BirdDog](https://birddog.tv/AV/API/) | /about trả về hostname, firmware và serial nếu có. Ghi model từ nhãn, không dùng hostname làm model. |
 | [PTZOptics Move 4K / Link 4K](https://docs.ptzoptics.com/resources/http-api/query/get-device-config) | get_device_conf trả về device_model, versioninfo và serial_num nếu có. So sánh cả phiên bản SOC và ARM. Ghi tên thương mại riêng nếu mã model khác nhãn máy. |
-| [VISCA](https://docs.ptzoptics.com/docs/cameras/networking/) | Chọn thủ công UDP 1259 không header hoặc UDP 52381 có header. Mỗi lần bấm gửi một [truy vấn](https://docs.ptzoptics.com/resources/visca-api/inquiries/), hạn 1,5 giây. Lần lượt chọn zoom, focus, iris, WB và mã hãng/model/ROM. Ghi mã hex gốc, không suy ra f-stop, Kelvin hay phiên bản firmware từ mã ROM. |
+| [VISCA](https://docs.ptzoptics.com/docs/cameras/networking/) | Chọn thủ công UDP 1259 không header hoặc UDP 52381 có header. Khi chọn từng thông số, mỗi lần bấm gửi một [truy vấn](https://docs.ptzoptics.com/resources/visca-api/inquiries/), hạn 1,5 giây. Lần lượt chọn zoom, focus, iris, WB, bù sáng ngược và mã hãng/model/ROM. Ghi mã hex gốc, không suy ra f-stop, Kelvin hay phiên bản firmware từ mã ROM. |
+
+### Đọc tổng hợp VISCA và ONVIF
+
+Chọn cổng UDP theo máy rồi chọn **Tổng hợp VISCA và firmware ONVIF**. Bấm **Đọc trạng thái camera**. ONVIF gửi GetDeviceInformation bằng POST đến HTTP 80 trước. Nếu serial khác bản ghi, ứng dụng dừng. Nếu ONVIF không trả lời, vẫn thử VISCA và hiển thị lỗi ONVIF khi có dữ liệu VISCA. Không dùng kết quả này để xác nhận danh tính phần cứng.
+
+Đối chiếu model, firmware và serial ONVIF với nhãn máy và trang quản trị. Sáu truy vấn VISCA đọc mã hãng/model/ROM, zoom, focus, iris, WB và bù sáng ngược. Kiểm tra phản hồi bị từ chối ở một trường có làm mất các trường khác không. Nếu cả sáu đều lỗi, ghi lỗi VISCA tổng và thử từng trường riêng. Giới hạn chờ là 3 giây cho ONVIF và 1,5 giây mỗi lệnh VISCA.
 
 Với [AIDA PTZ4K-NDI](https://aidaimaging.com/wp-content/uploads/2024/09/PTZ4K-NDI-Operations-Manual.pdf#page=34) và [Telycam TLC-300-IP-12-4K](https://telycam.ru/wp-content/uploads/2024/11/tlc-300-ip-12-4k-manual_1.pdf#page=30), đối chiếu cấu hình UDP 52381 và header trước khi thử. Với [OBSBOT Tail](https://www.obsbot.com/news/june-update-2026), kiểm tra quyền điều khiển và cổng trên máy trước khi chọn VISCA. Ghi riêng từng lệnh bị từ chối hoặc hết hạn. Không áp kết quả cho cả hãng.
+
+### Đổi và khôi phục lấy nét Panasonic AW
+
+1. Thử ngoài thời gian phát sóng. Chọn loại Panasonic AW / CX và card cùng mạng con. Chỉ thử trên AW có hỗ trợ [Focus Mode #D1](https://eww.pass.panasonic.co.jp/pro-av/support/content/guide/DEF/UE160/AW-UE160_InterfaceSpecification_E.pdf#page=66). Đối chiếu IP và nhãn máy. Nếu lưu serial, máy phải cho phép đọc ONVIF trước khi đổi.
+2. Bấm **Đọc chế độ lấy nét**. Ghi model QID, phiên bản QSV, chế độ ban đầu và điểm nét. Nếu máy báo sai chế độ, dừng thử.
+3. Bấm **Chuyển sang lấy nét…**. Ứng dụng đọc lại QID, QSV và #D1, so với lần đọc trước, gửi #D10 cho thủ công hoặc #D11 cho tự động rồi kiểm tra lại #D1. Đối chiếu kết quả trên máy.
+4. Bấm **Khôi phục lấy nét…** và kiểm tra lại. [Ảnh mô phỏng](./camera-aw-focus.png) minh họa nút khôi phục. Thao tác này chỉ trả lại chế độ. Kiểm tra và chỉnh lại điểm nét nếu cần. Đọc mới hoặc đóng hộp thoại sẽ mất mốc ban đầu.
+5. Đổi chế độ trực tiếp trên máy sau khi đọc rồi thử bấm chuyển trong ứng dụng. Kiểm tra ứng dụng chặn lệnh. Thử ngắt mạng, xác nhận nút đổi biến mất khi lỗi và không tự gửi lại lệnh. Nếu mất phản hồi sau khi ghi, kiểm tra máy trước khi thử tiếp.
 
 Các tham chiếu trên dùng để thiết kế thử nghiệm. Phiên bản trả về do thiết bị tự khai báo. Tính năng này không cài hoặc cập nhật firmware.
 

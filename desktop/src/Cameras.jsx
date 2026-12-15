@@ -253,6 +253,7 @@ const httpDrivers = {
 
 function driverLabel(kind) {
   if (kind==='apcr') return 'Chưa hỗ trợ giao thức'
+  if (kind==='panasonic-aw-cx') return 'Panasonic AW CGI · Lấy nét thử nghiệm'
   if (kind==='visca_ip') return 'VISCA thử nghiệm'
   return httpDrivers[kind] ? httpDrivers[kind]+' · Chỉ đọc' : 'Chọn giao thức để thử'
 }
@@ -269,6 +270,7 @@ function CameraProbe({id,device,version,nic,busy,setBusy}) {
   const [error,setError]=useState('')
   const [pending,setPending]=useState(false)
   const port=['canon-eos-r','birddog'].includes(device.kind)?8080:80
+  const summary=protocol!=='http' && inquiry==='summary'
   function reset() { setReport(null); setError('') }
   async function read() {
     reset()
@@ -276,7 +278,7 @@ function CameraProbe({id,device,version,nic,busy,setBusy}) {
     setPending(true)
     try {
       setReport(await invoke('camera_probe',{device:id,version,index:nic.index,ip:nic.ip,prefix:nic.prefix,
-        viscaPort:protocol==='http'?null:Number(protocol),inquiry:protocol==='http'?null:inquiry}))
+        viscaPort:protocol==='http'?null:Number(protocol),...(summary?{summary:true}:{inquiry:protocol==='http'?null:inquiry})}))
     } catch(e) { setError(String(e)) }
     finally { setBusy(false); setPending(false) }
   }
@@ -297,9 +299,12 @@ function CameraProbe({id,device,version,nic,busy,setBusy}) {
           <option value="focus">Vị trí focus</option>
           <option value="iris">Vị trí iris</option>
           <option value="wb">Mã cân bằng trắng (WB)</option>
+          <option value="backlight">Bù sáng ngược</option>
+          <option value="summary">Tổng hợp VISCA và firmware ONVIF</option>
           <option value="version">Mã hãng, model và ROM</option>
         </select>
       </label>}
+      {summary && <span>Đọc model, firmware và serial qua ONVIF HTTP 80, sau đó gửi 6 truy vấn VISCA. Có thể mất 12 giây. Mã ROM do VISCA trả về.</span>}
       <button type="button" disabled={!protocol} onClick={read}>Đọc trạng thái camera</button>
       {error && <div role="alert">{error}</div>}
       <div role="status" style={{overflowWrap:'anywhere'}}>{pending?'Đang kết nối…':report && <>
@@ -310,6 +315,39 @@ function CameraProbe({id,device,version,nic,busy,setBusy}) {
         {report.values.map(([name,value])=><div key={name}>{name} · {value}</div>)}
         {device.hardware_id && !report.serial && <p>Phản hồi chưa xác minh serial đã lưu.</p>}
       </>}</div>
+    </>}
+  </fieldset>
+}
+
+function AwFocusControl({id,version,nic,busy,setBusy}) {
+  const [reading,setReading]=useState(null)
+  const [initial,setInitial]=useState(null)
+  const [error,setError]=useState('')
+  const [pending,setPending]=useState(false)
+  async function run(previous) {
+    setError('')
+    setReading(null)
+    setBusy(true)
+    setPending(true)
+    try {
+      const result=await invoke('camera_aw_focus',{device:id,version,index:nic.index,ip:nic.ip,prefix:nic.prefix,previous})
+      setReading(result)
+      if (!previous) setInitial(result.auto)
+    } catch(e) { setError(String(e)) }
+    finally { setBusy(false); setPending(false) }
+  }
+  const mode=auto=>auto?'tự động':'thủ công'
+  return <fieldset className="network-check" disabled={busy}>
+    <strong>Lấy nét Panasonic AW · HTTP 80</strong>
+    <button type="button" onClick={()=>run(null)}>Đọc chế độ lấy nét</button>
+    {error && <div role="alert">{error}</div>}
+    <div role="status">{pending?'Đang kiểm tra camera…':reading &&
+      <span>{reading.model} · Firmware {reading.firmware} · Lấy nét {mode(reading.auto)}</span>}</div>
+    {reading && <>
+      <p>Lệnh tác động trực tiếp đến camera AW. Kiểm tra đúng máy trước khi bấm. Khôi phục chế độ có thể làm thay đổi điểm nét.</p>
+      <button type="button" onClick={()=>run(reading)}>
+        {initial===reading.auto?'Chuyển sang':'Khôi phục'} lấy nét {mode(!reading.auto)}
+      </button>
     </>}
   </fieldset>
 }
@@ -432,6 +470,8 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
     </form>
     {device && !apcr && !dirty && !confirm &&
       <CameraProbe key={id+'@'+version+'@'+nic?.index+'@'+nic?.ip+'/'+nic?.prefix} id={id} device={device} version={version} nic={nic} busy={busy} setBusy={setBusy}/>}
+    {device?.kind==='panasonic-aw-cx' && nic && !dirty && !confirm &&
+      <AwFocusControl key={id+'@'+version+'@'+nic.index+'@'+nic.ip+'/'+nic.prefix} id={id} version={version} nic={nic} busy={busy} setBusy={setBusy}/>}
     {device?.kind==='visca_ip' && !dirty && !confirm &&
       <ViscaControl key={version+'@'+nic?.index+'@'+nic?.ip+'/'+nic?.prefix} id={id} version={version} nic={nic} busy={busy} setBusy={setBusy}/>}
     {device && !confirm && <fieldset disabled={busy || dirty}>

@@ -238,6 +238,7 @@ fn main() {
             discovery::discover_cameras,
             identity::camera_identity,
             camera_probe::camera_probe,
+            camera_probe::camera_aw_focus,
             camera_visca::camera_visca,
             set_connection,
             set_wb,

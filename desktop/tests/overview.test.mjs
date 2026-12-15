@@ -797,10 +797,14 @@ test('Camera probe uses saved camera and selected NIC, clears stale results on e
   const rejected=(version,inquiry=null)=>page.evaluate(({version,inquiry})=>window.__TAURI_INTERNALS__.invoke('camera_probe',{
     device:1,version,index:0,ip:'127.0.0.1',prefix:8,viscaPort:inquiry?52381:null,inquiry
   }).catch(String),{version,inquiry})
-  for (const inquiry of ['zoom','focus','iris','wb','version']) {
+  for (const inquiry of ['zoom','focus','iris','wb','version','backlight']) {
     assert.match(await rejected(1,inquiry),/Chọn lại card/)
   }
   assert.match(await rejected(1,'unknown'),/unknown variant/)
+  const summaryError=await page.evaluate(()=>window.__TAURI_INTERNALS__.invoke('camera_probe',{
+    device:1,version:1,index:0,ip:'127.0.0.1',prefix:8,viscaPort:52381,summary:true
+  }).catch(String))
+  assert.match(summaryError,/Chọn lại card/)
   assert.match(await rejected(0),/Camera đã thay đổi/)
   assert.match(await rejected(1),/Chọn lại card/)
   await mockDiscovery(page)
@@ -812,6 +816,8 @@ test('Camera probe uses saved camera and selected NIC, clears stale results on e
       const args=JSON.parse(init.body)
       window.probes.push(args)
       if(window.probes.length===2) return Response.json('Cần xác thực',{headers:{'Tauri-Response':'error'}})
+      if(args.summary) return Response.json({model:'CR-N500',firmware:'1.3.0',serial:'SIM123',
+        values:[['ROM','0x1010'],['Bù sáng ngược','Bật'],['Focus','Camera từ chối lệnh VISCA (0x02).']]},{headers:{'Tauri-Response':'ok'}})
       return Response.json(args.inquiry==='version'?{values:[['Mã hãng','0x0001'],['Mã model','0x051E'],['ROM','0x1010']]}:args.viscaPort?{values:[['Zoom','0x1234']]}:
         {model:'Canon CR-N500',firmware:'1.3.0',values:[['Zoom','7300']]},{headers:{'Tauri-Response':'ok'}})
     }
@@ -839,11 +845,67 @@ test('Camera probe uses saved camera and selected NIC, clears stale results on e
   assert.equal(await dialog.getByText('Zoom · 0x1234').count(),0)
   await read.click()
   await dialog.getByText('ROM · 0x1010').waitFor()
-  if(process.env.VISCA_PROBE_SCREENSHOT) await dialog.locator('fieldset.network-check').screenshot({path:process.env.VISCA_PROBE_SCREENSHOT})
+  if(process.env.VISCA_PROBE_SCREENSHOT) await dialog.locator('fieldset.network-check').filter({hasText:'Giao thức kiểm tra'}).screenshot({path:process.env.VISCA_PROBE_SCREENSHOT})
+  await dialog.getByLabel('Thông số VISCA').selectOption('summary')
+  await dialog.getByText(/6 truy vấn VISCA/).waitFor()
+  await read.click()
+  await dialog.getByText('Serial · SIM123').waitFor()
+  await dialog.getByText('Firmware · 1.3.0').waitFor()
+  await dialog.getByText('ROM · 0x1010').waitFor()
+  await dialog.getByText('Bù sáng ngược · Bật').waitFor()
+  await dialog.getByText(/Focus · Camera từ chối/).waitFor()
+  assert.deepEqual(await page.evaluate(()=>window.probes.at(-1)),{
+    device:1,version:1,index:7,ip:'192.0.2.1',prefix:24,viscaPort:52381,summary:true
+  })
   await nic.selectOption('')
   assert.equal(await read.count(),0)
-  assert.deepEqual(await page.evaluate(()=>window.probes),[null,null,1259,52381,52381].map((viscaPort,i)=>({
+  assert.deepEqual(await page.evaluate(()=>window.probes.slice(0,-1)),[null,null,1259,52381,52381].map((viscaPort,i)=>({
     inquiry:i===4?'version':viscaPort?'zoom':null,
     device:1,version:1,index:7,ip:'192.0.2.1',prefix:24,viscaPort
+  })))
+})
+
+test('Panasonic AW checks the saved target, switches and restores focus, clears controls on failure',async t=>{
+  const {page}=await openDesktop(t)
+  await page.locator('.camera').first().waitFor()
+  const dialog=page.locator('.ip-editor')
+  const button=name=>dialog.getByRole('button',{name,exact:true})
+  await page.getByRole('button',{name:'Add by IP…',exact:true}).click()
+  await dialog.getByLabel('IP address').fill('192.0.2.84')
+  await dialog.getByLabel('Camera type').selectOption('panasonic-aw-cx')
+  await button('Add').click()
+  await dialog.getByText(/Panasonic AW CGI · Lấy nét thử nghiệm · Chưa gán CAM/).waitFor()
+  const rejected=version=>page.evaluate(version=>window.__TAURI_INTERNALS__.invoke('camera_aw_focus',{
+    device:1,version,index:0,ip:'127.0.0.1',prefix:8,previous:null
+  }).catch(String),version)
+  assert.match(await rejected(0),/Camera đã thay đổi/)
+  assert.match(await rejected(1),/Chọn lại card/)
+  await mockDiscovery(page)
+  await page.evaluate(()=>{
+    const original=window.fetch.bind(window)
+    window.focusCalls=[]
+    window.fetch=async (url,init)=>{
+      if(!String(url).endsWith('/camera_aw_focus')) return original(url,init)
+      const args=JSON.parse(init.body)
+      window.focusCalls.push(args)
+      if(window.focusCalls.length===4) return Response.json('Chưa xác nhận được thay đổi',{headers:{'Tauri-Response':'error'}})
+      return Response.json({model:'AW-UE160',firmware:'V1',auto:!args.previous?.auto},{headers:{'Tauri-Response':'ok'}})
+    }
+  })
+  await dialog.getByText('Kiểm tra mạng IPv4',{exact:true}).click()
+  await dialog.getByRole('combobox',{name:'Card mạng',exact:true}).selectOption('7@192.0.2.1/24')
+  await button('Đọc chế độ lấy nét').click()
+  const change=button('Chuyển sang lấy nét thủ công')
+  await change.click()
+  const restore=button('Khôi phục lấy nét tự động')
+  await restore.waitFor()
+  if(process.env.AW_SCREENSHOT) await dialog.locator('fieldset.network-check').filter({hasText:'Lấy nét Panasonic AW'}).screenshot({path:process.env.AW_SCREENSHOT})
+  await restore.click()
+  await change.click()
+  await dialog.getByText('Chưa xác nhận được thay đổi').waitFor()
+  assert.equal(await change.count(),0)
+  assert.deepEqual(await page.evaluate(()=>window.focusCalls),[null,true,false,true].map(auto=>({
+    device:1,version:1,index:7,ip:'192.0.2.1',prefix:24,
+    previous:auto===null?null:{model:'AW-UE160',firmware:'V1',auto}
   })))
 })

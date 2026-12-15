@@ -50,6 +50,8 @@ fn parse(kind: &str, text: &str) -> ReadResult<Report> {
                 ("c.1.pan", "Pan"),
                 ("c.1.tilt", "Tilt"),
                 ("c.1.zoom", "Zoom"),
+                ("c.1.focus", "Chế độ lấy nét"),
+                ("c.1.focus.value", "Vị trí lấy nét"),
             ] {
                 if let Some(v) = get(key)? {
                     r.values.push((label, v))
@@ -199,17 +201,10 @@ async fn read(local: Ipv4Addr, addr: SocketAddrV4, kind: &str) -> ReadResult<Rep
         "birddog" => "/about",
         _ => return Err("Chưa hỗ trợ giao thức HTTP cho loại camera này."),
     };
-    let client = Client::builder()
-        .local_address(std::net::IpAddr::V4(local))
-        .no_proxy()
-        .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_secs(3))
-        .build()
-        .map_err(|_| OFFLINE)?;
+    let client = http_client(local)?;
     let mut report = parse(kind, &get(&client, addr, path).await?)?;
     if kind == "panasonic-aw-cx" {
-        let fw = get(&client, addr, "/cgi-bin/aw_cam?cmd=QSV&res=1").await?;
-        report.firmware = Some(clean(fw.trim().strip_prefix("OSV:").ok_or(INVALID)?)?);
+        report.firmware = Some(aw_firmware(&client, addr).await?);
         for (name, prefix, path) in [
             ("Zoom", "gz", "/cgi-bin/aw_ptz?cmd=%23GZ&res=1"),
             ("Focus", "gf", "/cgi-bin/aw_ptz?cmd=%23GF&res=1"),
@@ -239,6 +234,122 @@ async fn read(local: Ipv4Addr, addr: SocketAddrV4, kind: &str) -> ReadResult<Rep
     Ok(report)
 }
 
+fn http_client(local: Ipv4Addr) -> ReadResult<Client> {
+    Client::builder()
+        .retry(reqwest::retry::never())
+        .local_address(std::net::IpAddr::V4(local))
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(3))
+        .build()
+        .map_err(|_| OFFLINE)
+}
+
+async fn aw_firmware(client: &Client, addr: SocketAddrV4) -> ReadResult<String> {
+    let fw = get(client, addr, "/cgi-bin/aw_cam?cmd=QSV&res=1").await?;
+    clean(fw.trim().strip_prefix("OSV:").ok_or(INVALID)?)
+}
+
+#[derive(Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct AwFocus {
+    model: String,
+    firmware: String,
+    auto: bool,
+}
+
+async fn focus_mode(client: &Client, addr: SocketAddrV4) -> ReadResult<bool> {
+    match get(client, addr, "/cgi-bin/aw_ptz?cmd=%23D1&res=1")
+        .await?
+        .trim()
+    {
+        "d10" => Ok(false),
+        "d11" => Ok(true),
+        _ => Err(INVALID),
+    }
+}
+
+async fn aw_focus(
+    client: &Client,
+    addr: SocketAddrV4,
+    previous: Option<AwFocus>,
+    check: impl Fn() -> Result<(), String>,
+) -> Result<AwFocus, String> {
+    let body = get(client, addr, "/cgi-bin/aw_cam?cmd=QID&res=1").await?;
+    let mut state = AwFocus {
+        model: parse("panasonic-aw-cx", &body)?.model.ok_or(INVALID)?,
+        firmware: aw_firmware(client, addr).await?,
+        auto: focus_mode(client, addr).await?,
+    };
+    if let Some(old) = previous {
+        if state != old {
+            return Err("Model, firmware hoặc chế độ lấy nét đã thay đổi. Đọc lại camera.".into());
+        }
+        check()?;
+        let (path, expected) = if state.auto {
+            ("/cgi-bin/aw_ptz?cmd=%23D10&res=1", "d10")
+        } else {
+            ("/cgi-bin/aw_ptz?cmd=%23D11&res=1", "d11")
+        };
+        let uncertain = "Chưa xác nhận được thay đổi. Kiểm tra lấy nét trên camera và đọc lại.";
+        if get(client, addr, path).await.map_err(|_| uncertain)?.trim() != expected {
+            return Err(uncertain.into());
+        }
+        state.auto = focus_mode(client, addr).await.map_err(|_| uncertain)?;
+        if state.auto == old.auto {
+            return Err(uncertain.into());
+        }
+    }
+    check()?;
+    Ok(state)
+}
+
+#[tauri::command]
+pub async fn camera_aw_focus(
+    state: tauri::State<'_, crate::Shared>,
+    device: u64,
+    version: u64,
+    index: u32,
+    ip: Ipv4Addr,
+    prefix: u8,
+    previous: Option<AwFocus>,
+) -> Result<AwFocus, String> {
+    let lookup = || {
+        state
+            .lock()
+            .unwrap()
+            .lab
+            .settings
+            .registry
+            .camera_target(device, version)
+    };
+    let (target, kind, serial) = lookup()?;
+    if kind != "panasonic-aw-cx" {
+        return Err("Chỉ hỗ trợ Panasonic AW.".into());
+    }
+    crate::identity::check_lan(index, ip, prefix, target)?;
+    if previous.is_some() {
+        if let Some(expected) = serial {
+            if crate::identity::camera_identity(index, ip, prefix, target)
+                .await?
+                .serial
+                != expected
+            {
+                return Err("Serial ONVIF không khớp. Đã chặn thay đổi lấy nét.".into());
+            }
+        }
+    }
+    aw_focus(
+        &http_client(ip)?,
+        SocketAddrV4::new(target, 80),
+        previous,
+        || {
+            lookup()?;
+            crate::identity::check_lan(index, ip, prefix, target)
+        },
+    )
+    .await
+}
+
 #[derive(Clone, Copy, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Inquiry {
@@ -247,6 +358,7 @@ pub enum Inquiry {
     Iris,
     Wb,
     Version,
+    Backlight,
 }
 
 impl Inquiry {
@@ -256,6 +368,7 @@ impl Inquiry {
             Self::Focus => 0x48,
             Self::Iris => 0x4b,
             Self::Wb => 0x35,
+            Self::Backlight => 0x33,
             Self::Version => return [0x81, 9, 0, 2, 0xff],
         };
         [0x81, 9, 4, code, 0xff]
@@ -274,6 +387,10 @@ impl Inquiry {
                         .push((label, format!("0x{:04X}", u16::from_be_bytes(bytes))));
                 }
             }
+            (Self::Backlight, [mode @ (2 | 3)]) => r.values.push((
+                "Bù sáng ngược",
+                if *mode == 2 { "Bật" } else { "Tắt" }.into(),
+            )),
             (Self::Wb, [mode]) => r.values.push(("WB", format!("0x{mode:02X}"))),
             (Self::Iris, [0, 0, a, b]) if *a < 16 && *b < 16 => {
                 r.values.push(("Iris", format!("0x{a:X}{b:X}")))
@@ -323,6 +440,50 @@ async fn inquire(
     Ok(inquiry.decode(&data)?)
 }
 
+async fn visca_summary(
+    local: Ipv4Addr,
+    addr: SocketAddrV4,
+    raw: bool,
+    check: impl Fn() -> Result<(), String>,
+) -> Result<Report, String> {
+    let mut report = Report::default();
+    // Keep earlier ports reserved so delayed raw replies cannot satisfy later queries.
+    let mut sockets = Vec::new();
+    let mut received = false;
+    for (label, query) in [
+        ("Mã hãng, model và ROM", Inquiry::Version),
+        ("Zoom", Inquiry::Zoom),
+        ("Focus", Inquiry::Focus),
+        ("Iris", Inquiry::Iris),
+        ("WB", Inquiry::Wb),
+        ("Bù sáng ngược", Inquiry::Backlight),
+    ] {
+        check()?;
+        let socket = tokio::net::UdpSocket::bind((local, 0))
+            .await
+            .map_err(|_| "Chọn lại card mạng.")?;
+        socket
+            .connect(addr)
+            .await
+            .map_err(|_| "Không kết nối được UDP.")?;
+        match inquire(&socket, raw, query).await {
+            Ok(r) => {
+                received = true;
+                report.values.extend(r.values);
+            }
+            Err(e) => report.values.push((label, e)),
+        }
+        sockets.push(socket);
+    }
+    if !received {
+        return Err(format!(
+            "Không đọc được thông số VISCA. {}",
+            report.values[0].1
+        ));
+    }
+    Ok(report)
+}
+
 #[tauri::command]
 pub async fn camera_probe(
     state: tauri::State<'_, crate::Shared>,
@@ -333,6 +494,7 @@ pub async fn camera_probe(
     prefix: u8,
     visca_port: Option<u16>,
     inquiry: Option<Inquiry>,
+    summary: Option<bool>,
 ) -> std::result::Result<Report, String> {
     let lookup = || {
         state
@@ -348,6 +510,39 @@ pub async fn camera_probe(
     if let Some(port) = visca_port {
         if !matches!(port, 1259 | 52381) {
             return Err("Cổng VISCA không hợp lệ.".into());
+        }
+        if summary == Some(true) {
+            let identity = crate::identity::camera_identity(index, ip, prefix, target).await;
+            if let Ok(info) = &identity {
+                if expected.as_ref().is_some_and(|s| s != &info.serial) {
+                    return Err("Serial ONVIF không khớp với camera đã lưu. Kiểm tra IP.".into());
+                }
+            }
+            let mut report =
+                visca_summary(ip, SocketAddrV4::new(target, port), port == 1259, || {
+                    lookup()?;
+                    crate::identity::check_lan(index, ip, prefix, target)
+                })
+                .await;
+            lookup()?;
+            match identity {
+                Ok(info) => {
+                    let mut r = report.unwrap_or_else(|e| Report {
+                        values: vec![("VISCA", e)],
+                        ..Report::default()
+                    });
+                    r.model = Some(info.model);
+                    r.firmware = Some(info.firmware);
+                    r.serial = Some(info.serial);
+                    return Ok(r);
+                }
+                Err(e) => report
+                    .as_mut()
+                    .map_err(|err| format!("{e} {err}"))?
+                    .values
+                    .push(("ONVIF", e)),
+            }
+            return report;
         }
         let socket = tokio::net::UdpSocket::bind((ip, 0))
             .await
@@ -383,6 +578,13 @@ mod tests {
     use tokio::net::UdpSocket;
 
     fn request(kind: &str, replies: Vec<(&str, u16, &str)>) -> ReadResult<Report> {
+        http_fixture(replies, |local, addr| block_on(read(local, addr, kind)))
+    }
+
+    fn http_fixture<T>(
+        replies: Vec<(&str, u16, &str)>,
+        run: impl FnOnce(Ipv4Addr, SocketAddrV4) -> T,
+    ) -> T {
         let local = Ipv4Addr::LOCALHOST;
         let listener = TcpListener::bind((local, 0)).unwrap();
         let addr = SocketAddrV4::new(local, listener.local_addr().unwrap().port());
@@ -405,7 +607,7 @@ mod tests {
                 write!(stream,"HTTP/1.1 {status} Test\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}",body.len()).unwrap();
             }
         });
-            block_on(read(local, addr, kind))
+            run(local, addr)
         })
     }
 
@@ -416,12 +618,19 @@ mod tests {
             vec![(
                 "/-wvhttp-01-/info.cgi?item=s&item=c",
                 200,
-                "s.hardware:=Canon CR-N500\r\ns.firmware:=1.3.0\r\nc.1.zoom:=7300\r\n",
+                "s.hardware:=Canon CR-N500\r\ns.firmware:=1.3.0\r\nc.1.zoom:=7300\r\nc.1.focus:=manual\r\nc.1.focus.value:=125\r\n",
             )],
         )
         .unwrap();
         assert_eq!(xc.model.as_deref(), Some("Canon CR-N500"));
-        assert_eq!(xc.values, [("Zoom", "7300".into())]);
+        assert_eq!(
+            xc.values,
+            [
+                ("Zoom", "7300".into()),
+                ("Chế độ lấy nét", "manual".into()),
+                ("Vị trí lấy nét", "125".into())
+            ]
+        );
         let aw = request(
             "panasonic-aw-cx",
             vec![
@@ -442,6 +651,120 @@ mod tests {
         }
         assert_eq!(aw.firmware.as_deref(), Some("V1.2"));
         assert_eq!(aw.model.as_deref(), Some("AW-UE150"));
+    }
+
+    #[test]
+    fn aw_focus_checks_identity_mode_and_readback() {
+        let query = "/cgi-bin/aw_ptz?cmd=%23D1&res=1";
+        let run = |mode, previous, extra: Vec<_>, stale| {
+            let mut replies = vec![
+                ("/cgi-bin/aw_cam?cmd=QID&res=1", 200, "OID:AW-UE160"),
+                ("/cgi-bin/aw_cam?cmd=QSV&res=1", 200, "OSV:V1"),
+                (query, 200, mode),
+            ];
+            replies.extend(extra);
+            http_fixture(replies, |local, addr| {
+                block_on(aw_focus(
+                    &http_client(local).unwrap(),
+                    addr,
+                    previous,
+                    || if stale { Err("stale".into()) } else { Ok(()) },
+                ))
+            })
+        };
+        let manual = || AwFocus {
+            model: "AW-UE160".into(),
+            firmware: "V1".into(),
+            auto: false,
+        };
+        let enable = ("/cgi-bin/aw_ptz?cmd=%23D11&res=1", 200, "d11");
+        let disable = ("/cgi-bin/aw_ptz?cmd=%23D10&res=1", 200, "d10");
+        assert_eq!(run("d10", None, vec![], false).unwrap(), manual());
+        let auto = run(
+            "d10",
+            Some(manual()),
+            vec![enable, (query, 200, "d11")],
+            false,
+        )
+        .unwrap();
+        assert!(auto.auto);
+        assert_eq!(
+            run("d11", Some(auto), vec![disable, (query, 200, "d10")], false).unwrap(),
+            manual()
+        );
+        for old in [
+            AwFocus {
+                auto: true,
+                ..manual()
+            },
+            AwFocus {
+                firmware: "V2".into(),
+                ..manual()
+            },
+            AwFocus {
+                model: "AW-UE100".into(),
+                ..manual()
+            },
+        ] {
+            assert!(run("d10", Some(old), vec![], false)
+                .unwrap_err()
+                .contains("đã thay đổi"));
+        }
+        assert_eq!(
+            run("d10", Some(manual()), vec![], true).unwrap_err(),
+            "stale"
+        );
+        assert!(run("d12", None, vec![], false).is_err());
+        for extra in [
+            vec![enable, (query, 200, "d10")],
+            vec![(enable.0, 403, "")],
+            vec![(enable.0, 200, "d10")],
+        ] {
+            assert!(run("d10", Some(manual()), extra, false)
+                .unwrap_err()
+                .contains("Chưa xác nhận"));
+        }
+    }
+
+    #[test]
+    fn visca_summary_isolates_raw_ports_and_preserves_partial_results() {
+        block_on(async {
+            let ip = Ipv4Addr::LOCALHOST;
+            let server = UdpSocket::bind((ip, 0)).await.unwrap();
+            let addr = SocketAddrV4::new(ip, server.local_addr().unwrap().port());
+            let peer = tauri::async_runtime::spawn(async move {
+                let mut ports = std::collections::HashSet::new();
+                for code in [2, 0x47, 0x48, 0x4b, 0x35, 0x33] {
+                    let mut buf = [0; 32];
+                    let (n, from) = server.recv_from(&mut buf).await.unwrap();
+                    assert!(ports.insert(from.port()));
+                    assert_eq!(
+                        &buf[..n],
+                        &[129, 9, if code == 2 { 0 } else { 4 }, code, 255]
+                    );
+                    let reply: &[u8] = match code {
+                        2 => &[144, 80, 0, 1, 0, 2, 0, 3, 2, 255],
+                        0x48 => &[144, 96, 2, 255],
+                        0x35 | 0x33 => &[144, 80, 2, 255],
+                        _ => &[144, 80, 0, 0, 1, 2, 255],
+                    };
+                    server.send_to(reply, from).await.unwrap();
+                }
+            });
+            let r = visca_summary(ip, addr, true, || Ok(())).await.unwrap();
+            peer.await.unwrap();
+            assert_eq!(r.values.len(), 8);
+            assert_eq!(r.values[2], ("ROM", "0x0003".into()));
+            assert!(r.values[4].1.contains("từ chối"));
+            assert_eq!(r.values[7], ("Bù sáng ngược", "Bật".into()));
+            assert!(Inquiry::Backlight.decode(&[4]).is_err());
+            assert_eq!(
+                visca_summary(ip, addr, false, || Err("stale".into()))
+                    .await
+                    .unwrap_err(),
+                "stale"
+            );
+        })
     }
 
     #[test]
