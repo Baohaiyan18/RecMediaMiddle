@@ -13,18 +13,21 @@ Mỗi tổ hợp model, firmware và đường điều khiển có một dòng r
 | visca_ip (F01.5) | — | — | VISCA qua UDP 52381 | — | — | — | — | — | — | — | — | — |
 | canon | — | — | Canon XC · HTTP 80 | — | — | — | — | — | — | — | — | — |
 | canon-eos-r | — | — | CCAPI v100 · HTTP 8080 | — | — | — | — | — | — | — | — | — |
-| panasonic-aw-cx | — | — | AW CGI · HTTP 80 (chưa có CX) | — | — | — | — | — | — | — | — | — |
+| panasonic-aw-cx | — | — | AW CGI · HTTP 80 | — | — | — | — | — | — | — | — | — |
+| panasonic-aw-cx | — | — | CX P2 · TCP 49152 | — | — | — | — | — | — | — | — | — |
 | lumix | — | — | LUMIX CGI · HTTP 80 | — | — | — | — | — | — | — | — | — |
 | blackmagic | — | — | REST trực tiếp · HTTP 80 | — | — | — | — | — | — | — | — | — |
 | blackmagic | — | — | Qua input ATEM | — | — | — | — | — | — | — | — | — |
 | sony | — | — | Sony CGI · HTTP 80 nếu máy hỗ trợ | — | — | — | — | — | — | — | — | — |
+| sony | — | — | Camera Remote SDK · đọc thông tin qua HTTP 64321 / 18080 | — | — | — | — | — | — | — | — | — |
 | sony-legacy | — | — | Sony CGI · HTTP 80 nếu máy hỗ trợ | — | — | — | — | — | — | — | — | — |
 | z-cam | — | — | HTTP 80 · thử /info | — | — | — | — | — | — | — | — | — |
 | ptzoptics | — | — | Move 4K / Link 4K · HTTP 80 hoặc VISCA | — | — | — | — | — | — | — | — | — |
-| obsbot | — | — | Chọn VISCA nếu máy hỗ trợ | — | — | — | — | — | — | — | — | — |
+| obsbot | — | — | Tail 2 REST · HTTP 80 | — | — | — | — | — | — | — | — | — |
+| obsbot | — | — | OBSBOT VISCA | — | — | — | — | — | — | — | — | — |
 | birddog | — | — | REST · HTTP 8080 | — | — | — | — | — | — | — | — | — |
-| aida | — | — | Chọn VISCA nếu máy hỗ trợ | — | — | — | — | — | — | — | — | — |
-| telycam | — | — | Chọn VISCA nếu máy hỗ trợ | — | — | — | — | — | — | — | — | — |
+| aida | — | — | AIDA VISCA | — | — | — | — | — | — | — | — | — |
+| telycam | — | — | Telycam VISCA | — | — | — | — | — | — | — | — | — |
 
 ## F01.6 · Đọc thử theo giao thức
 
@@ -41,11 +44,27 @@ Mỗi tổ hợp model, firmware và đường điều khiển có một dòng r
 | [Canon CCAPI](https://github.com/horshack-dpreview/Canomate/blob/master/canomate.py) | deviceinformation v100 trả về tên sản phẩm, firmware và serial nếu có. |
 | [LUMIX](https://github.com/bitfocus/companion-module-requests/issues/402) | getstate cần trả về chế độ. Kiểm tra thêm pin, ghi hình và version nếu có. Chưa ghép cặp LUMIX Tether. |
 | [Blackmagic](https://documents.blackmagicdesign.com/DeveloperManuals/RESTAPIforBlackmagicCameras.pdf#page=22) | Đọc sản phẩm và phiên bản, sau đó đọc WB. Nếu bước hai lỗi, giữ kết quả bước một và ghi WB chưa đọc được. Kiểm thử ATEM độc lập. |
-| [Sony CGI](https://pro.sony/s3/2018/01/31105634/RCTG001_CGI-Commands_1.0.0.pdf#page=69) | inquiry.cgi với inq=system. Chỉ thử máy hỗ trợ CGI này. Chưa tích hợp Sony SDK hoặc xác nhận FX9, Alpha, FR7. |
+| [Sony CGI](https://pro.sony/s3/2018/01/31105634/RCTG001_CGI-Commands_1.0.0.pdf#page=69) | inquiry.cgi với inq=system. Chỉ thử máy hỗ trợ CGI này. Thử SDK riêng cho nhóm Sony mới. Chưa xác nhận tương thích FX9, Alpha hoặc FR7. |
 | [Z CAM](https://github.com/imaginevision/Z-Camera-Doc/blob/master/E1/http.md) | /info đọc model và sw theo định dạng E1. Cần xác minh riêng trên E2. |
 | [BirdDog](https://birddog.tv/AV/API/) | /about trả về hostname, firmware và serial nếu có. Ghi model từ nhãn, không dùng hostname làm model. |
 | [PTZOptics Move 4K / Link 4K](https://docs.ptzoptics.com/resources/http-api/query/get-device-config) | get_device_conf trả về device_model, versioninfo và serial_num nếu có. So sánh cả phiên bản SOC và ARM. Ghi tên thương mại riêng nếu mã model khác nhãn máy. |
 | [VISCA](https://docs.ptzoptics.com/docs/cameras/networking/) | Chọn thủ công UDP 1259 không header hoặc UDP 52381 có header. Khi chọn từng thông số, mỗi lần bấm gửi một [truy vấn](https://docs.ptzoptics.com/resources/visca-api/inquiries/), hạn 1,5 giây. Lần lượt chọn zoom, focus, iris, WB, bù sáng ngược và mã hãng/model/ROM. Ghi mã hex gốc, không suy ra f-stop, Kelvin hay phiên bản firmware từ mã ROM. |
+
+### Sáu đường thử bổ sung ngày 15/12/2026
+
+Chọn thiết bị đã lưu và card IPv4 cùng mạng con. Mỗi lần đọc chỉ phản ánh thời điểm bấm. Thử trên mạng thiết bị tin cậy, ngoài buổi phát. Kiểm tra nhãn máy trước khi nhập tài khoản. Không đưa thông tin đăng nhập vào biên bản.
+
+**Panasonic CX.** Chọn Panasonic AW / CX rồi chọn **Panasonic CX · P2 TCP 49152**. Điền tài khoản P2 trên camera. Đối chiếu hãng, model AG-CX/AJ-CX/AJ-UPX và serial. Đọc phiên bản giao thức riêng với firmware trên máy. Giao thức [P2 Device Control, mục 6.1–6.4](https://eww.pass.panasonic.co.jp/pro-av/support/content/guide/DEF/P2Protocol_and_Command.zip) dùng Login và Query env trên cùng kết nối, giới hạn 16 KiB mỗi XML và chờ tối đa 6 giây cho lần đọc. Thử quyền bị từ chối và ngắt mạng. Mật khẩu bị xóa khỏi ô sau khi bấm. Không có lệnh lấy nét AW trong chế độ này.
+
+**OBSBOT Tail 2.** Chọn REST HTTP 80. Kiểm tra tên, MAC, firmware nếu có, đầu ra, ghi hình và chế độ lấy nét theo [bảng endpoint Tail 2](https://github.com/lxman/obsbot-mcp/blob/main/TAIL2-PROTOCOL.md). Đối chiếu từng trường qua giao diện của máy. Kiểm tra lỗi một trường không làm mất tên và MAC. Chỉ dùng GET. Trạng thái RTSP không chứng minh giải mã được video.
+
+**OBSBOT, AIDA và Telycam qua VISCA.** Chọn đúng UDP 1259 không header hoặc 52381 có header, giữ **Đọc theo cấu hình** của hãng. Sau ONVIF, ứng dụng đọc thêm gain và shutter ngoài sáu mục bên dưới. Thời gian chờ tối đa khoảng 15 giây. Đối chiếu cả mã hex và giá trị ước tính (≈) với máy. OBSBOT tính phần trăm hành trình focus và mức gain. AIDA dùng bảng iris và shutter mặc định, giữ gain thô. Telycam dùng bảng iris 13 mức, shutter từ mã 5 và gain theo bước 2 dB. Mã hãng khác 0x0003 sẽ chặn quy đổi Telycam. Nếu máy có bảng riêng, ghi lại các cặp mã và giá trị đo được. Chưa đọc bảng động AIDA hoặc tracking Telycam.
+
+**Sony Camera Remote SDK.** Chọn nhóm Sony mới và **Sony Camera Remote SDK**. Bấm **Đọc thông tin Sony** để so sánh MAC, model, firmware và serial từ dd.xml và DigitalImagingDesc.xml. Cổng HTTP 64321 hoặc 18080 chỉ dùng để nhận diện. Nếu máy yêu cầu SSH, nhập tài khoản trên camera. Chỉ để trống cả hai ô khi máy cho phép ghép cặp. Bấm **Thử kết nối Sony SDK** và kiểm tra yêu cầu trên thân máy. Phân biệt kết quả đã nhận thông số và chỉ kết nối thành công. Phiên thử đóng sau khi kiểm tra. Thử đổi máy tại cùng IP giữa hai bước, kiểm tra lệnh bị chặn khi MAC hoặc model đổi.
+
+Trình thử Sony dùng thư mục `%LOCALAPPDATA%\Programs\Middle Control` của bản 4.2.0 đã cài, cần SonySDK và CrAdapter. Kiểm tra SHA-256 của MiddleSonyShim.dll và Cr_Core.dll trước khi nạp. Bộ cài mới không kèm DLL của hãng. SDK chạy trong tiến trình riêng có giới hạn 48 giây, dùng tuyến Windows sau bước đọc HTTP qua card đã chọn. Kiểm tra tuyến khi máy có nhiều card. Xác nhận ghép cặp thật, quyền SSH và trạng thái sau khi đóng riêng cho từng firmware.
+
+**APC-R.** Trong **Controllers → APC-R devices**, mở IP đã lưu, chọn card rồi bấm **Đọc trạng thái APC-R**. Đọc UDP 2390 từ cổng cục bộ 11582 và HTTP 80 tại /api/v1/status, /api/v1/state. Ghi serial, phiên bản, LAN, Bluetooth, CAN, CAM và tally. Ngắt gimbal khi LAN còn kết nối rồi đọc lại. Khi không có cờ CAN, trạng thái gimbal phải là **Chưa xác minh** kể cả khi Bluetooth đang bật. Thử khi UDP 11582 đã bị chiếm và khi HTTP bị tắt. Kết quả không tự ghi đè liên kết CAM trong ứng dụng. Chưa đăng ký luồng telemetry V2 hay điều khiển chuyển động.
 
 ### Đọc tổng hợp VISCA và ONVIF
 

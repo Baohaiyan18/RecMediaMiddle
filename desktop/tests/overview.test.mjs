@@ -239,7 +239,7 @@ test('APC-R and camera share CAM 3 across restart and unbind independently', asy
     await button('Add').click()
     await editor.getByLabel('Gán CAM').selectOption('3')
     await button(confirm).click()
-    await editor.getByText(address===apcr?'Chưa hỗ trợ giao thức · CAM 3':'Canon XC · Chỉ đọc · CAM 3').waitFor()
+    await editor.getByText(address===apcr?'APC-R · UDP và REST · CAM 3':'Canon XC · Chỉ đọc · CAM 3').waitFor()
     await button('Đóng').click()
   }
   const exited = new Promise(resolve=>child.once('exit',resolve))
@@ -758,7 +758,7 @@ test('Generic VISCA reads, changes and restores backlight, then clears controls 
   assert.equal(await button('Đọc VISCA').count(),0)
 })
 
-test('PTZOptics uses HTTP by default and switching to a VISCA-only camera clears the protocol',async t=>{
+test('PTZOptics defaults to HTTP and OBSBOT, AIDA and Telycam require protocol selection',async t=>{
   const {page}=await openDesktop(t)
   await page.locator('.camera').first().waitFor()
   await mockDiscovery(page)
@@ -780,8 +780,13 @@ test('PTZOptics uses HTTP by default and switching to a VISCA-only camera clears
     await button('Lưu').click()
     assert.equal(await protocol.inputValue(),'')
     assert.ok(await button('Đọc trạng thái camera').isDisabled())
+    if (kind==='obsbot'){
+      await protocol.selectOption('http')
+      assert.equal(await dialog.getByLabel('Thông số VISCA').count(),0)
+      assert.ok(await button('Đọc trạng thái camera').isEnabled())
+    }
     await protocol.selectOption('52381')
-    assert.equal(await dialog.getByLabel('Thông số VISCA').inputValue(),'zoom')
+    assert.equal(await dialog.getByLabel('Thông số VISCA').inputValue(),'profile')
   }
 })
 
@@ -874,7 +879,7 @@ test('Panasonic AW checks the saved target, switches and restores focus, clears 
   await dialog.getByLabel('IP address').fill('192.0.2.84')
   await dialog.getByLabel('Camera type').selectOption('panasonic-aw-cx')
   await button('Add').click()
-  await dialog.getByText(/Panasonic AW CGI · Lấy nét thử nghiệm · Chưa gán CAM/).waitFor()
+  await dialog.getByText(/Panasonic AW CGI \/ CX P2 · Thử nghiệm · Chưa gán CAM/).waitFor()
   const rejected=version=>page.evaluate(version=>window.__TAURI_INTERNALS__.invoke('camera_aw_focus',{
     device:1,version,index:0,ip:'127.0.0.1',prefix:8,previous:null
   }).catch(String),version)
@@ -908,4 +913,86 @@ test('Panasonic AW checks the saved target, switches and restores focus, clears 
     device:1,version:1,index:7,ip:'192.0.2.1',prefix:24,
     previous:auto===null?null:{model:'AW-UE160',firmware:'V1',auto}
   })))
+})
+
+test('Vendor probes isolate APC-R, P2, Sony SDK and manufacturer VISCA requests',async t=>{
+  const {page}=await openDesktop(t)
+  await page.locator('.camera').first().waitFor()
+  await mockDiscovery(page)
+  const dialog=page.locator('.ip-editor')
+  const button=name=>dialog.getByRole('button',{name,exact:true})
+  const type=dialog.getByLabel('Camera type')
+  const protocol=dialog.getByLabel('Giao thức kiểm tra')
+  const add=async (label,ip,kind)=>{
+    await page.getByRole('button',{name:label,exact:true}).click()
+    await dialog.getByLabel('IP address').fill(ip)
+    if(kind) await type.selectOption(kind)
+    await button('Add').click()
+    await button('Đóng').waitFor()
+  }
+  await add('Add APC-R by IP…','192.0.2.85')
+  const rejected=(probe,version=1)=>page.evaluate(({probe,version})=>window.__TAURI_INTERNALS__.invoke('vendor_probe',{
+    device:1,version,index:0,ip:'127.0.0.1',prefix:8,probe
+  }).catch(String),{probe,version})
+  assert.match(await rejected({driver:'apcr'},0),/APC-R đã thay đổi/)
+  assert.match(await rejected({driver:'apcr'}),/Chọn lại card/)
+  for (const probe of [{driver:'sony',login:null},{driver:'p2',user:'demo',password:'demo'},{driver:'visca',port:52381}]) {
+    assert.match(await rejected(probe),/Camera đã thay đổi/)
+  }
+  await page.evaluate(()=>{
+    const original=window.fetch.bind(window)
+    window.vendorCalls=[]
+    window.fetch=async (url,init)=>{
+      if (!String(url).endsWith('/vendor_probe')) return original(url,init)
+      const args=JSON.parse(init.body)
+      const {driver,login}=args.probe
+      window.vendorCalls.push(args)
+      let result={values:[['LAN APC-R','ethernet'],['Gimbal · CAN','Đã ngắt']]}
+      if (driver==='sony') result={model:'ILME-FX3',values:[['MAC','AA:BB:CC:DD:EE:FF'],...(login?[['Sony SDK','Đã nhận thông số']]:[])]}
+      if (driver==='p2') result={model:'AG-CX350',serial:'P2TEST',values:[['Phiên bản giao thức P2','3.0']]}
+      if (driver==='visca') result={values:[['Iris','0x0C · ≈ f/1.8']]}
+      return Response.json(result,{headers:{'Tauri-Response':'ok'}})
+    }
+  })
+  await dialog.getByText('Kiểm tra mạng IPv4',{exact:true}).click()
+  await dialog.getByRole('combobox',{name:'Card mạng',exact:true}).selectOption('7@192.0.2.1/24')
+  await button('Đọc trạng thái APC-R').click()
+  await dialog.getByText('LAN APC-R · ethernet').waitFor()
+  await dialog.getByText('Gimbal · CAN · Đã ngắt').waitFor()
+  assert.equal(await protocol.count(),0)
+  await button('Đóng').click()
+  await add('Add by IP…','192.0.2.84','panasonic-aw-cx')
+  await protocol.selectOption('p2')
+  const read=button('Đọc trạng thái camera')
+  assert.ok(await read.isDisabled())
+  assert.equal(await button('Đọc chế độ lấy nét').count(),0)
+  await dialog.getByLabel('Tài khoản P2').fill('demo')
+  const password=dialog.getByLabel('Mật khẩu P2')
+  await password.fill('test-only')
+  await read.click()
+  await dialog.getByText('Serial · P2TEST').waitFor()
+  assert.equal(await password.inputValue(),'')
+  const change=async kind=>{
+    await type.selectOption(kind)
+    await button('Lưu').click()
+    await protocol.waitFor()
+  }
+  await change('sony')
+  await protocol.selectOption('sony')
+  await button('Đọc thông tin Sony').click()
+  await dialog.getByText('MAC · AA:BB:CC:DD:EE:FF').waitFor()
+  await button('Thử kết nối Sony SDK').click()
+  await dialog.getByText('Sony SDK · Đã nhận thông số').waitFor()
+  for(const kind of ['aida','telycam','obsbot']){
+    await change(kind)
+    await protocol.selectOption('52381')
+    await read.click()
+    await dialog.getByText('Iris · 0x0C · ≈ f/1.8').waitFor()
+  }
+  const calls=await page.evaluate(()=>window.vendorCalls)
+  assert.deepEqual(calls.map(c=>c.probe.driver),['apcr','p2','sony','sony','visca','visca','visca'])
+  assert.ok(calls.every(c=>c.index===7 && c.ip==='192.0.2.1' && c.prefix===24))
+  assert.equal(calls[2].probe.login,null)
+  assert.equal(calls[3].probe.login.mac,'AA:BB:CC:DD:EE:FF')
+  assert.equal(calls[4].probe.port,52381)
 })

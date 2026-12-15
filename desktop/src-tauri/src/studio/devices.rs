@@ -62,6 +62,14 @@ impl Device {
 }
 
 impl Registry {
+    pub fn apcr_target(&self, id: u64, version: u64) -> Result<Ipv4Addr, String> {
+        self.devices
+            .get(&id)
+            .filter(|d| self.version == version && d.kind == "apcr")
+            .map(|d| d.ip)
+            .ok_or("APC-R đã thay đổi. Mở lại thiết bị.".into())
+    }
+
     pub fn camera_target(
         &self,
         id: u64,

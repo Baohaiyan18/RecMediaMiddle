@@ -251,9 +251,13 @@ const httpDrivers = {
   ptzoptics:'PTZOptics Move 4K / Link 4K',
 }
 
+const viscaProfiles={obsbot:'OBSBOT',aida:'AIDA',telycam:'Telycam'}
+
 function driverLabel(kind) {
-  if (kind==='apcr') return 'Chưa hỗ trợ giao thức'
-  if (kind==='panasonic-aw-cx') return 'Panasonic AW CGI · Lấy nét thử nghiệm'
+  if (kind==='apcr') return 'APC-R · UDP và REST'
+  if (kind==='sony') return 'Sony CGI / SDK · Thử nghiệm'
+  if (viscaProfiles[kind]) return viscaProfiles[kind]+' VISCA · Thử nghiệm'
+  if (kind==='panasonic-aw-cx') return 'Panasonic AW CGI / CX P2 · Thử nghiệm'
   if (kind==='visca_ip') return 'VISCA thử nghiệm'
   return httpDrivers[kind] ? httpDrivers[kind]+' · Chỉ đọc' : 'Chọn giao thức để thử'
 }
@@ -264,37 +268,56 @@ export function protocolLabel(device) {
 
 function CameraProbe({id,device,version,nic,busy,setBusy}) {
   const driver=httpDrivers[device.kind]
-  const [inquiry,setInquiry]=useState('zoom')
-  const [protocol,setProtocol]=useState(driver?'http':'')
+  const apcr=device.kind==='apcr'
+  const profile=viscaProfiles[device.kind]
+  const [inquiry,setInquiry]=useState(profile?'profile':'zoom')
+  const [protocol,setProtocol]=useState(apcr?'apcr':driver?'http':'')
+  const [user,setUser]=useState('')
+  const [password,setPassword]=useState('')
+  const visca=['1259','52381'].includes(protocol)
+  const p2=protocol==='p2'
+  const sony=protocol==='sony'
   const [report,setReport]=useState(null)
   const [error,setError]=useState('')
   const [pending,setPending]=useState(false)
   const port=['canon-eos-r','birddog'].includes(device.kind)?8080:80
-  const summary=protocol!=='http' && inquiry==='summary'
+  const summary=visca && inquiry==='summary'
   function reset() { setReport(null); setError('') }
-  async function read() {
+  async function read(connect=false) {
+    const args={device:id,version,index:nic.index,ip:nic.ip,prefix:nic.prefix}
+    let probe
+    if (apcr) probe={driver:'apcr'}
+    else if (p2) probe={driver:'p2',user:user.trim(),password}
+    else if (sony) probe={driver:'sony',login:connect?{mac:report.values.find(([k])=>k==='MAC')[1],model:report.model,user:user.trim(),password}:null}
+    else if (visca && inquiry==='profile') probe={driver:'visca',port:Number(protocol)}
+    setPassword('')
     reset()
     setBusy(true)
     setPending(true)
     try {
-      setReport(await invoke('camera_probe',{device:id,version,index:nic.index,ip:nic.ip,prefix:nic.prefix,
+      setReport(probe?await invoke('vendor_probe',{...args,probe}):await invoke('camera_probe',{...args,
         viscaPort:protocol==='http'?null:Number(protocol),...(summary?{summary:true}:{inquiry:protocol==='http'?null:inquiry})}))
     } catch(e) { setError(String(e)) }
     finally { setBusy(false); setPending(false) }
   }
-  return <fieldset className="network-check" disabled={busy || !nic}>
-    <strong>Kiểm tra camera · Thử nghiệm, chỉ đọc</strong>
-    {!nic ? <span>Chọn card trong Kiểm tra mạng IPv4 để đọc camera.</span> : <>
-      <label>Giao thức kiểm tra
-        <select value={protocol} onChange={e=>{reset(); setProtocol(e.target.value)}}>
+  return <>
+  <fieldset className="network-check" disabled={busy || !nic}>
+    <strong>{apcr?'APC-R · UDP 2390 và REST HTTP 80':'Kiểm tra camera · Thử nghiệm, chỉ đọc'}</strong>
+    {!nic ? <span>Chọn card trong Kiểm tra mạng IPv4 để đọc thiết bị.</span> : <>
+      {!apcr && <label>Giao thức kiểm tra
+        <select value={protocol} onChange={e=>{reset(); setUser(''); setPassword(''); setProtocol(e.target.value)}}>
           {!driver && <option value="">Chọn theo tài liệu của máy…</option>}
+          {device.kind==='obsbot' && <option value="http">OBSBOT Tail 2 · REST HTTP 80</option>}
           {driver && <option value="http">{driver} · HTTP {port}</option>}
+          {device.kind==='panasonic-aw-cx' && <option value="p2">Panasonic CX · P2 TCP 49152</option>}
+          {device.kind==='sony' && <option value="sony">Sony Camera Remote SDK · HTTP 64321 / 18080</option>}
           <option value="1259">VISCA không header · UDP 1259</option>
           <option value="52381">VISCA over IP · UDP 52381</option>
         </select>
-      </label>
-      {protocol && protocol!=='http' && <label>Thông số VISCA
+      </label>}
+      {visca && <label>Thông số VISCA
         <select value={inquiry} onChange={e=>{reset(); setInquiry(e.target.value)}}>
+          {profile && <option value="profile">Đọc theo cấu hình {profile}</option>}
           <option value="zoom">Vị trí zoom</option>
           <option value="focus">Vị trí focus</option>
           <option value="iris">Vị trí iris</option>
@@ -305,7 +328,15 @@ function CameraProbe({id,device,version,nic,busy,setBusy}) {
         </select>
       </label>}
       {summary && <span>Đọc model, firmware và serial qua ONVIF HTTP 80, sau đó gửi 6 truy vấn VISCA. Có thể mất 12 giây. Mã ROM do VISCA trả về.</span>}
-      <button type="button" disabled={!protocol} onClick={read}>Đọc trạng thái camera</button>
+      {visca && inquiry==='profile' && <span>ONVIF và 8 truy vấn VISCA. Giá trị ≈ là ước tính theo bảng {profile}. Đối chiếu mã gốc trên máy.</span>}
+      {(p2 || (sony && report)) && <>
+        <span>{p2?'Dùng tài khoản P2 của máy CX trên mạng tin cậy.':'Kiểm tra MAC và model bên dưới. Để trống nếu ghép cặp không dùng SSH. SDK dùng tuyến mạng của Windows.'} Ứng dụng không lưu mật khẩu.</span>
+        <label>Tài khoản {p2?'P2':'Sony'}<input value={user} autoComplete="off" maxLength={128} onChange={e=>setUser(e.target.value)}/></label>
+        <label>Mật khẩu {p2?'P2':'Sony'}<input type="password" autoComplete="new-password" maxLength={256} value={password} onChange={e=>setPassword(e.target.value)}/></label>
+      </>}
+      <button type="button" disabled={!protocol || (p2 && (!user.trim() || !password))} onClick={()=>read()}>
+        {apcr?'Đọc trạng thái APC-R':sony?'Đọc thông tin Sony':'Đọc trạng thái camera'}
+      </button>
       {error && <div role="alert">{error}</div>}
       <div role="status" style={{overflowWrap:'anywhere'}}>{pending?'Đang kết nối…':report && <>
         <strong>Đã nhận phản hồi · {device.ip}</strong>
@@ -316,7 +347,11 @@ function CameraProbe({id,device,version,nic,busy,setBusy}) {
         {device.hardware_id && !report.serial && <p>Phản hồi chưa xác minh serial đã lưu.</p>}
       </>}</div>
     </>}
+    {sony && report && <button type="button" disabled={!!user.trim()!==!!password} onClick={()=>read(true)}>Thử kết nối Sony SDK</button>}
   </fieldset>
+  {device.kind==='panasonic-aw-cx' && protocol==='http' && nic &&
+    <AwFocusControl id={id} version={version} nic={nic} busy={busy} setBusy={setBusy}/>}
+  </>
 }
 
 function AwFocusControl({id,version,nic,busy,setBusy}) {
@@ -425,7 +460,7 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
     <h2 id="ip-title">{device ? device.name+' · '+device.ip : apcr?'Add APC-R by IP':'Add camera by IP'}</h2>
     {device && <p>{driverLabel(device.kind)} · {assigned ? 'CAM '+assigned.id : 'Chưa gán CAM'}</p>}
     {device?.onvif_uuid && <p>UUID ONVIF · {device.onvif_uuid}</p>}
-    {device && apcr && <p>LAN APC-R · Chưa xác minh<br/>Gimbal · Chưa xác minh</p>}
+    {device && apcr && !nic && <p>LAN APC-R · Chưa xác minh<br/>Gimbal · Chưa xác minh</p>}
     <form hidden={confirm?.change?.op==='confirm_onvif' || !!(confirm?.cam && device.hardware_id && nic)} onSubmit={e=>{
       e.preventDefault()
       if (duplicate || confirm) return
@@ -468,10 +503,8 @@ function Editor({ id, apcr, studio, open, nic, selectNic }) {
         </footer>
       </fieldset>
     </form>
-    {device && !apcr && !dirty && !confirm &&
+    {device && !dirty && !confirm &&
       <CameraProbe key={id+'@'+version+'@'+nic?.index+'@'+nic?.ip+'/'+nic?.prefix} id={id} device={device} version={version} nic={nic} busy={busy} setBusy={setBusy}/>}
-    {device?.kind==='panasonic-aw-cx' && nic && !dirty && !confirm &&
-      <AwFocusControl key={id+'@'+version+'@'+nic.index+'@'+nic.ip+'/'+nic.prefix} id={id} version={version} nic={nic} busy={busy} setBusy={setBusy}/>}
     {device?.kind==='visca_ip' && !dirty && !confirm &&
       <ViscaControl key={version+'@'+nic?.index+'@'+nic?.ip+'/'+nic?.prefix} id={id} version={version} nic={nic} busy={busy} setBusy={setBusy}/>}
     {device && !confirm && <fieldset disabled={busy || dirty}>

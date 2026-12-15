@@ -182,6 +182,9 @@ fn schedule(app: AppHandle, request: studio::Request, delay_ms: u64) {
 }
 
 fn main() {
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--sony-probe")) {
+        std::process::exit(camera_probe::sony::worker());
+    }
     tauri::Builder::default()
         .setup(|app| {
             let dir = match std::env::var_os("MIDDLE_CONTROL_SIM_DIR") {
@@ -237,6 +240,7 @@ fn main() {
             interfaces::camera_interfaces,
             discovery::discover_cameras,
             identity::camera_identity,
+            camera_probe::vendor::vendor_probe,
             camera_probe::camera_probe,
             camera_probe::camera_aw_focus,
             camera_visca::camera_visca,

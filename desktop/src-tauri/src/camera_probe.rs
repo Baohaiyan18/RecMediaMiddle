@@ -1,3 +1,7 @@
+mod apcr;
+mod p2;
+pub mod sony;
+pub mod vendor;
 use reqwest::Client;
 use std::{
     net::{Ipv4Addr, SocketAddrV4},
@@ -188,8 +192,69 @@ fn aw_position(body: &str, prefix: &str) -> ReadResult<String> {
     Ok(format!("0x{digits}{mode}"))
 }
 
+async fn obsbot(client: &Client, addr: SocketAddrV4) -> ReadResult<Report> {
+    async fn json(
+        client: &Client,
+        addr: SocketAddrV4,
+        path: &str,
+    ) -> ReadResult<serde_json::Value> {
+        let body = get(client, addr, path).await?;
+        serde_json::from_str(&body).map_err(|_| INVALID)
+    }
+    let info = json(client, addr, "/camera/sdk/device_info").await?;
+    let mut r = Report::default();
+    for (key, label) in [("device_name", "Tên thiết bị"), ("mac", "MAC")] {
+        r.values
+            .push((label, clean(info[key].as_str().ok_or(INVALID)?)?));
+    }
+    let fw = json(client, addr, "/camera/sdk/setting_info")
+        .await
+        .and_then(|v| {
+            let version = v
+                .get("cur_ver")
+                .or_else(|| v.pointer("/firmware/cur_ver"))
+                .ok_or(INVALID)?;
+            clean(version.as_str().ok_or(INVALID)?)
+        });
+    match fw {
+        Ok(v) => r.firmware = Some(v),
+        Err(e) => r.values.push(("Phiên bản", e.into())),
+    }
+    for (path, key, label, allowed) in [
+        (
+            "/camera/sdk/ndi-rtsp-srt/control",
+            "control",
+            "Đầu ra",
+            &["ndi", "rtsp", "srt", "off"][..],
+        ),
+        (
+            "/camera/sdk/record/control",
+            "recording",
+            "Ghi hình",
+            &["on", "off"],
+        ),
+        (
+            "/camera/sdk/image/af/mode",
+            "mode",
+            "Lấy nét",
+            &["afc", "afs", "mf"],
+        ),
+    ] {
+        let value = json(client, addr, path).await.and_then(|v| {
+            let s = v[key].as_str().ok_or(INVALID)?;
+            if !allowed.contains(&s) {
+                return Err(INVALID);
+            }
+            Ok(s.to_owned())
+        });
+        r.values.push((label, value.unwrap_or_else(|e| e.into())));
+    }
+    Ok(r)
+}
+
 async fn read(local: Ipv4Addr, addr: SocketAddrV4, kind: &str) -> ReadResult<Report> {
     let path = match kind {
+        "obsbot" => return obsbot(&http_client(local)?, addr).await,
         "canon" => "/-wvhttp-01-/info.cgi?item=s&item=c",
         "canon-eos-r" => "/ccapi/ver100/deviceinformation",
         "panasonic-aw-cx" => "/cgi-bin/aw_cam?cmd=QID&res=1",
@@ -359,6 +424,8 @@ pub enum Inquiry {
     Wb,
     Version,
     Backlight,
+    Shutter,
+    Gain,
 }
 
 impl Inquiry {
@@ -368,6 +435,8 @@ impl Inquiry {
             Self::Focus => 0x48,
             Self::Iris => 0x4b,
             Self::Wb => 0x35,
+            Self::Gain => 0x4c,
+            Self::Shutter => 0x4a,
             Self::Backlight => 0x33,
             Self::Version => return [0x81, 9, 0, 2, 0xff],
         };
@@ -392,8 +461,13 @@ impl Inquiry {
                 if *mode == 2 { "Bật" } else { "Tắt" }.into(),
             )),
             (Self::Wb, [mode]) => r.values.push(("WB", format!("0x{mode:02X}"))),
-            (Self::Iris, [0, 0, a, b]) if *a < 16 && *b < 16 => {
-                r.values.push(("Iris", format!("0x{a:X}{b:X}")))
+            (Self::Iris | Self::Gain | Self::Shutter, [0, 0, a, b]) if *a < 16 && *b < 16 => {
+                let label = match self {
+                    Self::Gain => "Gain",
+                    Self::Shutter => "Shutter",
+                    _ => "Iris",
+                };
+                r.values.push((label, format!("0x{a:X}{b:X}")))
             }
             (Self::Zoom | Self::Focus, [a, b, c, d]) if data.iter().all(|v| *v < 16) => {
                 let name = if matches!(self, Self::Zoom) {
@@ -444,20 +518,25 @@ async fn visca_summary(
     local: Ipv4Addr,
     addr: SocketAddrV4,
     raw: bool,
+    profile: bool,
     check: impl Fn() -> Result<(), String>,
 ) -> Result<Report, String> {
     let mut report = Report::default();
     // Keep earlier ports reserved so delayed raw replies cannot satisfy later queries.
     let mut sockets = Vec::new();
     let mut received = false;
-    for (label, query) in [
+    let mut queries = vec![
         ("Mã hãng, model và ROM", Inquiry::Version),
         ("Zoom", Inquiry::Zoom),
         ("Focus", Inquiry::Focus),
         ("Iris", Inquiry::Iris),
         ("WB", Inquiry::Wb),
         ("Bù sáng ngược", Inquiry::Backlight),
-    ] {
+    ];
+    if profile {
+        queries.extend([("Gain", Inquiry::Gain), ("Shutter", Inquiry::Shutter)]);
+    }
+    for (label, query) in queries {
         check()?;
         let socket = tokio::net::UdpSocket::bind((local, 0))
             .await
@@ -518,12 +597,17 @@ pub async fn camera_probe(
                     return Err("Serial ONVIF không khớp với camera đã lưu. Kiểm tra IP.".into());
                 }
             }
-            let mut report =
-                visca_summary(ip, SocketAddrV4::new(target, port), port == 1259, || {
+            let mut report = visca_summary(
+                ip,
+                SocketAddrV4::new(target, port),
+                port == 1259,
+                false,
+                || {
                     lookup()?;
                     crate::identity::check_lan(index, ip, prefix, target)
-                })
-                .await;
+                },
+            )
+            .await;
             lookup()?;
             match identity {
                 Ok(info) => {
@@ -751,7 +835,9 @@ mod tests {
                     server.send_to(reply, from).await.unwrap();
                 }
             });
-            let r = visca_summary(ip, addr, true, || Ok(())).await.unwrap();
+            let r = visca_summary(ip, addr, true, false, || Ok(()))
+                .await
+                .unwrap();
             peer.await.unwrap();
             assert_eq!(r.values.len(), 8);
             assert_eq!(r.values[2], ("ROM", "0x0003".into()));
@@ -759,12 +845,45 @@ mod tests {
             assert_eq!(r.values[7], ("Bù sáng ngược", "Bật".into()));
             assert!(Inquiry::Backlight.decode(&[4]).is_err());
             assert_eq!(
-                visca_summary(ip, addr, false, || Err("stale".into()))
+                visca_summary(ip, addr, false, false, || Err("stale".into()))
                     .await
                     .unwrap_err(),
                 "stale"
             );
         })
+    }
+
+    #[test]
+    fn obsbot_tail2_keeps_identity_when_stream_or_record_fails() {
+        let r = request(
+            "obsbot",
+            vec![
+                (
+                    "/camera/sdk/device_info",
+                    200,
+                    r#"{"device_name":"Tail 2","mac":"11:22:33:44:55:66"}"#,
+                ),
+                (
+                    "/camera/sdk/setting_info",
+                    200,
+                    r#"{"firmware":{"cur_ver":"7.2.13.1"}}"#,
+                ),
+                (
+                    "/camera/sdk/ndi-rtsp-srt/control",
+                    200,
+                    r#"{"control":"rtsp"}"#,
+                ),
+                ("/camera/sdk/record/control", 403, ""),
+                ("/camera/sdk/image/af/mode", 200, r#"{"mode":"afc"}"#),
+            ],
+        )
+        .unwrap();
+        assert_eq!(r.firmware.as_deref(), Some("7.2.13.1"));
+        assert_eq!(r.values[2].1, "rtsp");
+        assert!(r.values[3].1.contains("xác thực"));
+        assert_eq!(r.values[4].1, "afc");
+        assert!(r.serial.is_none());
+        assert!(request("obsbot", vec![("/camera/sdk/device_info", 200, "{}")]).is_err());
     }
 
     #[test]
@@ -803,7 +922,7 @@ mod tests {
 
     #[test]
     fn unsupported_http_and_partial_readback() {
-        for kind in ["apcr", "obsbot", "aida", "telycam", "visca_ip"] {
+        for kind in ["apcr", "aida", "telycam", "visca_ip"] {
             assert!(request(kind, vec![]).unwrap_err().contains("Chưa hỗ trợ"));
         }
         let bmd = request(
