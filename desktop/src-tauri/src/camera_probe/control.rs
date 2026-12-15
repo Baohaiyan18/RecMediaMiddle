@@ -1,0 +1,323 @@
+use super::*;
+use std::sync::Mutex;
+use tokio::net::UdpSocket;
+
+pub(super) const UNSUPPORTED: &str =
+    "Lệnh hoặc giá trị không được hỗ trợ trên đường điều khiển này.";
+pub(super) const SENT: &str = "Đã gửi lệnh. Kiểm tra phản hồi trên máy.";
+pub(super) const UNCERTAIN: &str = "Chưa xác nhận được kết quả. Kiểm tra máy trước khi gửi tiếp.";
+#[derive(serde::Deserialize)]
+pub struct Panel {
+    cam: u8,
+    device: u64,
+    version: u64,
+    gimbal: bool,
+    route: String,
+    op: String,
+    value: i32,
+    nic: Option<Nic>,
+    #[serde(default)]
+    user: String,
+    #[serde(default)]
+    password: String,
+    mac: Option<String>,
+    model: Option<String>,
+}
+#[derive(serde::Deserialize)]
+struct Nic {
+    index: u32,
+    ip: Ipv4Addr,
+    prefix: u8,
+}
+
+// Never queue writes behind a pending device call. This also covers a second window.
+static ACTIVE: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+struct Busy(u64);
+impl Busy {
+    fn take(id: u64) -> Result<Self, String> {
+        let mut active = ACTIVE.lock().unwrap();
+        if active.contains(&id) {
+            return Err("Thiết bị đang xử lý lệnh khác.".into());
+        }
+        active.push(id);
+        Ok(Self(id))
+    }
+}
+impl Drop for Busy {
+    fn drop(&mut self) {
+        ACTIVE.lock().unwrap().retain(|id| *id != self.0)
+    }
+}
+
+#[tauri::command]
+pub async fn panel_command(
+    state: tauri::State<'_, crate::Shared>,
+    request: Panel,
+) -> Result<String, String> {
+    let p = request;
+    let lookup = || {
+        let guard = state.lock().unwrap();
+        let reg = &guard.lab.settings.registry;
+        let links = if p.gimbal {
+            &reg.apcr_bindings
+        } else {
+            &reg.bindings
+        };
+        if links.get(&p.cam) != Some(&p.device) {
+            return Err("Liên kết CAM đã đổi.".to_owned());
+        }
+        if p.gimbal {
+            reg.apcr_target(p.device, p.version)
+                .map(|ip| (ip, "apcr".to_string(), None))
+        } else {
+            reg.camera_target(p.device, p.version)
+        }
+    };
+    let (target, kind, expected) = lookup()?;
+    let _busy = Busy::take(p.device)?;
+    let op = p.op.as_str();
+    let v = p.value;
+    let check = || lookup().map(|_| ());
+    if !matches!(
+        kind.as_str(),
+        "apcr" | "sony" | "telycam" | "aida" | "obsbot" | "panasonic-aw-cx"
+    ) {
+        return Err(UNSUPPORTED.into());
+    }
+    if let Some(port) = match p.route.as_str() {
+        "companion" => Some(11580),
+        "external" => Some(11584),
+        _ => None,
+    } {
+        let msg = bridge::execute(port, p.cam, p.gimbal, op, v, check).await?;
+        check()?;
+        return Ok(msg);
+    }
+    let nic = p.nic.as_ref().ok_or("Chọn card mạng.")?;
+    let local = nic.ip;
+    let validate = || {
+        check()?;
+        crate::identity::check_lan(nic.index, local, nic.prefix, target)
+    };
+    validate()?;
+    let addr = |port| SocketAddrV4::new(target, port);
+    if let Some(serial) = expected.as_ref() {
+        if matches!(kind.as_str(), "aida" | "telycam" | "obsbot")
+            && crate::identity::camera_identity(nic.index, local, nic.prefix, target)
+                .await?
+                .serial
+                != *serial
+        {
+            return Err("Serial ONVIF không khớp. Đã chặn lệnh.".into());
+        }
+    }
+    validate()?;
+    let msg = match (kind.as_str(), p.route.as_str()) {
+        ("panasonic-aw-cx", "p2") => {
+            let info = p2::read(local, addr(49152), &p.user, &p.password).await?;
+            if expected.is_some() && info.serial != expected {
+                return Err("Serial CX không khớp.".into());
+            }
+            validate()?;
+            p2::control(local, addr(49152), &p.user, &p.password, op, v, validate).await?
+        }
+        ("telycam", "tracking") => {
+            web_control::tracking(local, addr(80), &p.user, &p.password, op, v, validate).await?
+        }
+        ("obsbot", "rest") => web_control::obsbot(local, addr(80), op, v, validate).await?,
+        ("aida" | "obsbot" | "telycam", "52381" | "1259") => {
+            let raw = p.route == "1259";
+            visca(
+                local,
+                addr(if raw { 1259 } else { 52381 }),
+                raw,
+                &kind,
+                op,
+                v,
+                validate,
+            )
+            .await?
+        }
+        ("sony", "sdk") => {
+            let login = sony::Login {
+                user: p.user,
+                password: p.password,
+                model: p.model.ok_or(INVALID)?,
+                mac: p.mac.ok_or(INVALID)?,
+            };
+            let r = sony::operate(
+                local,
+                target,
+                expected.as_deref(),
+                Some(login),
+                Some((op, v)),
+                validate,
+            )
+            .await?;
+            r.values.last().ok_or(INVALID)?.1.clone()
+        }
+        _ => return Err(UNSUPPORTED.into()),
+    };
+    check()?;
+    Ok(msg)
+}
+
+type ViscaPacket = (Vec<u8>, Option<(u8, Vec<u8>)>);
+fn nibbles(v: i32) -> [u8; 4] {
+    [12, 8, 4, 0].map(|shift| ((v >> shift) & 15) as u8)
+}
+fn visca_packet(kind: &str, op: &str, v: i32) -> ReadResult<ViscaPacket> {
+    let max = if kind == "telycam" { 13 } else { 12 };
+    let code = match (op, v) {
+        ("step_pan" | "step_tilt", -64..=64) if v != 0 => {
+            let (pan, tilt) = if op == "step_pan" { (v, 0) } else { (0, v) };
+            let mut packet = vec![129, 1, 6, 3, 5, 5];
+            packet.extend(nibbles(pan));
+            packet.extend(nibbles(tilt));
+            packet.push(255);
+            return Ok((packet, None));
+        }
+        ("center", 0) => return Ok((vec![129, 1, 6, 4, 255], None)),
+        ("stop", 0) => return Ok((vec![129, 1, 6, 1, 1, 1, 3, 3, 255], None)),
+        ("iris", 1..=13) if v <= max => 0x4b,
+        ("gain", 0..=15) if kind != "obsbot" || v < 8 => 0x4c,
+        ("shutter", 1..=17) if kind != "telycam" => 0x4a,
+        ("shutter", 5..=21) if kind == "telycam" => 0x4a,
+        ("zoom", 0..=16384) => 0x47,
+        ("focus", 0..=49152) => 0x48,
+        ("af" | "backlight", 0 | 1) => {
+            let code = if op == "af" { 0x38 } else { 0x33 };
+            let mode = if v == 1 { 2 } else { 3 };
+            return Ok((vec![129, 1, 4, code, mode, 255], Some((code, vec![mode]))));
+        }
+        ("wb_mode", 0..=5) => {
+            return Ok((
+                vec![129, 1, 4, 0x35, v as u8, 255],
+                Some((0x35, vec![v as u8])),
+            ))
+        }
+        ("recall" | "save", 1..=8) => {
+            return Ok((
+                vec![
+                    129,
+                    1,
+                    4,
+                    0x3f,
+                    if op == "save" { 1 } else { 2 },
+                    v as u8,
+                    255,
+                ],
+                None,
+            ))
+        }
+        _ => return Err(UNSUPPORTED),
+    };
+    let digits = nibbles(v).to_vec();
+    let mut packet = vec![129, 1, 4, code];
+    packet.extend(&digits);
+    packet.push(255);
+    Ok((packet, Some((code, digits))))
+}
+
+async fn transfer(socket: &UdpSocket, raw: bool, bytes: &[u8]) -> Result<Vec<u8>, String> {
+    if !raw {
+        return crate::camera_visca::exchange(socket, bytes).await;
+    }
+    let mut buf = [0; 64];
+    let mut ack = None;
+    tokio::time::timeout(Duration::from_millis(1500), async {
+        socket.send(bytes).await.map_err(|_| UNCERTAIN)?;
+        loop {
+            let n = socket.recv(&mut buf).await.map_err(|_| UNCERTAIN)?;
+            match &buf[..n] {
+                [144, socket_id @ 0x41..=0x4f, 255] if bytes[1] == 1 => ack = Some(socket_id & 15),
+                [144, socket_id @ 0x51..=0x5f, 255]
+                    if bytes[1] == 1 && ack.is_none_or(|a| a == socket_id & 15) =>
+                {
+                    return Ok(vec![])
+                }
+                [144, 0x50, result @ .., 255] if bytes[1] == 9 => return Ok(result.to_vec()),
+                _ => return Err(UNCERTAIN.to_string()),
+            }
+        }
+    })
+    .await
+    .map_err(|_| UNCERTAIN)?
+}
+
+async fn visca(
+    local: Ipv4Addr,
+    addr: SocketAddrV4,
+    raw: bool,
+    kind: &str,
+    op: &str,
+    v: i32,
+    check: impl Fn() -> Result<(), String>,
+) -> Result<String, String> {
+    let (packet, verify) = visca_packet(kind, op, v)?;
+    let open = || async {
+        let socket = UdpSocket::bind((local, 0)).await.map_err(|_| OFFLINE)?;
+        socket.connect(addr).await.map_err(|_| UNCERTAIN)?;
+        Ok::<_, String>(socket)
+    };
+    let socket = open().await?;
+    check()?;
+    transfer(&socket, raw, &packet).await?;
+    if let Some((code, expected)) = verify {
+        check()?;
+        let reply = transfer(&open().await?, raw, &[129, 9, 4, code, 255]).await?;
+        if reply != expected {
+            return Err(UNCERTAIN.into());
+        }
+        return Ok(format!("VISCA đã đọc lại đúng giá trị {v}."));
+    }
+    Ok("Camera báo hoàn tất lệnh VISCA.".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn visca_vendor_ranges_and_device_exclusion() {
+        assert!(visca_packet("obsbot", "gain", 8).is_err());
+        assert!(visca_packet("aida", "iris", 13).is_err());
+        assert!(visca_packet("telycam", "shutter", 4).is_err());
+        assert_eq!(
+            visca_packet("telycam", "shutter", 21).unwrap().0,
+            [129, 1, 4, 74, 0, 0, 1, 5, 255]
+        );
+        assert_eq!(
+            visca_packet("telycam", "step_pan", -16).unwrap().0,
+            [129, 1, 6, 3, 5, 5, 15, 15, 15, 0, 0, 0, 0, 0, 255]
+        );
+        assert!(visca_packet("aida", "step_tilt", 65).is_err());
+        let guard = Busy::take(777).unwrap();
+        assert!(Busy::take(777).is_err());
+        drop(guard);
+        assert!(Busy::take(777).is_ok());
+    }
+    #[test]
+    fn visca_raw_verifies_readback_after_completion() {
+        tauri::async_runtime::block_on(async {
+            for returned in [2, 3] {
+                let local = Ipv4Addr::LOCALHOST;
+                let s = UdpSocket::bind((local, 0)).await.unwrap();
+                let addr = SocketAddrV4::new(local, s.local_addr().unwrap().port());
+                let peer = tauri::async_runtime::spawn(async move {
+                    let mut buf = [0; 64];
+                    let (n, from) = s.recv_from(&mut buf).await.unwrap();
+                    assert_eq!(&buf[..n], &[129, 1, 4, 56, 2, 255]);
+                    for code in [65, 81] {
+                        s.send_to(&[144, code, 255], from).await.unwrap();
+                    }
+                    let (n, from) = s.recv_from(&mut buf).await.unwrap();
+                    assert_eq!(&buf[..n], &[129, 9, 4, 56, 255]);
+                    s.send_to(&[144, 80, returned, 255], from).await.unwrap();
+                });
+                let r = visca(local, addr, true, "aida", "af", 1, || Ok(())).await;
+                assert_eq!(r.is_ok(), returned == 2);
+                peer.await.unwrap();
+            }
+        })
+    }
+}

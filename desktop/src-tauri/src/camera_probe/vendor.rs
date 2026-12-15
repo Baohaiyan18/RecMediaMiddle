@@ -118,7 +118,7 @@ pub async fn vendor_probe(
             p2::read(ip, addr(49152), &user, &password).await?
         }
         ("sony", Probe::Sony { login }) => {
-            sony::read(ip, target, expected.as_deref(), login, check).await?
+            sony::operate(ip, target, expected.as_deref(), login, None, check).await?
         }
         (
             "obsbot" | "aida" | "telycam",

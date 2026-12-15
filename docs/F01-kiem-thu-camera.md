@@ -58,7 +58,7 @@ Chọn thiết bị đã lưu và card IPv4 cùng mạng con. Mỗi lần đọc
 
 **OBSBOT Tail 2.** Chọn REST HTTP 80. Kiểm tra tên, MAC, firmware nếu có, đầu ra, ghi hình và chế độ lấy nét theo [bảng endpoint Tail 2](https://github.com/lxman/obsbot-mcp/blob/main/TAIL2-PROTOCOL.md). Đối chiếu từng trường qua giao diện của máy. Kiểm tra lỗi một trường không làm mất tên và MAC. Chỉ dùng GET. Trạng thái RTSP không chứng minh giải mã được video.
 
-**OBSBOT, AIDA và Telycam qua VISCA.** Chọn đúng UDP 1259 không header hoặc 52381 có header, giữ **Đọc theo cấu hình** của hãng. Sau ONVIF, ứng dụng đọc thêm gain và shutter ngoài sáu mục bên dưới. Thời gian chờ tối đa khoảng 15 giây. Đối chiếu cả mã hex và giá trị ước tính (≈) với máy. OBSBOT tính phần trăm hành trình focus và mức gain. AIDA dùng bảng iris và shutter mặc định, giữ gain thô. Telycam dùng bảng iris 13 mức, shutter từ mã 5 và gain theo bước 2 dB. Mã hãng khác 0x0003 sẽ chặn quy đổi Telycam. Nếu máy có bảng riêng, ghi lại các cặp mã và giá trị đo được. Chưa đọc bảng động AIDA hoặc tracking Telycam.
+**OBSBOT, AIDA và Telycam qua VISCA.** Chọn đúng UDP 1259 không header hoặc 52381 có header, giữ **Đọc theo cấu hình** của hãng. Sau ONVIF, ứng dụng đọc thêm gain và shutter ngoài sáu mục bên dưới. Thời gian chờ tối đa khoảng 15 giây. Đối chiếu cả mã hex và giá trị ước tính (≈) với máy. OBSBOT tính phần trăm hành trình focus và mức gain. AIDA dùng bảng iris và shutter mặc định, giữ gain thô. Telycam dùng bảng iris 13 mức, shutter từ mã 5 và gain theo bước 2 dB. Mã hãng khác 0x0003 sẽ chặn quy đổi Telycam. Nếu máy có bảng riêng, ghi lại các cặp mã và giá trị đo được. Chưa đọc bảng động AIDA. Đọc tracking Telycam trong panel Camera.
 
 **Sony Camera Remote SDK.** Chọn nhóm Sony mới và **Sony Camera Remote SDK**. Bấm **Đọc thông tin Sony** để so sánh MAC, model, firmware và serial từ dd.xml và DigitalImagingDesc.xml. Cổng HTTP 64321 hoặc 18080 chỉ dùng để nhận diện. Nếu máy yêu cầu SSH, nhập tài khoản trên camera. Chỉ để trống cả hai ô khi máy cho phép ghép cặp. Bấm **Thử kết nối Sony SDK** và kiểm tra yêu cầu trên thân máy. Phân biệt kết quả đã nhận thông số và chỉ kết nối thành công. Phiên thử đóng sau khi kiểm tra. Thử đổi máy tại cùng IP giữa hai bước, kiểm tra lệnh bị chặn khi MAC hoặc model đổi.
 
@@ -83,6 +83,28 @@ Với [AIDA PTZ4K-NDI](https://aidaimaging.com/wp-content/uploads/2024/09/PTZ4K-
 5. Đổi chế độ trực tiếp trên máy sau khi đọc rồi thử bấm chuyển trong ứng dụng. Kiểm tra ứng dụng chặn lệnh. Thử ngắt mạng, xác nhận nút đổi biến mất khi lỗi và không tự gửi lại lệnh. Nếu mất phản hồi sau khi ghi, kiểm tra máy trước khi thử tiếp.
 
 Các tham chiếu trên dùng để thiết kế thử nghiệm. Phiên bản trả về do thiết bị tự khai báo. Tính năng này không cài hoặc cập nhật firmware.
+
+## Panel điều khiển sáu nhóm
+
+1. Gán camera hoặc APC-R vào CAM trong Controllers. Đọc thông tin máy, lưu thông số ban đầu và đối chiếu serial. Dùng thiết bị không phát sóng và để trống vùng chuyển động.
+2. Mở Camera, Motion, Presets hoặc Record Center (Pro). Chọn đường điều khiển cho từng panel. Với kết nối trực tiếp, bấm **Đọc card mạng**, chọn card cùng mạng và xác nhận IP. Mật khẩu dùng một lần. Chỉ dùng HTTP trên LAN tin cậy.
+3. Thử từng lệnh, kiểm tra máy và khôi phục thông số. Nếu mất phản hồi, kiểm tra máy trước khi gửi lại. Trạng thái đã gửi hoặc phản hồi chung chưa xác nhận thay đổi. Lưu preset sẽ ghi đè, chỉ thử với ô trống. Record Center gửi riêng tới CAM, độc lập với ghi nhóm.
+4. Đổi CAM, đổi card, rút mạng và thử lại. Kiểm tra kết quả cũ biến mất, không phát lại lệnh và phải xác nhận lại trước khi điều khiển. Với thiết bị có serial ONVIF đã lưu, thử thay máy cùng IP để kiểm tra chặn ghi.
+
+| Nhóm | Thử trực tiếp | Đối chiếu |
+|---|---|---|
+| Panasonic CX | [P2 TCP 49152](https://eww.pass.panasonic.co.jp/pro-av/support/content/guide/DEF/P2Protocol_and_Command.zip) với tài khoản máy | Bật và tắt AF, auto iris, shutter. Đối chiếu truy vấn sau ghi. Kiểm tra file ghi sau Start và Stop. |
+| OBSBOT | [Tail 2 HTTP](https://github.com/lxman/obsbot-mcp/blob/main/TAIL2-PROTOCOL.md) hoặc VISCA | Thử AF, focus, zoom, Only Me và từng đầu ra. Kiểm tra ghi hình, preset 1–3 và khả năng nhận stream riêng. |
+| AIDA | VISCA UDP 1259 hoặc 52381 | Đọc lại iris, gain, shutter, WB, focus, bù ngược sáng và zoom. Thử preset và [bước pan/tilt VISCA](https://docs.ptzoptics.com/resources/visca-api/movement/) nếu model hỗ trợ. |
+| Telycam | VISCA hoặc Tracking Telycam qua HTTP 80 | Đọc trước và sau từng thay đổi. Thử bật tracking, chế độ, vị trí và tỷ lệ người, thời gian mất mục tiêu theo 0,1 s, bảng, khóa tilt, khóa zoom và giới hạn PT. Đối chiếu mã và phạm vi theo firmware. Chưa có SwitchTarget và SetPosition. |
+| Sony | Sony SDK của bản 4.2.0 cài cục bộ | Thử AF, auto iris, auto gain, auto WB, auto shutter và khẩu. Kiểm tra Home trên FR7/BRC-AM7 và Start/Stop trên FX6. Mỗi thao tác mở và đóng một phiên riêng. |
+| APC-R | Đọc LAN và CAN trong Controllers. Điều khiển qua ứng dụng gốc | Thử theo dõi góc, quay từng trục, zoom, về giữa và ActiveTrack. Rút CAN khi LAN còn hoạt động. Kiểm tra telemetry mất, ngừng theo dõi và khóa lại lệnh. |
+
+### Điều khiển qua Middle Control
+
+Mở ứng dụng gốc riêng, kết nối đúng camera và gimbal trên cùng số CAM. Chọn TCP 11580 hoặc 11584 theo cấu hình và bấm **Đọc trạng thái**. [External SDK](https://www.middlethings.co/support/docs/joysticks-and-controllers/external-sdk-api/) nhắm theo số CAM. Luồng này không xác minh IP hay serial trong ứng dụng gốc. Preset thuộc CAM và có thể thay đổi cả camera lẫn gimbal. Từng lệnh phụ thuộc driver và firmware.
+
+Trong Motion, bật **Theo dõi telemetry** để đọc lại sau mỗi 400 ms tính từ khi có phản hồi. Đối chiếu góc với máy. Thử đổi CAM giữa bước di chuyển và kiểm tra Stop về đúng CAM cũ. Ứng dụng gốc quản lý kết nối APC-R. Giao diện TCP không cho biết phiên bản telemetry. Chưa có phiên UDP V2 trực tiếp. Không phân phối kèm runtime, SDK hay firmware của hãng.
 
 ## Biên bản cho một lần thử
 

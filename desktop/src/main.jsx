@@ -1,3 +1,4 @@
+import IpControls from './IpControls'
 import React, { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { invoke } from '@tauri-apps/api/core'
@@ -119,6 +120,7 @@ function Controls({ camera, studio, select, command, cameraIds }) {
     <div className="card"><h2>CAM {camera.id} · {device.name}</h2>
       <p>{device.ip} · {protocolLabel(device)}</p>
     </div>
+    <IpControls studio={studio} camera={camera} scope="camera"/>
   </section>
   const recorder = studio.recorders.devices[camera.serial]
   const locked = !camera.online || camera.pending != null

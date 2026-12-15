@@ -996,3 +996,119 @@ test('Vendor probes isolate APC-R, P2, Sony SDK and manufacturer VISCA requests'
   assert.equal(calls[3].probe.login.mac,'AA:BB:CC:DD:EE:FF')
   assert.equal(calls[4].probe.port,52381)
 })
+
+test('Bound IP panels isolate tracking, APC-R telemetry, preset confirmation and stale CAMs', async t=>{
+  const {page}=await openDesktop(t)
+  await page.locator('.camera').first().waitFor()
+  await mockDiscovery(page)
+  const editor=page.locator('.ip-editor')
+  const button=(parent,name)=>parent.getByRole('button',{name,exact:true})
+  for (const [label,ip,bind] of [['Add by IP…','192.0.2.84','Thay camera'],['Add APC-R by IP…','192.0.2.85','Thay APC-R']]) {
+    await button(page,label).click()
+    if(bind==='Thay camera') await editor.getByLabel('Camera type').selectOption('telycam')
+    await editor.getByLabel('IP address').fill(ip)
+    await button(editor,'Add').click()
+    await editor.getByLabel('Gán CAM').selectOption('1')
+    await button(editor,bind).click()
+    await editor.getByText(/· CAM 1$/).first().waitFor()
+    await button(editor,'Đóng').click()
+  }
+  const invalid=await page.evaluate(()=>window.__TAURI_INTERNALS__.invoke('panel_command',{request:{
+    cam:2,device:1,version:4,gimbal:false,route:'tracking',op:'status',value:0
+  }}).catch(String))
+  assert.match(invalid,/Liên kết CAM đã đổi/)
+  await page.evaluate(()=>{
+    const original=window.fetch.bind(window)
+    window.controls=[]
+    window.fetch=async (url,init)=>{
+      if(!String(url).endsWith('/panel_command'))return original(url,init)
+      const {request}=JSON.parse(init.body)
+      window.controls.push(request)
+      return Response.json(request.gimbal?'Pan 12.3° · Tilt -2.3°':'Tracking 1',{headers:{'Tauri-Response':'ok'}})
+    }
+  })
+  const camera=page.locator('#cameras .ip-panel')
+  const arm=c=>c.getByLabel(/Đã đối chiếu/)
+  const enable=button(camera,'Bật').first()
+  assert.ok(await enable.isDisabled())
+  await button(camera,'Đọc card mạng').click()
+  await camera.getByLabel('Card gửi lệnh').selectOption('7@192.0.2.1/24')
+  assert.ok(await enable.isDisabled())
+  await arm(camera).check()
+  await enable.click()
+  await camera.getByText('Tracking 1').waitFor()
+  const motion=page.locator('#controllers .ip-panel').last()
+  await motion.getByLabel('Theo dõi telemetry').check()
+  await motion.getByText(/Pan 12.3/).waitFor()
+  await motion.getByLabel('Theo dõi telemetry').uncheck()
+  await arm(motion).check()
+  await button(motion,'roll +').click()
+  const preset=page.locator('#presets .ip-panel').last()
+  await arm(preset).check()
+  await button(preset,'Lưu preset').click()
+  const calls=()=>page.evaluate(()=>window.controls.map(r=>[r.cam,r.device,r.route,r.op,r.value]))
+  const sent=await calls()
+  assert.deepEqual(sent[0],[1,1,'tracking','enable',1])
+  assert.ok(sent.length>=3)
+  for(const call of sent.slice(1,-1)) assert.deepEqual(call,[1,3,'companion','status',0])
+  assert.deepEqual(sent.at(-1),[1,3,'companion','roll',128])
+  await button(preset,'Xác nhận ghi đè 1').click()
+  await preset.getByText(/Pan 12.3/).waitFor()
+  assert.deepEqual((await calls()).at(-1),[1,3,'companion','save',1])
+  const ids=page.locator('#cameras .ids')
+  await button(ids,'2').click()
+  await camera.waitFor({state:'detached'})
+  await button(ids,'1').click()
+  assert.ok(await arm(camera).isDisabled())
+})
+
+test('Bound IP panels send CX, AIDA, Sony SDK and Tail 2 commands on the selected interface',async t=>{
+  const {page}=await openDesktop(t)
+  await page.locator('.camera').first().waitFor()
+  await mockDiscovery(page)
+  const editor=page.locator('.ip-editor')
+  const button=(p,name)=>p.getByRole('button',{name,exact:true})
+  await page.evaluate(()=>{
+    const original=window.fetch.bind(window)
+    window.requests=[]
+    window.fetch=async (url,init)=>{
+      const ok=data=>Response.json(data,{headers:{'Tauri-Response':'ok'}})
+      if(String(url).endsWith('/vendor_probe'))return ok({model:'ILME-FX6',values:[['MAC','AA:BB:CC:DD:EE:FF']]})
+      if(!String(url).endsWith('/panel_command'))return original(url,init)
+      window.requests.push(JSON.parse(init.body).request)
+      return ok('Phản hồi thử nghiệm')
+    }
+  })
+  for(const [cam,kind,scope,route,label,op] of [
+    [1,'panasonic-aw-cx','cameras','p2','Bật','af'],
+    [2,'aida','controllers','52381','Pan −','step_pan'],
+    [3,'sony','cameras','sdk','Gửi Khẩu × 10','iris'],
+    [4,'obsbot','recording','rest','Bắt đầu ghi IP','record']
+  ]){
+    await button(page,'Add by IP…').click()
+    await editor.getByLabel('Camera type').selectOption(kind)
+    await editor.getByLabel('IP address').fill('192.0.2.'+(100+cam))
+    await button(editor,'Add').click()
+    await editor.getByLabel('Gán CAM').selectOption(String(cam))
+    await button(editor,'Thay camera').click()
+    await editor.getByText(new RegExp('· CAM '+cam+'$')).first().waitFor()
+    await button(editor,'Đóng').click()
+    await button(page.locator('#cameras .ids'),String(cam)).click()
+    const p=page.locator('#'+scope+' .ip-panel')
+    await button(p,'Đọc card mạng').click()
+    await p.getByLabel('Card gửi lệnh').selectOption('7@192.0.2.1/24')
+    if(cam===1){
+      await p.getByLabel('Tài khoản').fill('demo')
+      await p.getByLabel('Mật khẩu').fill('demo')
+    }
+    await p.getByLabel(/Đã đối chiếu/).check()
+    await button(p,label).first().click()
+    await p.getByText('Phản hồi thử nghiệm').waitFor()
+    const request=await page.evaluate(()=>window.requests.at(-1))
+    assert.deepEqual([request.cam,request.route,request.op,request.nic.index],[cam,route,op,7])
+    if(cam===1)assert.equal(await p.getByLabel('Mật khẩu').inputValue(),'')
+    if(cam===3)assert.equal(request.mac,'AA:BB:CC:DD:EE:FF')
+    await p.getByLabel('Đường điều khiển').selectOption('external')
+    assert.equal(await p.getByLabel(/Đã đối chiếu/).isChecked(),false)
+  }
+})

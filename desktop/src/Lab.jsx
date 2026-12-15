@@ -1,3 +1,4 @@
+import IpControls from './IpControls'
 import { deviceAt, protocolLabel } from './Cameras'
 import Panels from './Panels'
 import Shading from './Shading'
@@ -68,14 +69,15 @@ export default function Lab({ camera, studio, cameraIds }) {
     <section id="controllers" tabIndex={-1}>
       <h1>Motion Control</h1>
       {cameraIds}
-      <div className="motion">
+      <IpControls studio={studio} camera={camera} scope="motion"/>
+      {!apcr && !deviceAt(studio,camera.id) && <div className="motion">
         <div className="card dial"><span>Pan {camera.pan/10}°</span><span>Tilt {camera.tilt/10}°</span></div>
         <div className="card">
           <label>Roll · {camera.roll/10}°<meter min="-180" max="180" value={camera.roll/10}/></label>
           <label>Zoom · {camera.zoom/10}%<meter min="0" max="100" value={camera.zoom/10}/></label>
           <label>{camera.motion_axis} · {camera.speed}%<meter min="-100" max="100" value={camera.speed}/></label>
         </div>
-      </div>
+      </div>}
     </section>
     <fieldset id="mapping" tabIndex={-1}><legend>Controller và gimbal</legend>
       {pro && <table>
@@ -128,8 +130,9 @@ export default function Lab({ camera, studio, cameraIds }) {
     <section id="presets" tabIndex={-1}>
       <h1>Camera &amp; Gimbal Presets</h1>
       {cameraIds}
+      <IpControls studio={studio} camera={camera} scope="presets"/>
       <div className="card slots">
-        <small>Presets · CAM {camera.id}</small>
+        <small>{(apcr || deviceAt(studio,camera.id)) ? "Mô phỏng · " : ""}Presets · CAM {camera.id}</small>
         {Array.from({length:8},(_,i)=><button key={i} aria-pressed={slot===i+1}
           title={lab.settings.slots[camera.id+'/'+(i+1)]?'Đã lưu':'Trống'}
           onClick={()=>slotTo(i+1)}>{camera.id}.{i+1}</button>)}
@@ -149,7 +152,7 @@ export default function Lab({ camera, studio, cameraIds }) {
     <Panels camera={camera} studio={studio} act={act}/>
     <Automations camera={camera} studio={studio} act={act}/>
     <Shading camera={camera} studio={studio} act={act}/>
-    <RecordCenter studio={studio} act={act}/>
+    <RecordCenter camera={camera} studio={studio} act={act}/>
     </>}
   </section>
 }

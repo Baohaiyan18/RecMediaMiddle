@@ -55,6 +55,42 @@ pub(super) async fn read(
     user: &str,
     password: &str,
 ) -> ReadResult<Report> {
+    let body = authenticated(
+        local,
+        addr,
+        user,
+        password,
+        r#"<Query Type="env"/>"#,
+        || Ok(()),
+    )
+    .await?;
+    let doc = roxmltree::Document::parse(&body).map_err(|_| INVALID)?;
+    let r = response(&doc)?;
+    let device = one(r, "Device")?;
+    let model = value(device, "ModelName")?;
+    if !value(device, "Manufacturer")?.eq_ignore_ascii_case("Panasonic")
+        || !["AG-CX", "AJ-CX", "AJ-UPX"]
+            .iter()
+            .any(|p| model.starts_with(p))
+    {
+        return Err(INVALID);
+    }
+    Ok(Report {
+        model: Some(model),
+        serial: Some(value(device, "SerialNo.")?),
+        values: vec![("Phiên bản giao thức P2", value(r, "Version")?)],
+        ..Report::default()
+    })
+}
+
+async fn authenticated(
+    local: Ipv4Addr,
+    addr: SocketAddrV4,
+    user: &str,
+    password: &str,
+    command: &str,
+    check: impl Fn() -> ReadResult<()>,
+) -> ReadResult<String> {
     let user = clean(user)?;
     if user.contains(':') || password.is_empty() || password.len() > 256 {
         return Err(DENIED);
@@ -79,31 +115,73 @@ pub(super) async fn read(
         // P2 Device Control §6.2 uses the lower-case hex digest as input to the second MD5.
         let first = md5::compute(format!("{user}:{realm}:{password}"));
         let proof = md5::compute(format!("{first:x}:{nonce}"));
-        let body = exchange(
+        check()?;
+        exchange(
             &mut s,
-            &format!(r#"<P2Control><Auth>{proof:x}</Auth><Query Type="env"/></P2Control>"#),
+            &format!("<P2Control><Auth>{proof:x}</Auth>{command}</P2Control>"),
         )
-        .await?;
-        let doc = roxmltree::Document::parse(&body).map_err(|_| INVALID)?;
-        let r = response(&doc)?;
-        let device = one(r, "Device")?;
-        let model = value(device, "ModelName")?;
-        if !value(device, "Manufacturer")?.eq_ignore_ascii_case("Panasonic")
-            || !["AG-CX", "AJ-CX", "AJ-UPX"]
-                .iter()
-                .any(|p| model.starts_with(p))
-        {
-            return Err(INVALID);
-        }
-        Ok(Report {
-            model: Some(model),
-            serial: Some(value(device, "SerialNo.")?),
-            values: vec![("Phiên bản giao thức P2", value(r, "Version")?)],
-            ..Report::default()
-        })
+        .await
     })
     .await
     .map_err(|_| IO)?
+}
+
+pub(super) async fn control(
+    local: Ipv4Addr,
+    addr: SocketAddrV4,
+    user: &str,
+    password: &str,
+    op: &str,
+    v: i32,
+    check: impl Fn() -> Result<(), String>,
+) -> ReadResult<String> {
+    use super::control::{UNCERTAIN, UNSUPPORTED};
+    let valid = || check().map_err(|_| "CAM đã thay đổi.");
+    if !matches!(v, 0 | 1) {
+        return Err(UNSUPPORTED);
+    }
+    if op == "record" {
+        let cmd = if v == 1 {
+            r#"<DeckCtl Type="rec"/>"#
+        } else {
+            r#"<DeckCtl Type="stop"/>"#
+        };
+        let text = authenticated(local, addr, user, password, cmd, valid).await?;
+        let doc = roxmltree::Document::parse(&text).map_err(|_| INVALID)?;
+        response(&doc)?;
+        return Ok("P2 chấp nhận lệnh. Kiểm tra trạng thái ghi trên máy.".into());
+    }
+    let key = match op {
+        "af" => "AFcSw",
+        "auto_iris" => "AIrsSw",
+        "shutter_on" => "ShtSw",
+        _ => return Err(UNSUPPORTED),
+    };
+    let mode = if v == 1 { "On" } else { "Off" };
+    for command in [format!(":={mode}"), ":?".to_string()] {
+        let xml = format!("<CamCtl>${key}{command}</CamCtl>");
+        let body = authenticated(local, addr, user, password, &xml, valid).await?;
+        let doc = roxmltree::Document::parse(&body).map_err(|_| INVALID)?;
+        let root = doc.root_element();
+        if !root.has_tag_name("P2Control") || root.children().any(|n| n.has_tag_name("Error")) {
+            return Err(DENIED);
+        }
+        let expected = format!("${key}:s{mode}");
+        let mut found = false;
+        for n in root.children().filter(|n| n.has_tag_name("CamCtl")) {
+            let reply = n.text().unwrap_or_default().trim();
+            if reply.ends_with(":!") || reply.ends_with(":#") {
+                return Err(DENIED);
+            }
+            if reply == expected {
+                found = true
+            }
+        }
+        if command == ":?" && !found {
+            return Err(UNCERTAIN);
+        }
+    }
+    Ok(format!("Đã đọc lại P2 · {key} {mode}"))
 }
 
 #[cfg(test)]
@@ -141,6 +219,34 @@ mod tests {
             assert_eq!(r.serial.as_deref(), Some("SN123"));
             assert!(r.firmware.is_none());
             assert_eq!(r.values[0].1, "3.0");
+        })
+    }
+    #[test]
+    fn p2_autofocus_set_and_query() {
+        block_on(async {
+            let local = Ipv4Addr::LOCALHOST;
+            let listener = tokio::net::TcpListener::bind((local, 0)).await.unwrap();
+            let addr = SocketAddrV4::new(local, listener.local_addr().unwrap().port());
+            let peer = tauri::async_runtime::spawn(async move {
+                for cmd in [":=On", ":?"] {
+                    let mut s = listener.accept().await.unwrap().0;
+                    let login = b"<P2Control><Login>studio</Login></P2Control>";
+                    let mut buf = vec![0; login.len()];
+                    s.read_exact(&mut buf).await.unwrap();
+                    assert_eq!(buf, login);
+                    s.write_all(b"<P2Control><Response><Realm>cam</Realm><Nonce>nonce</Nonce></Response></P2Control>").await.unwrap();
+                    let query=format!("<P2Control><Auth>e47bc9495435847517df1b68c3f60338</Auth><CamCtl>$AFcSw{cmd}</CamCtl></P2Control>");
+                    buf.resize(query.len(), 0);
+                    s.read_exact(&mut buf).await.unwrap();
+                    assert_eq!(buf, query.as_bytes());
+                    s.write_all(b"<P2Control><CamCtl>$AFcSw:sOn</CamCtl></P2Control>")
+                        .await
+                        .unwrap();
+                }
+            });
+            let r = control(local, addr, "studio", "demo", "af", 1, || Ok(())).await;
+            peer.await.unwrap();
+            assert!(r.unwrap().contains("AFcSw On"));
         })
     }
     #[test]

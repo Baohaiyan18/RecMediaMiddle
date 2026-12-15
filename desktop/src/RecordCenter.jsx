@@ -1,3 +1,4 @@
+import IpControls from './IpControls'
 import React from 'react'
 
 function DeckBinding({serial,deck,act,locked}){
@@ -24,7 +25,7 @@ function duration(seconds){
  return [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':')
 }
 
-export default function RecordCenter({studio,act}){
+export default function RecordCenter({studio,act,camera}){
  const {recorders:r,lab,cameras}=studio
  const {ui_to_master,master_to_group,armed}=lab.settings
  const decks=armed.filter(serial=>serial!=='ATEM Master')
@@ -37,6 +38,7 @@ export default function RecordCenter({studio,act}){
    return {serial,cam,online,...r.devices[serial]}
  })
  return <fieldset id="recording" tabIndex={-1}><legend>Record Center · {rows.some(d=>d.deck)?'HyperDeck TCP và mô phỏng':'mô phỏng'}</legend>
+ <IpControls studio={studio} camera={camera} scope="record"/>
  <label><input type="checkbox" checked={ui_to_master} onChange={e=>act('record_sync',{from_master:false,on:e.target.checked})}/>UI → ATEM Master</label>
  <label><input type="checkbox" checked={master_to_group} onChange={e=>act('record_sync',{from_master:true,on:e.target.checked})}/>ATEM Master → nhóm</label>
  {!master_to_group&&<span role="status">Đồng bộ từ Master đang tắt · dùng nút nhóm từ UI hoặc ghi riêng</span>}

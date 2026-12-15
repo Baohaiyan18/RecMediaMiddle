@@ -240,6 +240,7 @@ fn main() {
             interfaces::camera_interfaces,
             discovery::discover_cameras,
             identity::camera_identity,
+            camera_probe::control::panel_command,
             camera_probe::vendor::vendor_probe,
             camera_probe::camera_probe,
             camera_probe::camera_aw_focus,

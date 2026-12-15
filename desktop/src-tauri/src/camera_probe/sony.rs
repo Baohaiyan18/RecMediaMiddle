@@ -76,22 +76,24 @@ fn descriptor(dd: &str, desc: &str) -> ReadResult<(Report, String, bool)> {
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Login {
-    mac: String,
-    model: String,
-    user: String,
-    password: String,
+    pub(super) mac: String,
+    pub(super) model: String,
+    pub(super) user: String,
+    pub(super) password: String,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Session {
     target: Ipv4Addr,
     login: Login,
+    action: Option<(String, i32)>,
 }
 
-pub(super) async fn read(
+pub(super) async fn operate(
     local: Ipv4Addr,
     target: Ipv4Addr,
     expected: Option<&str>,
     login: Option<Login>,
+    action: Option<(&str, i32)>,
     check: impl Fn() -> Result<(), String>,
 ) -> Result<Report, String> {
     let client = http_client(local)?;
@@ -123,7 +125,18 @@ pub(super) async fn read(
                 return Err("Nhập đủ tài khoản và mật khẩu SSH Sony.".into());
             }
             check()?;
-            let outcome = run(Session { target, login }).await?;
+            if let Some((op, v)) = action {
+                setting(&login.model, &login.mac, op, v).ok_or(super::control::UNSUPPORTED)?;
+            }
+            let outcome = run(
+                Session {
+                    target,
+                    login,
+                    action: action.map(|(k, v)| (k.to_owned(), v)),
+                },
+                check,
+            )
+            .await?;
             r.values.push(("Sony SDK", outcome.into()));
         }
         return Ok(r);
@@ -141,7 +154,7 @@ fn install() -> ReadResult<PathBuf> {
 }
 
 // Keep native SDK callbacks and shutdown isolated from the desktop. No secrets in argv or logs.
-async fn run(session: Session) -> ReadResult<&'static str> {
+async fn run(session: Session, check: impl Fn() -> Result<(), String>) -> ReadResult<&'static str> {
     let mut cmd = tokio::process::Command::new(std::env::current_exe().map_err(|_| FAILED)?);
     #[cfg(windows)]
     cmd.creation_flags(0x08000000);
@@ -150,19 +163,47 @@ async fn run(session: Session) -> ReadResult<&'static str> {
         .arg("--sony-probe")
         .kill_on_drop(true)
         .stdin(Stdio::piped())
-        .stdout(Stdio::null())
+        .stdout(if session.action.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
         .stderr(Stdio::null())
         .spawn()
         .map_err(|_| FAILED)?;
     let input = serde_json::to_vec(&session).map_err(|_| INVALID)?;
     let mut pipe = child.stdin.take().ok_or(FAILED)?;
     pipe.write_all(&input).await.map_err(|_| FAILED)?;
+    pipe.write_all(b"\n").await.map_err(|_| FAILED)?;
+    if session.action.is_some() {
+        use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
+        let mut output = BufReader::new(child.stdout.as_mut().ok_or(FAILED)?.take(65536));
+        let ready = async {
+            let mut line = String::new();
+            while output.read_line(&mut line).await.is_ok_and(|n| n > 0) {
+                if line.trim() == "MC_PANEL_READY" {
+                    return true;
+                }
+                line.clear()
+            }
+            false
+        };
+        if tokio::time::timeout(Duration::from_secs(44), ready)
+            .await
+            .map_err(|_| TIMEOUT)?
+        {
+            check().map_err(|_| "CAM đã đổi. Không gửi lệnh Sony.")?;
+            pipe.write_all(b"Y").await.map_err(|_| FAILED)?;
+        }
+    }
     drop(pipe);
     let status = tokio::time::timeout(Duration::from_secs(48), child.wait())
         .await
         .map_err(|_| TIMEOUT)?
         .map_err(|_| FAILED)?;
     match status.code() {
+        Some(6) => Ok(super::control::SENT),
+        Some(0) if session.action.is_some() => Err(super::control::UNCERTAIN),
         Some(0) => Ok("Đã nhận thông số và đóng phiên"),
         Some(2) => Err(MISSING),
         Some(3) => Err("Sony từ chối kết nối. Kiểm tra ghép cặp hoặc xác thực SSH."),
@@ -207,10 +248,55 @@ extern "C" fn receive(ptr: *const c_char) {
     }
 }
 
+fn setting(model: &str, id: &str, op: &str, v: i32) -> Option<Value> {
+    let fx = model.starts_with("ILME-FX6");
+    let mut cmd = json!({"command":"set_parameter","camera_id":id});
+    match (op, v) {
+        ("af", 0 | 1) => {
+            let mode = if v == 1 { "AFC" } else { "MF" };
+            cmd["parameter"] = format!("focus_mode_{mode}{}", if fx { "_FX6" } else { "" }).into()
+        }
+        ("iris", 10..=220) => {
+            cmd["parameter"] = "iris".into();
+            cmd["value"] = (v * 10).into()
+        }
+        ("record", 0 | 1) if fx => {
+            cmd["parameter"] = if v == 1 {
+                "rec_start_FX6"
+            } else {
+                "rec_stop_FX6"
+            }
+            .into()
+        }
+        ("auto_iris" | "auto_wb" | "auto_gain" | "auto_shutter", 0 | 1) => {
+            cmd["command"] = if v == 1 {
+                "set_auto_mode"
+            } else {
+                "set_manual_mode"
+            }
+            .into();
+            cmd["value"] = op.strip_prefix("auto_")?.into()
+        }
+        ("center", _) if model == "ILME-FR7" || model == "BRC-AM7" => {
+            cmd["command"] = "ptz_home".into()
+        }
+        _ => return None,
+    }
+    Some(cmd)
+}
+
 pub fn worker() -> i32 {
-    use std::io::Read;
-    let Ok(session) = serde_json::from_reader::<_, Option<Session>>(std::io::stdin().take(8192))
-    else {
+    use std::io::{BufRead, Read};
+    let mut input = String::new();
+    if std::io::stdin()
+        .lock()
+        .take(8192)
+        .read_line(&mut input)
+        .is_err()
+    {
+        return 1;
+    }
+    let Ok(session) = serde_json::from_str::<Option<Session>>(&input) else {
         return 1;
     };
     native(session).unwrap_or(1)
@@ -310,6 +396,27 @@ fn native(session: Option<Session>) -> Option<i32> {
             send(json!({"command":"get_all_cameras"}));
             result = rx.recv_timeout(Duration::from_secs(3)).unwrap_or(5);
         }
+        if let Some((op, v)) = session.action {
+            if result == 0 {
+                use std::io::{Read, Write};
+                println!("\nMC_PANEL_READY");
+                let _ = std::io::stdout().flush();
+                let mut permit = [0];
+                if std::io::stdin().read_exact(&mut permit).is_ok() && permit == *b"Y" {
+                    if let Some(cmd) = setting(&model, &mac, &op, v) {
+                        send(cmd);
+                        std::thread::sleep(Duration::from_millis(500));
+                        result = if rx.try_iter().any(|code| code == 3) {
+                            3
+                        } else {
+                            6
+                        };
+                    }
+                }
+            } else if result == 5 {
+                result = 4
+            }
+        }
         send(json!({"command":"disconnect","camera_id":mac}));
         release();
         Some(result.into())
@@ -339,6 +446,20 @@ mod tests {
             )
         )
         .is_err());
+    }
+    #[test]
+    fn sdk_actions_are_model_specific() {
+        assert!(setting("ILME-FX3", "id", "record", 1).is_none());
+        assert!(setting("ILME-FX6", "id", "center", 0).is_none());
+        assert_eq!(
+            setting("ILME-FX6", "id", "record", 0).unwrap()["parameter"],
+            "rec_stop_FX6"
+        );
+        assert_eq!(
+            setting("ILME-FR7", "id", "center", 0).unwrap()["command"],
+            "ptz_home"
+        );
+        assert_eq!(setting("ILME-FR7", "id", "iris", 28).unwrap()["value"], 280);
     }
     #[test]
     fn sdk_filters_other_sessions_and_does_not_treat_ack_as_snapshot() {

@@ -1,7 +1,10 @@
 mod apcr;
+mod bridge;
+pub mod control;
 mod p2;
 pub mod sony;
 pub mod vendor;
+mod web_control;
 use reqwest::Client;
 use std::{
     net::{Ipv4Addr, SocketAddrV4},
@@ -137,16 +140,14 @@ fn parse(kind: &str, text: &str) -> ReadResult<Report> {
 }
 
 async fn get(client: &Client, addr: SocketAddrV4, path: &str) -> ReadResult<String> {
-    let mut response = client
-        .get(format!("http://{addr}{path}"))
-        .send()
-        .await
-        .map_err(|_| OFFLINE)?;
+    request_text(client.get(format!("http://{addr}{path}"))).await
+}
+
+async fn request_text(request: reqwest::RequestBuilder) -> ReadResult<String> {
+    let mut response = request.send().await.map_err(|_| OFFLINE)?;
     match response.status().as_u16() {
         200 => (),
-        401 | 403 => {
-            return Err("Cần xác thực hoặc camera từ chối truy cập. Chưa gửi thông tin đăng nhập.")
-        }
+        401 | 403 => return Err("Cần xác thực hoặc camera từ chối truy cập."),
         404 | 501 => return Err("Camera không hỗ trợ đường dẫn này. Kiểm tra model và giao thức."),
         _ => return Err("Camera từ chối yêu cầu HTTP hoặc chuyển hướng."),
     }
