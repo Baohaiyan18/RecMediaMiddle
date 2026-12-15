@@ -1,6 +1,6 @@
 # Kế hoạch triển khai Controllers và thêm camera bằng IP
 
-**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · F02.1 đã lưu và gán APC-R · Mốc 2 đã có driver VISCA thử nghiệm, chờ kiểm thử thiết bị · Mốc 3 đối chiếu serial ONVIF · Mốc 4 có trình đọc thử theo giao thức, chờ kiểm thử thiết bị
+**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · F02.1 đã lưu và gán APC-R · Mốc 2 đã có driver VISCA thử nghiệm, chờ kiểm thử thiết bị · Mốc 3 đối chiếu serial ONVIF · Mốc 4 có trình đọc theo giao thức và điều khiển lấy nét Panasonic AW thử nghiệm, chờ kiểm thử thiết bị
 
 Tài liệu này chi tiết hóa [F01 và F02 trong kế hoạch tổng](./Ke-hoach-trien-khai-Middle-Control-Windows.md#L295) theo ba ảnh giao diện Middle Control 4.2.0 do người dùng cung cấp.
 
@@ -107,6 +107,8 @@ Lựa chọn thứ 14 do dự án bổ sung để thử giao thức. Chưa xác 
 - [x] **F01.6 · Đọc vị trí zoom qua VISCA.** Có thể giữ loại camera đã lưu và chọn thủ công UDP 1259 hoặc 52381 theo tài liệu của máy. Đây là truy vấn đầu tiên của driver VISCA. Muốn thử đổi bù sáng, dùng luồng Generic VISCA riêng ở mốc 2.
 - [x] **F01.6 · PTZOptics và Panasonic AW.** Đọc mã model, phiên bản và serial nếu có qua HTTP trên Move 4K / Link 4K. Sau QID và QSV, đọc riêng zoom, focus và iris của AW, hiển thị chế độ iris và lỗi từng trường.
 - [x] **F01.6 · Truy vấn VISCA theo thông số.** Chọn từng mục zoom, focus, iris, WB hoặc mã hãng/model/ROM trên UDP 1259 hoặc 52381, kể cả với Generic VISCA. Đổi mục sẽ xóa kết quả cũ. Không ghi thiết lập.
+- [x] **F01.6 · Lấy nét Canon XC và Panasonic AW.** Hiển thị chế độ và vị trí nếu Canon trả về. Với Panasonic AW, đọc, chuyển tự động/thủ công, kiểm tra lại và khôi phục chế độ qua HTTP 80. Chặn ghi khi model, phiên bản hoặc chế độ đã đổi. Nếu đã ghi serial, yêu cầu ONVIF đọc khớp trước khi đổi.
+- [x] **F01.6 · Tổng hợp VISCA và firmware ONVIF.** Chọn UDP 1259 hoặc 52381 theo thiết bị, gồm cả OBSBOT, AIDA và Telycam có VISCA tương thích. Đọc sáu thông số và tách ROM khỏi phiên bản ONVIF. Không tự chọn giao thức theo hãng.
 - [ ] **F01.6 · Kiểm thử máy thật.** Ưu tiên Canon CR-N và Panasonic AW. Xác minh riêng từng model, phiên bản phần mềm, quyền truy cập và cổng. Chưa có driver riêng cho CX, OBSBOT, AIDA và Telycam. Chưa tích hợp SDK Sony, đăng nhập hay ghép cặp của hãng.
 - [x] Lập [bảng kiểm thử theo model và firmware](./docs/F01-kiem-thu-camera.md) cho 13 nhóm camera, có biên bản F01.5 và tách riêng hai đường điều khiển Blackmagic qua IP trực tiếp và input ATEM.
 - [ ] Điền model, firmware và kết quả thực tế cho kết nối, đọc trạng thái, iris, WB, PTZ, preset, ghi hình và video kèm bằng chứng.
@@ -127,6 +129,15 @@ Khi gán APC-R qua IP, ứng dụng dừng chuyển động gimbal mô phỏng v
 **Nghiệm thu** — Ngắt gimbal khi APC-R vẫn online phải khóa điều khiển chuyển động và giữ kết nối camera. Bỏ gán APC-R không xóa camera cùng CAM.
 
 ## 5. Kiểm thử và bàn giao
+
+### F01.6 · Lấy nét AW, Canon XC và báo cáo VISCA · 15/12/2026
+
+Commit triển khai [dbe9913](https://github.com/Baohaiyan18/RecMediaMiddle/commit/dbe9913). Clippy còn ba cảnh báo về số tham số camera_probe, biểu thức unit trong RTSP và phép chia dư trong studio.
+
+- [x] Build React và bộ cài NSIS Windows x64 MSVC, Middle Control 0.1.0 debug. SHA-256 của EXE chạy test là `4D56DF443C476EEB644841E1A62C1CD586B758D7009A04F02C4D96C22D37DE5D`.
+- [x] Định dạng Rust và 48/48 test đạt. HTTP giả lập kiểm tra hai chiều lấy nét AW, trạng thái cũ, lỗi phản hồi và Canon XC. UDP giả lập kiểm tra sáu truy vấn, cổng nguồn riêng và kết quả một phần.
+- [x] Desktop đạt 71/71 trên bản debug. Hai ca desktop chạy lại riêng đạt 2/2, gồm [khôi phục chế độ AW](./docs/camera-aw-focus.png) và báo cáo VISCA với firmware, ROM, lỗi từng trường. Dữ liệu mô phỏng.
+- [ ] Thử trên máy thật theo [biên bản F01](./docs/F01-kiem-thu-camera.md). Ghi rõ điểm nét sau khi khôi phục, serial, phiên bản và cổng từng máy.
 
 ### F01.6 · PTZOptics, ống kính Panasonic AW và VISCA · 14/12/2026
 
