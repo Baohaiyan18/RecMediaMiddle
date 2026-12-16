@@ -186,6 +186,13 @@ fn main() {
         std::process::exit(camera_probe::sony::worker());
     }
     tauri::Builder::default()
+        .on_window_event(|window, event| {
+            if window.label() == "main"
+                && matches!(event, tauri::WindowEvent::CloseRequested { .. })
+            {
+                camera_probe::apcr_v2::shutdown();
+            }
+        })
         .setup(|app| {
             let dir = match std::env::var_os("MIDDLE_CONTROL_SIM_DIR") {
                 Some(path) => PathBuf::from(path),
@@ -242,6 +249,7 @@ fn main() {
             identity::camera_identity,
             camera_probe::control::panel_command,
             camera_probe::apcr_v2::stop_apcr_v2,
+            camera_probe::apcr_v2::motion::halt_apcr_v2,
             camera_probe::sony::close_sony,
             camera_probe::vendor::vendor_probe,
             camera_probe::camera_probe,

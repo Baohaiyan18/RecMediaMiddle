@@ -98,7 +98,7 @@ Các tham chiếu trên dùng để thiết kế thử nghiệm. Phiên bản tr
 | AIDA | VISCA UDP 1259 hoặc 52381 | Đọc lại iris, gain, shutter, WB, focus, bù ngược sáng và zoom. Thử preset và [bước pan/tilt VISCA](https://docs.ptzoptics.com/resources/visca-api/movement/) nếu model hỗ trợ. |
 | Telycam | VISCA hoặc Tracking Telycam qua HTTP 80 | Đọc trước và sau từng thay đổi. Thử bật tracking, chế độ, vị trí và tỷ lệ người, thời gian mất mục tiêu theo 0,1 s, bảng, khóa tilt, khóa zoom và giới hạn PT. Đối chiếu mã và phạm vi theo firmware. Trong Camera, chuyển sang VISCA và chọn lại card. Thử đổi mục tiêu trái/phải và hủy ghi trước khi xác nhận lưu giới hạn trên trái 251, dưới phải 253 hoặc vị trí 1 (255). Đối chiếu [bảng lệnh VISCA Telycam](https://images.prolighting.de/manuals/Telycam-VISCA-Commands-List-20250326.pdf#page=3). Vị trí 2 (254) có trên giao diện 4.2.0, chưa xác minh theo firmware. Không ghi đè ô đang dùng. Kiểm tra trực tiếp trên máy sau khi VISCA báo hoàn tất. |
 | Sony | Sony SDK của bản 4.2.0 cài cục bộ | Thử AF, auto iris, auto gain, auto WB, auto shutter và khẩu. Kiểm tra Home trên FR7/BRC-AM7 và Start/Stop trên FX6. Mặc định mỗi lệnh dùng phiên riêng. Bật **Giữ phiên Sony sau lệnh**, gửi hai lệnh và xác nhận không phải nhập lại mật khẩu. Chỉ một panel có thể giữ phiên. Bỏ chọn trước khi chuyển panel. Thử đổi CAM, card hoặc giao thức, kiểm tra phiên cũ đóng. Rút mạng rồi cắm lại và kiểm tra lệnh cũ không tự chạy. |
-| APC-R | Đọc LAN và CAN trong Controllers. Điều khiển qua ứng dụng gốc | Thử theo dõi góc, quay từng trục, zoom, về giữa và ActiveTrack. Rút CAN khi LAN còn hoạt động. Kiểm tra telemetry mất, ngừng theo dõi và khóa lại lệnh. |
+| APC-R | Đọc LAN và CAN trong Controllers. Điều khiển trực tiếp qua V2 hoặc chọn API ứng dụng gốc | Thử theo dõi góc, quay từng trục, zoom, về giữa và ActiveTrack. Rút CAN khi LAN còn hoạt động. Kiểm tra telemetry mất, ngừng theo dõi và khóa lại lệnh. |
 
 ### Điều khiển qua Middle Control
 
@@ -109,9 +109,9 @@ Trong Motion, bật **Theo dõi telemetry** để đọc lại sau mỗi 400 ms 
 ### APC-R telemetry V2 trực tiếp
 
 1. Trong Controllers, kiểm tra IP, serial và firmware rồi gán APC-R cho CAM cần thử. Đóng ứng dụng đang giữ UDP 11582, kể cả Middle Control gốc. Chỉ một phiên V2 dùng cổng này.
-2. Trong Motion, chọn **APC-R · Telemetry V2 trực tiếp**, bấm **Đọc card mạng**, chọn card cùng mạng con rồi bật **Theo dõi telemetry V2**. Kiểm tra số thứ tự tăng, trạng thái CAN và BLE. Panel chỉ gửi đăng ký đến IP đã lưu. Không tự đổi liên kết CAM.
+2. Trong Motion, chọn **APC-R · Motion và telemetry V2**, bấm **Đọc card mạng**, chọn card cùng mạng con rồi bật **Theo dõi telemetry V2**. Kiểm tra số thứ tự tăng, trạng thái CAN và BLE. Để trống ô xác nhận điều khiển khi chỉ đọc. Không tự đổi liên kết CAM.
 3. Đối chiếu pan, tilt và roll với chỉ báo trên gimbal. Ghi cả giá trị thô và góc hiển thị. Bản này quy đổi theo 0,1° mỗi đơn vị. Zoom, focus, iris, pin và mã trạng thái giữ giá trị thiết bị trả về. Không suy ra CAN từ BLE.
-4. Rút CAN trong khi giữ LAN. Nếu APC-R vẫn phát gói, số thứ tự tiếp tục tăng, CAN báo ngắt và panel ẩn góc cùng thông số ống kính. Kiểm tra tương tự khi thiết bị ngủ. Đường V2 không có nút chuyển động.
+4. Rút CAN trong khi giữ LAN. Nếu APC-R vẫn phát gói, số thứ tự tiếp tục tăng, CAN báo ngắt và panel ẩn góc cùng thông số ống kính. Kiểm tra tương tự khi thiết bị ngủ. Các nút vận tốc bị khóa khi không có CAN hoặc gimbal ngủ.
 5. Ngắt mạng. Khi không có mẫu mới trong 250 ms, panel ẩn số đo. Sau 1,5 giây không có mẫu hợp lệ, panel báo lỗi và bỏ chọn theo dõi. Nối lại rồi bật thủ công. Đổi CAM, card hoặc đường điều khiển và kiểm tra phiên cũ dừng, cổng được giải phóng. Thử khi cổng đã bị chiếm.
 6. Ghi kết quả vào biên bản bên dưới. Lưu mẫu đăng ký và phản hồi thật, phiên bản firmware, nhịp gói, độ dài payload và các trường khác với bảng dưới đây.
 
@@ -131,6 +131,30 @@ Khung UDP bắt đầu bằng `AC 71 01`. Tên liên kết là V2, byte phiên b
 | 10, 12, 14 | i16 × 3 | Zoom, focus, iris nếu đủ byte cho từng trường |
 | 16, 17, 18, 19 | u8, u8, i8, u8 | Camera, pin, nhiệt độ °C, hệ thống. Bit 0 của hệ thống báo ngủ |
 | 20–26 | u8 × 7 | Nếu byte 20 bằng 1, đọc giới hạn tilt, pan, roll theo cặp cực đại và độ lớn phía âm. Chặn trên lần lượt 155/90, 180/180, 30/30 |
+
+### Điều khiển APC-R V2 trực tiếp
+
+**Chuẩn bị.** Làm theo [bước mở telemetry](#apc-r-telemetry-v2-trực-tiếp). Thử ngoài giờ phát hình, dọn trống vùng chuyển động và chuẩn bị cách dừng tại thiết bị. Dùng LAN tin cậy. Đối chiếu CAM, IP và thiết bị trước khi đánh dấu **Đã đối chiếu APC-R và vùng chuyển động**. Phiên V2 không có xác thực serial trong từng gói.
+
+1. Bắt đầu ở tốc độ thấp. Giữ ngắn từng nút Pan, Tilt, Roll và Zoom theo cả hai chiều, hoặc đặt tiêu điểm vào nút rồi giữ Space hay Enter. Ghi chiều thực tế và góc trước, sau. Thử phối hợp các trục bằng cảm ứng nếu có. Nhả nút cuối để dừng.
+2. Kiểm tra **Dừng APC-R**, Esc, mất tiêu điểm, chuyển CAM, đổi card và đóng cửa sổ. Kiểm tra gimbal cũ dừng, CAM mới không chuyển động và không tự chạy lại. Nút Dừng chỉ gửi vận tốc 0, không cam kết hủy hiệu chỉnh hoặc tác vụ tự động đã nhận qua HTTP.
+3. Thử mất CAN và mất phản hồi theo điều kiện an toàn của thiết bị. Rust kiểm tra mỗi khoảng 66 ms, bắt đầu dừng nếu quá 250 ms không có lệnh giữ mới hoặc telemetry hợp lệ. Dữ liệu CAN ngắt hoặc trạng thái ngủ cũng chặn vận tốc. Khi đứt đường truyền, gói Stop có thể không tới APC-R. Ghi thời gian tự dừng của firmware riêng.
+4. Khi đã dừng, thử từng thao tác bên dưới. Bấm lần thứ hai để xác nhận hoặc chọn **Hủy**. Chỉ hiệu chỉnh khi thiết bị đã được chuẩn bị theo hướng dẫn của hãng. Đối chiếu kết quả tại thiết bị và trên telemetry. Không tự gửi lại POST khi mất phản hồi.
+
+| Nút | POST trực tiếp tới IP APC-R, HTTP 80 |
+|---|---|
+| Về giữa | `/api/v1/ptz/recenter` |
+| Đổi ActiveTrack | `/api/v1/ptz/track` |
+| Hiệu chỉnh gimbal | `/api/v1/gimbal/calibrate` |
+| Ngủ | `/api/v1/gimbal/sleep` |
+| Đánh thức | `/api/v1/gimbal/wake` |
+| Quét lại BLE | `/api/v1/system/ble/rescan` |
+
+**Gói điều khiển.** Trong bản 4.2.0, `GimbalDriver` gọi `ApcrV2Link.SendVelocity` theo nhịp 66 ms. Gói UDP 2390 có 15 byte. Sau `AC 71 01 03` là mặt nạ `0F`, rồi bốn số i16 little-endian lần lượt là pan, tilt, roll, zoom và CRC cùng quy tắc với telemetry. Ba trục góc giới hạn ±2024, zoom ±2048. Panel chọn mặc định 20%, có thể chỉnh từ 8% đến 100%. Ba trục dùng tỷ lệ tuyến tính, zoom dùng lũy thừa ba. Đây là tỷ lệ lệnh, không phải tốc độ góc đo được.
+
+- Mẫu tổng hợp cho vận tốc 128, −128, 1, −1024 là `AC 71 01 03 0F 80 00 80 FF 01 00 00 FC 47 E1`.
+- Mẫu dừng là `AC 71 01 03 0F 00 00 00 00 00 00 00 00 45 E8`. Khi nhả, gửi gói đầu ngay và tiếp tục tới 15 gói nếu không có lần giữ mới. Khi hủy phiên, gửi ngay số gói còn lại trước khi đóng socket cũ.
+- `ApcrV2Link.TryDiscrete` dùng `ApcrRestClient` cho sáu lệnh POST không có nội dung. Đặt tọa độ tuyệt đối và preset chung của CAM vẫn dùng đường API Middle Control đã có.
 
 ## Biên bản cho một lần thử
 

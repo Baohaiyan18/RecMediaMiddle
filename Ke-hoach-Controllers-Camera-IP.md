@@ -135,7 +135,10 @@ Lựa chọn thứ 14 do dự án bổ sung để thử giao thức. Chưa xác 
 - [x] **F02.1 · Đọc APC-R theo IP.** Truy vấn riêng IP đã lưu bằng okAPCR qua UDP và đọc REST status/state. Đối chiếu serial nếu cả hai đường có dữ liệu. Chỉ xác nhận trạng thái liên kết gimbal khi có cờ CAN. Không đổi CAM theo giá trị thiết bị trả về.
 - [x] **F02.1 · Motion và Presets qua API Middle Control.** Đọc định kỳ pan, tilt, roll và zoom theo CAM, kiểm tra danh sách APC-R kết nối. Hỗ trợ bước 150 ms kèm Stop, đặt vị trí, về giữa, ActiveTrack và preset chung của CAM.
 - [x] **F02.1 · Motion** · Chọn APC-R trực tiếp để theo dõi LAN và CAN qua UDP 2390 và REST. Chỉ đọc, dừng theo dõi khi lỗi hoặc đổi đích.
-- [x] **F02.1 · Telemetry V2 trực tiếp.** Trong Motion, chọn **APC-R · Telemetry V2 trực tiếp**, chọn card rồi bật **Theo dõi telemetry V2**. Đăng ký unicast UDP 2390 từ 11582, yêu cầu 30 Hz và gia hạn khoảng mỗi giây. Đọc góc, trạng thái CAN, BLE và các trường tùy chọn. Đường này chỉ đọc. Các lệnh chuyển động vẫn qua API Middle Control.
+- [x] **F02.1 · Telemetry V2 trực tiếp.** Trong Motion, chọn **APC-R · Motion và telemetry V2**, chọn card rồi bật **Theo dõi telemetry V2**. Đăng ký unicast UDP 2390 từ 11582, yêu cầu 30 Hz và gia hạn khoảng mỗi giây. Đọc góc, trạng thái CAN, BLE và các trường tùy chọn. Trước khi xác nhận điều khiển, panel chỉ theo dõi.
+- [x] **F02.1 · Chuyển động trực tiếp.** Giữ nút pan, tilt, roll hoặc zoom để gửi vận tốc bằng UDP V2. Nhả nút cuối, bấm Dừng, nhấn Esc, mất tiêu điểm, mất CAN hoặc hết hạn dữ liệu sẽ gửi vận tốc 0. Khi đóng phiên, gửi nốt các gói dừng về IP cũ.
+- [x] **F02.1 · Lệnh riêng của APC-R V2.** Về giữa, đổi ActiveTrack, hiệu chỉnh, ngủ, đánh thức và quét lại BLE qua HTTP 80 theo ứng dụng gốc. Xác nhận trước khi gửi. Không cần mở Middle Control gốc.
+- [ ] [Thử chuyển động và dừng trên thiết bị thật](./docs/F01-kiem-thu-camera.md#điều-khiển-apc-r-v2-trực-tiếp). Đối chiếu chiều và tốc độ từng trục, thời gian dừng thực tế, mức zoom và sáu lệnh HTTP trên từng firmware.
 - [ ] Đối chiếu [định dạng V2 và quy trình thử](./docs/F01-kiem-thu-camera.md#apc-r-telemetry-v2-trực-tiếp) với gói thật. Ghi firmware, nhịp phản hồi, đơn vị góc và trường tùy chọn theo model.
 - [ ] Đọc trạng thái LAN và gimbal từ APC-R thật. Kiểm tra ngắt gimbal khi LAN vẫn kết nối.
 
@@ -146,6 +149,13 @@ Khi gán APC-R qua IP, ứng dụng dừng chuyển động gimbal mô phỏng v
 **Nghiệm thu** — Ngắt gimbal khi APC-R vẫn online phải khóa điều khiển chuyển động và giữ kết nối camera. Bỏ gán APC-R không xóa camera cùng CAM.
 
 ## 5. Kiểm thử và bàn giao
+
+### F02.1 · Chuyển động APC-R V2 trực tiếp · 16/12/2026
+
+- [x] Đối chiếu `GimbalDriver`, `ApcrV2Link.SendVelocity`, `TryDiscrete`, `ApcrRestClient` và bộ mã hóa trong MiddleControl.Runtime 4.2.0. Ghi [định dạng và quy trình kiểm thử](./docs/F01-kiem-thu-camera.md#điều-khiển-apc-r-v2-trực-tiếp).
+- [x] Rust 80/80, gồm chín bài V2. Chạy lại nhóm V2 25 lần đều đạt. Kiểm tra gói bốn trục, chuỗi dừng khi nhả nút và khi đóng phiên đang chạy, chặn lệnh đến muộn, mất CAN, dữ liệu cũ, trạng thái ngủ, giới hạn tốc độ và sáu lệnh REST trên loopback. Cargo fmt đạt. Clippy còn ba cảnh báo có sẵn.
+- [x] Desktop 74/74 trước thay đổi cuối về thứ tự xử lý khi gửi Stop lỗi. Đã build lại React và NSIS Windows x64 debug, chạy lại 5/5 bài liên quan trên bản cuối. SHA-256 bộ cài `7A8003B10BDB9FE146E9EBA82ECB11360E08305A6248DA928062F96050743851`. Bài WebView2 dùng IPC giả lập đã thử giữ và nhả nút, bàn phím, Stop, xác nhận ActiveTrack, mất CAN, mất luồng và đổi CAM.
+- [ ] Chờ thử APC-R và gimbal thật. Gói UDP không xác nhận việc máy đã dừng. Mã HTTP thành công chỉ cho biết thiết bị đã nhận yêu cầu.
 
 ### F02.1 · APC-R telemetry V2 trực tiếp · 16/12/2026
 

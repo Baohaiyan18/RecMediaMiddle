@@ -23,6 +23,7 @@ pub struct Panel {
     mac: Option<String>,
     model: Option<String>,
     session: Option<String>,
+    drive: Option<apcr_v2::motion::Drive>,
 }
 #[derive(serde::Deserialize)]
 struct Nic {
@@ -54,7 +55,7 @@ impl Drop for Busy {
 pub async fn panel_command(
     state: tauri::State<'_, crate::Shared>,
     request: Panel,
-) -> Result<String, String> {
+) -> Result<serde_json::Value, String> {
     let p = request;
     let lookup = || {
         let guard = state.lock().unwrap();
@@ -75,7 +76,12 @@ pub async fn panel_command(
         }
     };
     let (target, kind, expected) = lookup()?;
-    let _busy = Busy::take(p.device)?;
+    // Read-only telemetry must continue while a discrete REST action is pending.
+    let _busy = if p.route == "apcr_v2" && p.op == "status" && p.drive.is_none() {
+        None
+    } else {
+        Some(Busy::take(p.device)?)
+    };
     let op = p.op.as_str();
     let v = p.value;
     let check = || lookup().map(|_| ());
@@ -92,7 +98,7 @@ pub async fn panel_command(
     } {
         let msg = bridge::execute(port, p.cam, p.gimbal, op, v, check).await?;
         check()?;
-        return Ok(msg);
+        return Ok(msg.into());
     }
     let nic = p.nic.as_ref().ok_or("Chọn card mạng.")?;
     let local = nic.ip;
@@ -103,7 +109,7 @@ pub async fn panel_command(
     validate()?;
     let addr = |port| SocketAddrV4::new(target, port);
     if p.route == "apcr_v2" {
-        if kind != "apcr" || !p.gimbal || !matches!(op, "subscribe" | "status") {
+        if kind != "apcr" || !p.gimbal || (p.drive.is_some() && op != "velocity") {
             return Err(UNSUPPORTED.into());
         }
         let owner = apcr_v2::Owner {
@@ -116,7 +122,11 @@ pub async fn panel_command(
             prefix: nic.prefix,
             target: addr(2390),
         };
-        let result = apcr_v2::read(owner, op == "subscribe")?;
+        let result = match op {
+            "subscribe" | "status" => apcr_v2::read(owner, op == "subscribe", None)?,
+            "velocity" if p.drive.is_some() => apcr_v2::read(owner, false, p.drive)?,
+            _ => apcr_v2::motion::action(&owner, op).await?.into(),
+        };
         check()?;
         return Ok(result);
     }
@@ -212,7 +222,7 @@ pub async fn panel_command(
         _ => return Err(UNSUPPORTED.into()),
     };
     check()?;
-    Ok(msg)
+    Ok(msg.into())
 }
 
 type ViscaPacket = (Vec<u8>, Option<(u8, Vec<u8>)>);

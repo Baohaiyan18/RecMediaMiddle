@@ -573,5 +573,6 @@ dialog p { margin: var(--space-2) 0; color: var(--text-secondary) }
 }
 .ip-panel div > div { padding: var(--space-2); border: 1px solid var(--border-subtle); border-radius: var(--space-2) }
 .ip-panel input[type="number"] { width: 88px }
+.ip-panel .apcr-hold { touch-action: none; user-select: none }
 .ip-panel small { color: var(--text-secondary) }
 .ip-panel output { font-variant-numeric: tabular-nums; overflow-wrap: anywhere }

@@ -1021,7 +1021,12 @@ test('Bound IP panels isolate tracking, APC-R telemetry, preset confirmation and
     const original=window.fetch.bind(window)
     window.controls=[]
     window.stoppedV2=[]
+    window.halts=[]
     window.fetch=async (url,init)=>{
+      if(String(url).endsWith('/halt_apcr_v2')){
+        window.halts.push(JSON.parse(init.body))
+        return Response.json(null,{headers:{'Tauri-Response':'ok'}})
+      }
       if(String(url).endsWith('/stop_apcr_v2')){
         window.stoppedV2.push(JSON.parse(init.body).token)
         return Response.json(null,{headers:{'Tauri-Response':'ok'}})
@@ -1031,7 +1036,11 @@ test('Bound IP panels isolate tracking, APC-R telemetry, preset confirmation and
       window.controls.push(request)
       if(request.route==='apcr_v2'){
         if(window.loseV2)return Response.json('Mất telemetry V2',{headers:{'Tauri-Response':'error'}})
-        return Response.json(request.op==='subscribe'?'Đang chờ telemetry V2…':'V2 #42 · CAN đã kết nối · Pan 12.3°',{headers:{'Tauri-Response':'ok'}})
+        const online=request.op!=='subscribe'&&!window.canLost
+        const reply=['subscribe','status','velocity'].includes(request.op)
+          ?{ready:online,ble:true,wake:false,released:0,text:online?'V2 #42 · CAN đã kết nối · Pan 12.3°':'CAN đã ngắt'}
+          :'Đã nhận lệnh '+request.op
+        return Response.json(reply,{headers:{'Tauri-Response':'ok'}})
       }
       if(request.route==='apcr_status')return Response.json('LAN APC-R · ETH | Gimbal · CAN · Đã ngắt',{headers:{'Tauri-Response':'ok'}})
       return Response.json(request.gimbal?'Pan 12.3° · Tilt -2.3°':'Tracking 1',{headers:{'Tauri-Response':'ok'}})
@@ -1099,6 +1108,37 @@ test('Bound IP panels isolate tracking, APC-R telemetry, preset confirmation and
   assert.equal(first[0].nic.index,7)
   assert.equal(first[0].device,3)
   assert.ok(first.length>=2 && first.slice(1).every(r=>r.op==='status'&&r.session===first[0].session))
+  const pan=button(motion,'Pan +')
+  assert.ok(await pan.isDisabled())
+  await arm(motion).check()
+  await pan.hover()
+  await page.mouse.down()
+  await page.waitForFunction(()=>window.controls.filter(r=>r.op==='velocity').length>=2)
+  await page.mouse.up()
+  await page.waitForFunction(()=>window.halts.length===1)
+  const sentDrive=(await sessions()).find(r=>r.op==='velocity')
+  assert.deepEqual(sentDrive.drive.axes,[405,0,0,0])
+  assert.equal(sentDrive.session,first[0].session)
+  assert.deepEqual(await page.evaluate(()=>window.halts[0]),{token:first[0].session,press:1,force:true})
+  await button(motion,'Đổi ActiveTrack').click()
+  assert.ok(!(await sessions()).some(r=>r.op==='track'))
+  await button(motion,'Xác nhận · Đổi ActiveTrack').click()
+  await motion.getByText('Đã nhận lệnh track').waitFor()
+  await button(motion,'Zoom −').focus()
+  await page.keyboard.down('Space')
+  await page.waitForFunction(()=>window.controls.some(r=>r.drive?.axes[3]===-16))
+  await page.evaluate(()=>{window.canLost=true})
+  await motion.getByText('CAN đã ngắt').waitFor()
+  await page.keyboard.up('Space')
+  assert.ok(await pan.isDisabled())
+  assert.equal(await arm(motion).isChecked(),false)
+  await page.waitForFunction(()=>window.halts.some(h=>h.press===2))
+  await page.evaluate(()=>{window.canLost=false})
+  await motion.getByText(/V2 #42/).waitFor()
+  assert.ok(await pan.isDisabled())
+  await arm(motion).check()
+  await button(motion,'Dừng APC-R').click()
+  await page.waitForFunction(()=>window.halts.length>=3)
   await page.evaluate(()=>{window.loseV2=true})
   await motion.getByText(/Mất telemetry V2/).waitFor()
   assert.equal(await motion.locator('output').count(),0)

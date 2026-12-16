@@ -1,4 +1,5 @@
-//! Direct APC-R telemetry. The V2 link uses wire revision 1 in Middle Control 4.2.0.
+//! Direct APC-R telemetry and motion. The V2 link uses wire revision 1 in Middle Control 4.2.0.
+pub mod motion;
 use super::*;
 use std::{io::ErrorKind, net::UdpSocket, sync::Mutex, time::Instant};
 use uuid::Uuid;
@@ -147,6 +148,7 @@ struct Stream {
     last_poll: Instant,
     last_valid: Instant,
     sample: Option<Sample>,
+    motion: motion::Motion,
 }
 
 impl Stream {
@@ -161,10 +163,14 @@ impl Stream {
             last_poll: now,
             last_valid: now,
             sample: None,
+            motion: Default::default(),
         })
     }
 
     fn poll(&mut self, now: Instant) -> ReadResult<String> {
+        if now.duration_since(self.last_poll) >= motion::FRESH && self.motion.last.is_some() {
+            self.release(self.motion.press)?;
+        }
         if now.duration_since(self.last_poll) >= IDLE {
             return Err(EXPIRED);
         }
@@ -197,8 +203,16 @@ impl Stream {
             {
                 continue;
             }
+            if self.motion.last.is_some()
+                && (value.flags & 1 == 0 || value.system.is_some_and(|n| n & 1 != 0))
+            {
+                self.release(self.motion.press)?;
+            }
             self.sample = Some(value);
             self.last_valid = now;
+        }
+        if self.motion.last.is_some() && !self.permitted(now, "velocity") {
+            self.release(self.motion.press)?;
         }
         let age = now.duration_since(self.last_valid);
         if age >= Duration::from_millis(1500) {
@@ -217,6 +231,10 @@ impl Stream {
 // Only one receiver owns UDP 11582. A delayed stop cannot close a replacement stream.
 static LIVE: Mutex<Option<Stream>> = Mutex::new(None);
 
+pub fn shutdown() {
+    *LIVE.lock().unwrap() = None;
+}
+
 #[tauri::command]
 pub fn stop_apcr_v2(token: String) {
     if let Ok(id) = Uuid::parse_str(&token) {
@@ -227,7 +245,11 @@ pub fn stop_apcr_v2(token: String) {
     }
 }
 
-pub(super) fn read(owner: Owner, start: bool) -> ReadResult<String> {
+pub(super) fn read(
+    owner: Owner,
+    start: bool,
+    drive: Option<motion::Drive>,
+) -> ReadResult<serde_json::Value> {
     let mut live = LIVE.lock().unwrap();
     let now = Instant::now();
     if start {
@@ -239,11 +261,12 @@ pub(super) fn read(owner: Owner, start: bool) -> ReadResult<String> {
         // Release the socket even when a WebView disappears without sending stop.
         tauri::async_runtime::spawn(async move {
             loop {
-                tokio::time::sleep(IDLE).await;
+                tokio::time::sleep(motion::TICK).await;
                 let mut live = LIVE.lock().unwrap();
-                let Some(s) = live.as_ref().filter(|s| s.owner.id == id) else {
+                let Some(s) = live.as_mut().filter(|s| s.owner.id == id) else {
                     break;
                 };
+                s.watchdog(Instant::now());
                 if s.last_poll.elapsed() >= IDLE {
                     *live = None;
                     break;
@@ -253,7 +276,20 @@ pub(super) fn read(owner: Owner, start: bool) -> ReadResult<String> {
     } else if live.as_ref().is_none_or(|s| s.owner != owner) {
         return Err(EXPIRED);
     }
-    let result = live.as_mut().ok_or(EXPIRED)?.poll(now);
+    let s = live.as_mut().ok_or(EXPIRED)?;
+    let result = s.poll(now).and_then(|text| {
+        if let Some(d) = drive {
+            s.drive(d, now)?;
+        }
+        Ok(serde_json::json!({
+            "text":text,
+            "ready":s.permitted(now,"velocity"),
+            "wake":s.permitted(now,"wake"),
+            "ble":s.permitted(now,"ble_rescan"),
+            "stopping":s.motion.zeros>0,
+            "released":s.motion.released
+        }))
+    });
     if result.is_err() {
         *live = None
     }
@@ -267,10 +303,10 @@ mod tests {
     const BASIC: [u8; 16] = [
         0xac, 0x71, 1, 2, 255, 255, 3, 0, 123, 0, 211, 255, 10, 0, 0x29, 0x72,
     ];
-    const NO_CAN: [u8; 16] = [
+    pub(super) const NO_CAN: [u8; 16] = [
         0xac, 0x71, 1, 2, 0, 0, 2, 0, 123, 0, 211, 255, 10, 0, 0x98, 0xb9,
     ];
-    const FULL: [u8; 33] = [
+    pub(super) const FULL: [u8; 33] = [
         0xac, 0x71, 1, 2, 1, 0, 3, 0, 123, 0, 211, 255, 10, 0, 0, 16, 69, 3, 28, 0, 128, 90, 251,
         0, 1, 80, 40, 120, 120, 20, 20, 0x40, 0x61,
     ];
@@ -325,7 +361,7 @@ mod tests {
         assert!(!sample.display().contains("Pan 12.3"));
     }
 
-    fn owner(target: SocketAddrV4) -> Owner {
+    pub(super) fn owner(target: SocketAddrV4) -> Owner {
         Owner {
             id: Uuid::new_v4(),
             device: 3,
@@ -391,7 +427,7 @@ mod tests {
         let mut wrong = owner(addr);
         wrong.id = id;
         wrong.cam = 2;
-        assert_eq!(read(wrong, false), Err(EXPIRED));
+        assert_eq!(read(wrong, false, None), Err(EXPIRED));
         assert!(LIVE.lock().unwrap().is_some());
         stop_apcr_v2(id.to_string());
         assert!(LIVE.lock().unwrap().is_none());
