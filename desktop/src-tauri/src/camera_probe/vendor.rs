@@ -118,7 +118,7 @@ pub async fn vendor_probe(
             p2::read(ip, addr(49152), &user, &password).await?
         }
         ("sony", Probe::Sony { login }) => {
-            sony::operate(ip, target, expected.as_deref(), login, None, check).await?
+            sony::operate(ip, target, expected.as_deref(), login, None, None, check).await?
         }
         (
             "obsbot" | "aida" | "telycam",
@@ -140,6 +140,10 @@ pub async fn vendor_probe(
                     r.serial = Some(info.serial)
                 }
                 Err(e) => r.values.push(("ONVIF", e)),
+            }
+            if kind == "aida" {
+                check()?;
+                aida::read(ip, addr(80), &mut r).await?;
             }
             profile(&kind, &mut r)?;
             r

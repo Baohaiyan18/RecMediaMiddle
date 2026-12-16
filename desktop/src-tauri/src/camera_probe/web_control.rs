@@ -10,7 +10,7 @@ fn json_body(req: reqwest::RequestBuilder, v: &Value) -> reqwest::RequestBuilder
         .body(v.to_string())
 }
 
-async fn fcgi(
+pub(super) async fn fcgi(
     c: &Client,
     addr: SocketAddrV4,
     method: &str,
@@ -32,7 +32,7 @@ async fn fcgi(
     };
     let reply = fetch(request).await?;
     if reply["status"] != true {
-        return Err("Telycam từ chối lệnh. Kiểm tra tài khoản và quyền điều khiển.");
+        return Err("Camera từ chối lệnh. Kiểm tra tài khoản và quyền điều khiển.");
     }
     Ok(reply)
 }
@@ -48,7 +48,7 @@ const AI: [(&str, &str); 9] = [
     ("tiltLock", "Khóa tilt"),
     ("PTLimit", "Giới hạn PT"),
 ];
-fn number(v: &Value) -> Option<i64> {
+pub(super) fn number(v: &Value) -> Option<i64> {
     v.as_i64()
         .or_else(|| v.as_bool().map(i64::from))
         .or_else(|| v.as_str()?.parse().ok())

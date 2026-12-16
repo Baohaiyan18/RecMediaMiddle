@@ -4,7 +4,10 @@ use std::{
     ffi::{c_char, CStr, CString},
     path::PathBuf,
     process::Stdio,
-    sync::{mpsc, OnceLock},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc, OnceLock,
+    },
 };
 use tokio::io::AsyncWriteExt;
 
@@ -85,7 +88,7 @@ pub struct Login {
 struct Session {
     target: Ipv4Addr,
     login: Login,
-    action: Option<(String, i32)>,
+    panel: bool,
 }
 
 pub(super) async fn operate(
@@ -94,8 +97,23 @@ pub(super) async fn operate(
     expected: Option<&str>,
     login: Option<Login>,
     action: Option<(&str, i32)>,
+    owner: Option<Owner>,
     check: impl Fn() -> Result<(), String>,
 ) -> Result<Report, String> {
+    // A close request can arrive while HTTP or the SDK is still connecting.
+    let pending = owner
+        .as_ref()
+        .map(|key| Pending::claim(key.token))
+        .transpose()?;
+    let check = || {
+        if pending
+            .as_ref()
+            .is_some_and(|p| *CONNECTING.lock().unwrap() != Some(p.0))
+        {
+            return Err("Phiên Sony đã đóng.".into());
+        }
+        check()
+    };
     let client = http_client(local)?;
     let mut error = OFFLINE;
     for port in [64321, 18080] {
@@ -117,13 +135,6 @@ pub(super) async fn operate(
             if login.mac != id || r.model.as_ref() != Some(&login.model) {
                 return Err("MAC hoặc model Sony đã đổi. Đọc lại camera.".into());
             }
-            if login.user.is_empty() != login.password.is_empty()
-                || (ssh && login.user.is_empty())
-                || login.user.len() > 128
-                || login.password.len() > 256
-            {
-                return Err("Nhập đủ tài khoản và mật khẩu SSH Sony.".into());
-            }
             check()?;
             if let Some((op, v)) = action {
                 setting(&login.model, &login.mac, op, v).ok_or(super::control::UNSUPPORTED)?;
@@ -132,8 +143,11 @@ pub(super) async fn operate(
                 Session {
                     target,
                     login,
-                    action: action.map(|(k, v)| (k.to_owned(), v)),
+                    panel: action.is_some(),
                 },
+                action,
+                owner,
+                ssh,
                 check,
             )
             .await?;
@@ -153,66 +167,180 @@ fn install() -> ReadResult<PathBuf> {
     Ok(base)
 }
 
-// Keep native SDK callbacks and shutdown isolated from the desktop. No secrets in argv or logs.
-async fn run(session: Session, check: impl Fn() -> Result<(), String>) -> ReadResult<&'static str> {
-    let mut cmd = tokio::process::Command::new(std::env::current_exe().map_err(|_| FAILED)?);
-    #[cfg(windows)]
-    cmd.creation_flags(0x08000000);
-    let mut child = cmd
-        .current_dir(install()?)
-        .arg("--sony-probe")
-        .kill_on_drop(true)
-        .stdin(Stdio::piped())
-        .stdout(if session.action.is_some() {
-            Stdio::piped()
-        } else {
-            Stdio::null()
-        })
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|_| FAILED)?;
-    let input = serde_json::to_vec(&session).map_err(|_| INVALID)?;
-    let mut pipe = child.stdin.take().ok_or(FAILED)?;
-    pipe.write_all(&input).await.map_err(|_| FAILED)?;
-    pipe.write_all(b"\n").await.map_err(|_| FAILED)?;
-    if session.action.is_some() {
-        use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
-        let mut output = BufReader::new(child.stdout.as_mut().ok_or(FAILED)?.take(65536));
-        let ready = async {
-            let mut line = String::new();
-            while output.read_line(&mut line).await.is_ok_and(|n| n > 0) {
-                if line.trim() == "MC_PANEL_READY" {
-                    return true;
-                }
-                line.clear()
-            }
-            false
-        };
-        if tokio::time::timeout(Duration::from_secs(44), ready)
-            .await
-            .map_err(|_| TIMEOUT)?
-        {
-            check().map_err(|_| "CAM đã đổi. Không gửi lệnh Sony.")?;
-            pipe.write_all(b"Y").await.map_err(|_| FAILED)?;
+// A panel owns its worker. Credentials are only written to the child on connection.
+#[derive(PartialEq, Eq)]
+pub(super) struct Owner {
+    pub token: uuid::Uuid,
+    pub device: u64,
+    pub version: u64,
+    pub cam: u8,
+    pub index: u32,
+    pub local: Ipv4Addr,
+    pub target: Ipv4Addr,
+    pub mac: String,
+    pub model: String,
+}
+
+struct Worker {
+    child: tokio::process::Child,
+    output: tokio::io::BufReader<tokio::process::ChildStdout>,
+}
+static LIVE: tokio::sync::Mutex<Option<(Owner, Worker)>> = tokio::sync::Mutex::const_new(None);
+
+static CONNECTING: std::sync::Mutex<Option<uuid::Uuid>> = std::sync::Mutex::new(None);
+struct Pending(uuid::Uuid);
+impl Pending {
+    fn claim(id: uuid::Uuid) -> ReadResult<Self> {
+        let mut current = CONNECTING.lock().unwrap();
+        if current.is_some() {
+            return Err("Sony SDK đang bận.");
+        }
+        *current = Some(id);
+        Ok(Self(id))
+    }
+    fn cancel(id: uuid::Uuid) {
+        let mut current = CONNECTING.lock().unwrap();
+        if *current == Some(id) {
+            *current = None
         }
     }
-    drop(pipe);
-    let status = tokio::time::timeout(Duration::from_secs(48), child.wait())
-        .await
-        .map_err(|_| TIMEOUT)?
-        .map_err(|_| FAILED)?;
-    match status.code() {
-        Some(6) => Ok(super::control::SENT),
-        Some(0) if session.action.is_some() => Err(super::control::UNCERTAIN),
-        Some(0) => Ok("Đã nhận thông số và đóng phiên"),
-        Some(2) => Err(MISSING),
-        Some(3) => Err("Sony từ chối kết nối. Kiểm tra ghép cặp hoặc xác thực SSH."),
-        Some(4) => Err(TIMEOUT),
-        Some(5) => Ok("Đã kết nối và đóng phiên, chưa nhận thông số"),
-        _ => Err(FAILED),
+}
+impl Drop for Pending {
+    fn drop(&mut self) {
+        Self::cancel(self.0)
     }
 }
 
+#[tauri::command]
+pub async fn close_sony(token: String) {
+    let Ok(id) = uuid::Uuid::parse_str(&token) else {
+        return;
+    };
+    Pending::cancel(id);
+    let mut live = LIVE.lock().await;
+    if live.as_ref().is_some_and(|(key, _)| key.token == id) {
+        if let Some((_, worker)) = live.take() {
+            let _ = worker.close().await;
+        }
+    }
+}
+
+impl Worker {
+    async fn start(session: &Session) -> ReadResult<Self> {
+        let mut cmd = tokio::process::Command::new(std::env::current_exe().map_err(|_| FAILED)?);
+        #[cfg(windows)]
+        cmd.creation_flags(0x08000000);
+        let mut child = cmd
+            .current_dir(install()?)
+            .arg("--sony-probe")
+            .kill_on_drop(true)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|_| FAILED)?;
+        write_line(&mut child, session).await?;
+        let output = tokio::io::BufReader::new(child.stdout.take().ok_or(FAILED)?);
+        Ok(Self { child, output })
+    }
+    async fn wait_marker(&mut self, marker: &str, seconds: u64) -> ReadResult<()> {
+        use tokio::io::{AsyncBufReadExt, AsyncReadExt};
+        tokio::time::timeout(Duration::from_secs(seconds), async {
+            let mut output = (&mut self.output).take(65536);
+            let mut line = Vec::new();
+            while output
+                .read_until(b'\n', &mut line)
+                .await
+                .map_err(|_| FAILED)?
+                > 0
+            {
+                if line.trim_ascii() == marker.as_bytes() {
+                    return Ok(());
+                }
+                line.clear();
+            }
+            Err(FAILED)
+        })
+        .await
+        .map_err(|_| TIMEOUT)?
+    }
+    async fn close(mut self) -> ReadResult<&'static str> {
+        drop(self.child.stdin.take());
+        let status = tokio::time::timeout(Duration::from_secs(5), self.child.wait())
+            .await
+            .map_err(|_| TIMEOUT)?
+            .map_err(|_| FAILED)?;
+        match status.code() {
+            Some(0) => Ok("Đã nhận thông số và đóng phiên"),
+            Some(2) => Err(MISSING),
+            Some(3) => Err("Sony từ chối kết nối. Kiểm tra ghép cặp hoặc xác thực SSH."),
+            Some(4) => Err(TIMEOUT),
+            Some(5) => Ok("Đã kết nối và đóng phiên, chưa nhận thông số"),
+            _ => Err(FAILED),
+        }
+    }
+}
+async fn write_line(
+    child: &mut tokio::process::Child,
+    value: &impl serde::Serialize,
+) -> ReadResult<()> {
+    let mut input = serde_json::to_vec(value).map_err(|_| INVALID)?;
+    input.push(b'\n');
+    child
+        .stdin
+        .as_mut()
+        .ok_or(FAILED)?
+        .write_all(&input)
+        .await
+        .map_err(|_| FAILED)
+}
+
+async fn run(
+    session: Session,
+    action: Option<(&str, i32)>,
+    owner: Option<Owner>,
+    ssh: bool,
+    check: impl Fn() -> Result<(), String>,
+) -> ReadResult<&'static str> {
+    let mut live = LIVE.try_lock().map_err(|_| "Sony SDK đang bận.")?;
+    let mut worker = if let Some((key, _)) = live.as_ref() {
+        if Some(key) != owner.as_ref() {
+            return Err("Đóng phiên Sony đang mở trước khi đổi thiết bị hoặc panel.");
+        }
+        live.take().unwrap().1
+    } else {
+        let login = &session.login;
+        if login.user.is_empty() != login.password.is_empty()
+            || (ssh && login.user.is_empty())
+            || login.user.len() > 128
+            || login.password.len() > 256
+        {
+            return Err("Nhập đủ tài khoản và mật khẩu SSH Sony.");
+        }
+        let mut worker = Worker::start(&session).await?;
+        if let Err(err) = worker.wait_marker("MC_PANEL_READY", 46).await {
+            return Err(worker.close().await.err().unwrap_or(err));
+        }
+        worker
+    };
+    if let Some(action) = action {
+        check().map_err(|_| "CAM hoặc card mạng đã đổi. Không gửi lệnh Sony.")?;
+        write_line(&mut worker.child, &action).await?;
+        worker
+            .wait_marker("MC_PANEL_SENT", 5)
+            .await
+            .map_err(|_| super::control::UNCERTAIN)?;
+        if let Some(key) = owner {
+            *live = Some((key, worker));
+        } else {
+            worker.close().await?;
+        }
+        Ok(super::control::SENT)
+    } else {
+        worker.close().await
+    }
+}
+static DISCONNECTED: AtomicBool = AtomicBool::new(false);
 static EVENTS: OnceLock<(String, mpsc::SyncSender<u8>)> = OnceLock::new();
 fn event(v: &Value, id: &str) -> Option<u8> {
     if v["type"] == "get_all_cameras" {
@@ -227,7 +355,7 @@ fn event(v: &Value, id: &str) -> Option<u8> {
     }
     match v["type"].as_str()? {
         "connect_result" if v["success"] == true => Some(5),
-        "sdk_error" | "connect_result" => Some(3),
+        "sdk_error" | "disconnect_result" | "connect_result" => Some(3),
         "parameters" => Some(0),
         _ => None,
     }
@@ -242,6 +370,9 @@ extern "C" fn receive(ptr: *const c_char) {
     if bytes.len() <= 1024 * 1024 {
         if let Ok(v) = serde_json::from_slice(bytes) {
             if let Some(code) = event(&v, id) {
+                if code == 3 {
+                    DISCONNECTED.store(true, Ordering::Release);
+                }
                 let _ = tx.try_send(code);
             }
         }
@@ -283,6 +414,35 @@ fn setting(model: &str, id: &str, op: &str, v: i32) -> Option<Value> {
         _ => return None,
     }
     Some(cmd)
+}
+
+fn panel_loop(
+    input: impl std::io::BufRead,
+    model: &str,
+    mac: &str,
+    disconnected: impl Fn() -> bool,
+    mut send: impl FnMut(Value),
+) -> u8 {
+    use std::io::Write;
+    for line in input.lines() {
+        let Ok(line) = line else { return 1 };
+        let Ok((op, v)) = serde_json::from_str::<(String, i32)>(&line) else {
+            return 1;
+        };
+        let Some(cmd) = setting(model, mac, &op, v) else {
+            return 1;
+        };
+        if disconnected() {
+            return 3;
+        }
+        send(cmd);
+        if disconnected() {
+            return 3;
+        }
+        println!("\nMC_PANEL_SENT");
+        let _ = std::io::stdout().flush();
+    }
+    0
 }
 
 pub fn worker() -> i32 {
@@ -396,26 +556,24 @@ fn native(session: Option<Session>) -> Option<i32> {
             send(json!({"command":"get_all_cameras"}));
             result = rx.recv_timeout(Duration::from_secs(3)).unwrap_or(5);
         }
-        if let Some((op, v)) = session.action {
-            if result == 0 {
-                use std::io::{Read, Write};
-                println!("\nMC_PANEL_READY");
-                let _ = std::io::stdout().flush();
-                let mut permit = [0];
-                if std::io::stdin().read_exact(&mut permit).is_ok() && permit == *b"Y" {
-                    if let Some(cmd) = setting(&model, &mac, &op, v) {
+        use std::io::Write;
+        if result == 0 || (result == 5 && !session.panel) {
+            println!("\nMC_PANEL_READY");
+            let _ = std::io::stdout().flush();
+            if session.panel {
+                result = panel_loop(
+                    std::io::stdin().lock(),
+                    &model,
+                    &mac,
+                    || DISCONNECTED.load(Ordering::Acquire),
+                    |cmd| {
                         send(cmd);
                         std::thread::sleep(Duration::from_millis(500));
-                        result = if rx.try_iter().any(|code| code == 3) {
-                            3
-                        } else {
-                            6
-                        };
-                    }
-                }
-            } else if result == 5 {
-                result = 4
+                    },
+                );
             }
+        } else if result == 5 {
+            result = 4;
         }
         send(json!({"command":"disconnect","camera_id":mac}));
         release();
@@ -426,6 +584,60 @@ fn native(session: Option<Session>) -> Option<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn closing_an_old_panel_cannot_cancel_a_new_connection() {
+        let first = uuid::Uuid::new_v4();
+        let next = uuid::Uuid::new_v4();
+        let old = Pending::claim(first).unwrap();
+        assert!(Pending::claim(next).is_err());
+        Pending::cancel(first);
+        let current = Pending::claim(next).unwrap();
+        drop(old);
+        assert_eq!(*CONNECTING.lock().unwrap(), Some(next));
+        drop(current);
+        assert!(CONNECTING.lock().unwrap().is_none());
+    }
+    #[test]
+    fn worker_accepts_multiple_actions_until_eof_or_disconnect() {
+        let input = b"[\"iris\",28]\n[\"af\",1]\n";
+        let mut sent = Vec::new();
+        assert_eq!(
+            panel_loop(
+                &input[..],
+                "ILME-FX3",
+                "cam",
+                || false,
+                |cmd| sent.push(cmd)
+            ),
+            0
+        );
+        assert_eq!(sent.len(), 2);
+        assert_eq!(sent[0]["value"], 280);
+        assert_eq!(sent[1]["camera_id"], "cam");
+        let lost = std::cell::Cell::new(false);
+        assert_eq!(
+            panel_loop(
+                &input[..],
+                "ILME-FX3",
+                "cam",
+                || lost.get(),
+                |_| {
+                    assert!(!lost.replace(true));
+                }
+            ),
+            3
+        );
+        assert_eq!(
+            panel_loop(
+                &b"[\"record\",1]\n"[..],
+                "ILME-FX3",
+                "cam",
+                || false,
+                |_| panic!()
+            ),
+            1
+        );
+    }
     #[test]
     fn sony_xml_identity_and_ssh() {
         let dd = "<root><device><UDN>uuid:sony-abc-0123456789ab</UDN></device></root>";
@@ -468,7 +680,7 @@ mod tests {
             ("connect_result", true, Some(5)),
             ("connect_result", false, Some(3)),
             ("parameters", true, Some(0)),
-            ("disconnect_result", true, None),
+            ("disconnect_result", true, Some(3)),
         ] {
             let v = json!({"type":kind,"success":ok,"camera_id":id});
             assert_eq!(event(&v, id), expected);

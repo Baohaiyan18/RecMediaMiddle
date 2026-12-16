@@ -328,7 +328,7 @@ function CameraProbe({id,device,version,nic,busy,setBusy}) {
         </select>
       </label>}
       {summary && <span>Đọc model, firmware và serial qua ONVIF HTTP 80, sau đó gửi 6 truy vấn VISCA. Có thể mất 12 giây. Mã ROM do VISCA trả về.</span>}
-      {visca && inquiry==='profile' && <span>ONVIF và 8 truy vấn VISCA. Giá trị ≈ là ước tính theo bảng {profile}. Đối chiếu mã gốc trên máy.</span>}
+      {visca && inquiry==='profile' && <span>ONVIF và 8 truy vấn VISCA. {device.kind==='aida' && 'Đọc thêm bảng iris, gain và shutter qua HTTP 80. '}Giá trị ≈ là ước tính theo bảng {profile}. Đối chiếu mã gốc trên máy.</span>}
       {(p2 || (sony && report)) && <>
         <span>{p2?'Dùng tài khoản P2 của máy CX trên mạng tin cậy.':'Kiểm tra MAC và model bên dưới. Để trống nếu ghép cặp không dùng SSH. SDK dùng tuyến mạng của Windows.'} Ứng dụng không lưu mật khẩu.</span>
         <label>Tài khoản {p2?'P2':'Sony'}<input value={user} autoComplete="off" maxLength={128} onChange={e=>setUser(e.target.value)}/></label>

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 
 const routes = {
+  apcr_status: 'APC-R · LAN và CAN trực tiếp',
   tracking: 'Tracking Telycam · HTTP', rest: 'Tail 2 · HTTP',
   52381: 'VISCA · UDP 52381', 1259: 'VISCA · UDP 1259',
   p2: 'CX · P2 TCP', sdk: 'Sony SDK',
@@ -14,7 +15,9 @@ function paths(kind, scope) {
   if (['obsbot','aida','telycam'].includes(kind) && scope!=='record') direct.push('52381','1259')
   if (kind==='sony' && scope!=='presets') direct.push('sdk')
   if (kind==='panasonic-aw-cx' && ['camera','record'].includes(scope)) direct.push('p2')
-  return [...direct,'companion','external']
+  const options=[...direct,'companion','external']
+  if(kind==='apcr' && scope==='motion') options.push('apcr_status')
+  return options
 }
 const identity = i => i.index+'@'+i.ip+'/'+i.prefix
 export default function IpControls({studio,camera,scope}) {
@@ -80,9 +83,21 @@ function Actions({route,nic,scope,relay,target,kind}) {
   const [slot,pick]=useState(1)
   const [confirm,ask]=useState(false)
   const [speed,change]=useState(128)
+  const [position,setPosition]=useState(251)
+  const [session,setSession]=useState(null)
+  const [connected,markConnected]=useState(false)
+  const owner=useRef(null)
+  useEffect(()=>{
+    owner.current=session
+    return ()=>{
+      owner.current=null
+      if(session) invoke('close_sony',{token:session}).catch(()=>{})
+    }
+  },[session])
   const pending=useRef(false)
   const ready=relay||!!nic
   const locked=!ready||!armed||busy
+  const monitor=route==='apcr_status'
   const tracking=route==='tracking'
   const rest=route==='rest'
   const sdk=route==='sdk'
@@ -100,16 +115,25 @@ function Actions({route,nic,scope,relay,target,kind}) {
       if (sdk) {
         const {index,ip,prefix}=nic
         const info=await invoke('vendor_probe',{device:target.device,version:target.version,index,ip,prefix,probe:{driver:'sony',login:null}})
+        if(session!==owner.current) return
+        request.session=session
         request.model=info.model
         request.mac=info.values.find(([k])=>k==='MAC')?.[1]
         if (!request.mac) throw Error('Thiếu MAC Sony')
       }
-      report(await invoke('panel_command',{request}))
+      try {
+        report(await invoke('panel_command',{request}))
+        if(session) markConnected(true)
+      } finally {
+        if(session && session!==owner.current) await invoke('close_sony',{token:session})
+      }
     } catch(e) {
       report('')
       fail(String(e))
       watch(false)
       arm(false)
+      setSession(null)
+      markConnected(false)
     } finally {
       pending.current=false
       setBusy(false)
@@ -117,21 +141,32 @@ function Actions({route,nic,scope,relay,target,kind}) {
   }
   useEffect(()=>{
     if (!live || busy) return
-    const timer=setTimeout(()=>send('status'),400)
+    const timer=setTimeout(()=>send('status'),monitor?2000:400)
     return ()=>clearTimeout(timer)
-  },[live,busy])
+  },[live,busy,monitor])
+  if(monitor) return <>
+    <div>
+      <button disabled={!ready||busy||live} onClick={()=>send('status')}>Đọc LAN và CAN</button>
+      <label><input type="checkbox" checked={live} disabled={!ready} onChange={e=>watch(e.target.checked)}/>Theo dõi LAN và CAN</label>
+    </div>
+    {busy&&<small role="status">Đang đọc APC-R…</small>}
+    {error&&<p role="alert">{error}</p>}
+    {result&&<output>{result}</output>}
+  </>
   const button=(op,label,v=0)=><button key={op+v} disabled={locked} onClick={()=>send(op,v)}>{label}</button>
   const toggle=(op,label)=><div key={op}><span>{label}</span>{button(op,'Bật',1)}{button(op,'Tắt')}</div>
   const range=(op,label,min,max,initial=min)=><Setting key={op} {...{op,label,min,max,initial,send,locked}}/>
   const auto=[['af','AF'],['auto_iris','Auto iris'],['auto_gain','Auto gain'],['auto_shutter','Auto shutter'],['auto_wb','Auto WB']]
   return <>
     {(tracking||sdk||route==='p2') && <div>
-      <label>Tài khoản<input value={user} onChange={e=>setUser(e.target.value)} autoComplete="off"/></label>
-      <label>Mật khẩu<input type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="off"/></label>
-      <small>{tracking?'HTTP không mã hóa · chỉ dùng trong LAN tin cậy. ':''}Mật khẩu dùng một lần.</small>
+      {sdk&&<label><input type="checkbox" checked={!!session} disabled={!ready||busy}
+        onChange={e=>{setSession(e.target.checked?crypto.randomUUID():null);markConnected(false);report('')}}/>Giữ phiên Sony sau lệnh</label>}
+      <label>Tài khoản<input disabled={connected||busy} value={user} onChange={e=>setUser(e.target.value)} autoComplete="off"/></label>
+      <label>Mật khẩu<input disabled={connected||busy} type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="off"/></label>
+      <small>{tracking?'HTTP không mã hóa · chỉ dùng trong LAN tin cậy. ':''}{session?'Bỏ chọn để đóng phiên trước khi chuyển panel.':'Mật khẩu dùng một lần.'}</small>
     </div>}
     <div>
-      <label><input type="checkbox" checked={armed} disabled={!ready||busy} onChange={e=>{arm(e.target.checked);ask(false)}}/>
+      <label><input type="checkbox" checked={armed} disabled={!ready||busy} onChange={e=>{arm(e.target.checked);ask(false);if(!e.target.checked){setSession(null);markConnected(false)}}}/>
         Đã đối chiếu {relay?'CAM '+target.cam+' trong Middle Control':'IP và thiết bị'}</label>
       {(relay||tracking)&&<button disabled={busy||!ready} onClick={()=>send('status')}>Đọc trạng thái</button>}
       {relay&&scope==='motion'&&<label><input type="checkbox" checked={live} onChange={e=>watch(e.target.checked)}/>Theo dõi telemetry</label>}
@@ -180,7 +215,18 @@ function Actions({route,nic,scope,relay,target,kind}) {
     :route==='p2'?<div>{toggle('af','AF')}{toggle('auto_iris','Auto iris')}{toggle('shutter_on','Shutter')}</div>
     :rest?<div>{toggle('af','AF')}{toggle('only_me','Only Me')}{range('focus','Focus %',0,100)}
       <div>{['Tắt stream','NDI','RTSP','SRT'].map((s,i)=>button('stream',s,i))}</div></div>
-    :<div>{toggle('af','AF')}{toggle('backlight','Bù ngược sáng')}
+    :<div>{tely&&<div>
+        {button('switch_target','Mục tiêu bên trái')}{button('switch_target','Mục tiêu bên phải',1)}
+        <label>Vị trí tracking<select value={position} onChange={e=>{setPosition(+e.target.value);ask(false)}}>
+          <option value="251">Giới hạn trên trái · 251</option>
+          <option value="253">Giới hạn dưới phải · 253</option>
+          <option value="255">Vị trí 1 · 255</option>
+          <option value="254">Vị trí 2 · 254 · thử nghiệm</option>
+        </select></label>
+        {confirm?<>{button('save_tracking','Xác nhận ghi đè '+position,position)}<button onClick={()=>ask(false)}>Hủy</button></>
+          :<button disabled={locked} onClick={()=>ask(true)}>Lưu vị trí tracking</button>}
+      </div>}
+      {toggle('af','AF')}{toggle('backlight','Bù ngược sáng')}
       {range('wb_mode','WB · mã',0,5)}{range('iris','Iris · mã',1,tely?13:12)}
       {range('gain','Gain · mã',0,kind==='obsbot'?7:15)}{range('shutter','Shutter · mã',tely?5:1,tely?21:17)}
       {range('focus','Focus',0,49152)}</div>)}

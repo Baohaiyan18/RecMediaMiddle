@@ -22,6 +22,7 @@ pub struct Panel {
     password: String,
     mac: Option<String>,
     model: Option<String>,
+    session: Option<String>,
 }
 #[derive(serde::Deserialize)]
 struct Nic {
@@ -113,6 +114,24 @@ pub async fn panel_command(
     }
     validate()?;
     let msg = match (kind.as_str(), p.route.as_str()) {
+        ("apcr", "apcr_status") if op == "status" => {
+            let report = apcr::read(local, addr(80), addr(2390), 11582).await?;
+            validate()?;
+            let mut fields = Vec::new();
+            if let Some(serial) = report.serial {
+                fields.push(format!("Serial {serial}"));
+            }
+            if let Some(version) = report.firmware {
+                fields.push(format!("Firmware {version}"));
+            }
+            fields.extend(
+                report
+                    .values
+                    .into_iter()
+                    .map(|(label, value)| format!("{label} · {value}")),
+            );
+            fields.join(" | ")
+        }
         ("panasonic-aw-cx", "p2") => {
             let info = p2::read(local, addr(49152), &p.user, &p.password).await?;
             if expected.is_some() && info.serial != expected {
@@ -145,12 +164,28 @@ pub async fn panel_command(
                 model: p.model.ok_or(INVALID)?,
                 mac: p.mac.ok_or(INVALID)?,
             };
+            let owner = if let Some(token) = p.session {
+                Some(sony::Owner {
+                    token: uuid::Uuid::parse_str(&token).map_err(|_| INVALID)?,
+                    device: p.device,
+                    version: p.version,
+                    cam: p.cam,
+                    index: nic.index,
+                    local,
+                    target,
+                    mac: login.mac.clone(),
+                    model: login.model.clone(),
+                })
+            } else {
+                None
+            };
             let r = sony::operate(
                 local,
                 target,
                 expected.as_deref(),
                 Some(login),
                 Some((op, v)),
+                owner,
                 validate,
             )
             .await?;
@@ -169,6 +204,12 @@ fn nibbles(v: i32) -> [u8; 4] {
 fn visca_packet(kind: &str, op: &str, v: i32) -> ReadResult<ViscaPacket> {
     let max = if kind == "telycam" { 13 } else { 12 };
     let code = match (op, v) {
+        ("switch_target", 0 | 1) if kind == "telycam" => {
+            return Ok((vec![129, 1, 4, 0xca, if v == 0 { 3 } else { 2 }, 255], None));
+        }
+        ("save_tracking", 251 | 253..=255) if kind == "telycam" => {
+            return Ok((vec![129, 1, 4, 0x3f, 1, 15, (v & 15) as u8, 255], None));
+        }
         ("step_pan" | "step_tilt", -64..=64) if v != 0 => {
             let (pan, tilt) = if op == "step_pan" { (v, 0) } else { (0, v) };
             let mut packet = vec![129, 1, 6, 3, 5, 5];
@@ -277,6 +318,27 @@ async fn visca(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn telycam_tracking_is_separate_from_normal_presets() {
+        for (v, direction) in [(0, 3), (1, 2)] {
+            assert_eq!(
+                visca_packet("telycam", "switch_target", v).unwrap().0,
+                [129, 1, 4, 0xca, direction, 255]
+            );
+        }
+        for v in [251, 253, 254, 255] {
+            assert_eq!(
+                visca_packet("telycam", "save_tracking", v).unwrap().0,
+                [129, 1, 4, 63, 1, 15, (v & 15) as u8, 255]
+            );
+            assert!(visca_packet("telycam", "save", v).is_err());
+            assert!(visca_packet("aida", "save_tracking", v).is_err());
+        }
+        for v in [0, 250, 252, 256] {
+            assert!(visca_packet("telycam", "save_tracking", v).is_err());
+        }
+        assert!(visca_packet("telycam", "switch_target", 2).is_err());
+    }
     #[test]
     fn visca_vendor_ranges_and_device_exclusion() {
         assert!(visca_packet("obsbot", "gain", 8).is_err());

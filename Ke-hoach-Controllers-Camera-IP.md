@@ -117,7 +117,10 @@ Lựa chọn thứ 14 do dự án bổ sung để thử giao thức. Chưa xác 
 - [x] **CX và OBSBOT.** Thêm các công tắc AF, auto iris, shutter và ghi hình P2. Tail 2 có focus, zoom, Only Me, stream, preset và ghi hình qua HTTP.
 - [x] **AIDA, OBSBOT và Telycam.** VISCA 52381 và 1259 hỗ trợ ghi mã phơi sáng, WB, lấy nét, zoom, bước pan/tilt và preset. Telycam có chín trường tracking qua web.fcgi với kiểm tra sau ghi.
 - [x] **Sony SDK.** Phiên ngắn theo lệnh, đối chiếu MAC và model, đợi thông số trước khi cho phép gửi. Hỗ trợ chế độ tự động, khẩu, về giữa FR7/BRC-AM7 và ghi FX6.
-- [ ] Bổ sung bảng động AIDA, đổi mục tiêu và lưu vị trí tracking Telycam, phiên Sony liên tục. Đối chiếu danh sách lệnh theo từng model và kiểm tra tương thích với ứng dụng gốc.
+- [x] **AIDA** · Đọc bảng iris, gain và shutter từ HTTP 80 khi chọn cấu hình VISCA. Chọn bảng shutter theo frame rate. Giữ mã gốc, phân biệt giá trị theo máy và ước tính.
+- [x] **Telycam** · Chọn VISCA ở panel Camera để chuyển mục tiêu trái/phải và xác nhận trước khi ghi vị trí 251, 253, 255 hoặc 254. Vị trí 254 còn thử nghiệm.
+- [x] **Sony SDK** · Có thể giữ một phiên theo panel sau lệnh đầu. Kiểm tra lại IP, CAM, card, MAC và model trước khi gửi. Đóng khi bỏ chọn hoặc đổi đích.
+- [ ] Đối chiếu danh sách lệnh theo từng model và kiểm tra tương thích với ứng dụng gốc trên thiết bị thật.
 - [ ] **F01.6 · Kiểm thử máy thật.** Ưu tiên Canon CR-N và Panasonic AW. Xác minh riêng từng model, phiên bản phần mềm, quyền truy cập và cổng.
 - [x] Lập [bảng kiểm thử theo model và firmware](./docs/F01-kiem-thu-camera.md) cho 13 nhóm camera, có biên bản F01.5 và tách riêng hai đường điều khiển Blackmagic qua IP trực tiếp và input ATEM.
 - [ ] Điền model, firmware và kết quả thực tế cho kết nối, đọc trạng thái, iris, WB, PTZ, preset, ghi hình và video kèm bằng chứng.
@@ -131,16 +134,24 @@ Lựa chọn thứ 14 do dự án bổ sung để thử giao thức. Chưa xác 
 - [x] Cho phép gán một APC-R và một camera vào cùng CAM, bỏ gán độc lập và khôi phục khi mở lại. Giữ luồng thiết lập USB thuộc F02.
 - [x] **F02.1 · Đọc APC-R theo IP.** Truy vấn riêng IP đã lưu bằng okAPCR qua UDP và đọc REST status/state. Đối chiếu serial nếu cả hai đường có dữ liệu. Chỉ xác nhận trạng thái liên kết gimbal khi có cờ CAN. Không đổi CAM theo giá trị thiết bị trả về.
 - [x] **F02.1 · Motion và Presets qua API Middle Control.** Đọc định kỳ pan, tilt, roll và zoom theo CAM, kiểm tra danh sách APC-R kết nối. Hỗ trợ bước 150 ms kèm Stop, đặt vị trí, về giữa, ActiveTrack và preset chung của CAM.
+- [x] **F02.1 · Motion** · Chọn APC-R trực tiếp để theo dõi LAN và CAN qua UDP 2390 và REST. Chỉ đọc, dừng theo dõi khi lỗi hoặc đổi đích.
 - [ ] Đăng ký và duy trì telemetry V2 trực tiếp. Hiện ứng dụng gốc xử lý phiên thiết bị. API TCP không xác nhận phiên bản V2. Chưa thử với APC-R thật.
 - [ ] Đọc trạng thái LAN và gimbal từ APC-R thật. Kiểm tra ngắt gimbal khi LAN vẫn kết nối.
 
 **Kết quả ngày 14/12/2026** · Windows x64, Middle Control 0.1.0 debug, Rust GNU. [Ảnh sau khi mở lại với Pro tắt](./docs/apcr-ip.png) cho thấy APC-R `192.168.10.85` trên CAM 3. Test xác nhận camera Canon `192.168.10.84` vẫn gán CAM 3 sau khi bỏ gán APC-R. Hai nhóm dùng chung kiểm tra IP trùng.
 
-Khi gán APC-R qua IP, ứng dụng dừng chuyển động gimbal mô phỏng và hiển thị riêng LAN và gimbal là **Chưa xác minh**. Bỏ gán sẽ khôi phục APC-R và gimbal mô phỏng. Từ 15/12, mở chi tiết và chọn card để đọc trạng thái theo yêu cầu. Chưa tự giám sát kết nối.
+Khi gán APC-R qua IP, ứng dụng dừng chuyển động gimbal mô phỏng và hiển thị riêng LAN và gimbal là **Chưa xác minh**. Bỏ gán sẽ khôi phục APC-R và gimbal mô phỏng. Từ 15/12, mở chi tiết và chọn card để đọc trạng thái theo yêu cầu. Từ 16/12 có thể bật theo dõi LAN và CAN trong Motion. Không tự bật khi khởi động.
 
 **Nghiệm thu** — Ngắt gimbal khi APC-R vẫn online phải khóa điều khiển chuyển động và giữ kết nối camera. Bỏ gán APC-R không xóa camera cùng CAM.
 
 ## 5. Kiểm thử và bàn giao
+
+### F01.6 và F02.1 · AIDA, Telycam, Sony và APC-R · 16/12/2026
+
+- [x] Rust 71/71. Đã thử bảng động AIDA qua HTTP loopback, mã VISCA tracking Telycam, nhiều lệnh trong một phiên Sony mô phỏng và hủy phiên khi đổi panel. Clippy còn ba cảnh báo cũ.
+- [x] Desktop 74/74 trên bản cuối, gồm hai bài panel có giả lập IPC. Đã sửa cách chọn ô vị trí tracking trong test và chạy lại toàn bộ. Cargo fmt và git diff --check đạt.
+- [x] Build React và NSIS Windows x64 debug thành công. Sony SDK khởi tạo và giải phóng tại máy với mã thoát 0, chưa kết nối thân máy.
+- [ ] Chờ kiểm thử thiết bị theo [biên bản F01](./docs/F01-kiem-thu-camera.md#panel-điều-khiển-sáu-nhóm). Ghi model, firmware, cổng, kết quả trên máy và sau khi khôi phục. Chưa có mẫu gói đăng ký và phản hồi APC-R V2 để xác minh định dạng nhị phân.
 
 ### F01.6 và F02.1 · Điều khiển sáu nhóm · 15/12/2026
 

@@ -1,3 +1,4 @@
+mod aida;
 mod apcr;
 mod bridge;
 pub mod control;
@@ -661,6 +662,20 @@ mod tests {
     };
     use tauri::async_runtime::block_on;
     use tokio::net::UdpSocket;
+
+    #[test]
+    fn aida_http_profile_reads_version_and_rate_before_scripts() {
+        http_fixture(vec![
+            ("/cgi-bin/web.fcgi?func=get%7B%22image%22%3A%7B%22frame_rate%22%3Atrue%7D%2C%22system%22%3A%7B%22app_version%22%3Atrue%2C%22device_name%22%3Atrue%2C%22serial_number%22%3Atrue%7D%7D",200,r#"{"status":true,"image":{"frame_rate":"50"},"system":{"app_version":"V3"}}"#),
+            ("/js/iris.js",404,""),
+            ("/js/common.js",200,"frameBite25:function(){return {5:'1/25'}}")
+        ],|local,addr|{
+            let mut r=Report{values:vec![("Shutter","0x05".into())],..Default::default()};
+            block_on(aida::read(local,addr,&mut r)).unwrap();
+            assert_eq!(r.values[0].1,"0x05 · 1/25 s");
+            assert!(r.values.contains(&("Phiên bản AIDA","V3".into())));
+        });
+    }
 
     fn request(kind: &str, replies: Vec<(&str, u16, &str)>) -> ReadResult<Report> {
         http_fixture(replies, |local, addr| block_on(read(local, addr, kind)))
