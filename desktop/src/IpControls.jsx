@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 
 const routes = {
+  apcr_v2: 'APC-R · Telemetry V2 trực tiếp',
   apcr_status: 'APC-R · LAN và CAN trực tiếp',
   tracking: 'Tracking Telycam · HTTP', rest: 'Tail 2 · HTTP',
   52381: 'VISCA · UDP 52381', 1259: 'VISCA · UDP 1259',
@@ -16,7 +17,7 @@ function paths(kind, scope) {
   if (kind==='sony' && scope!=='presets') direct.push('sdk')
   if (kind==='panasonic-aw-cx' && ['camera','record'].includes(scope)) direct.push('p2')
   const options=[...direct,'companion','external']
-  if(kind==='apcr' && scope==='motion') options.push('apcr_status')
+  if(kind==='apcr' && scope==='motion') options.push('apcr_status','apcr_v2')
   return options
 }
 const identity = i => i.index+'@'+i.ip+'/'+i.prefix
@@ -68,8 +69,51 @@ function Panel({device,scope,target}) {
     </div>
     {!relay && notice && <p role="alert">{notice}</p>}
     {relay && <small>Ứng dụng Middle Control trên máy này chọn thiết bị theo số CAM. Hãy đối chiếu cả camera và gimbal trước khi gửi.</small>}
-    <Actions key={route+(nic?identity(nic):'')} {...{route,nic,scope,relay,target,kind:device.kind}}/>
+    {route==='apcr_v2'
+      ? <Telemetry key={nic?identity(nic):''} nic={nic} target={target}/>
+      : <Actions key={route+(nic?identity(nic):'')} {...{route,nic,scope,relay,target,kind:device.kind}}/>}
   </div>
+}
+
+function Telemetry({nic,target}) {
+  const [live,watch]=useState(false)
+  const [sample,report]=useState('')
+  const [error,fail]=useState('')
+  const {device,cam,version}=target
+  useEffect(()=>{
+    if(!live||!nic) return
+    const session=crypto.randomUUID()
+    const request={device,cam,version,gimbal:true,nic,route:'apcr_v2',session,value:0}
+    let stopped=false, timer
+    const close=()=>invoke('stop_apcr_v2',{token:session}).catch(()=>{})
+    async function poll(op) {
+      try {
+        const data=await invoke('panel_command',{request:{...request,op}})
+        if(stopped) return
+        report(data)
+        timer=setTimeout(()=>poll('status'),100)
+      } catch(e) {
+        if(stopped) return
+        report('')
+        fail(String(e))
+        watch(false)
+      } finally {
+        if(stopped && op==='subscribe') close()
+      }
+    }
+    poll('subscribe')
+    return ()=>{stopped=true;clearTimeout(timer);close()}
+  },[live,nic,device,cam,version])
+  return <>
+    <div>
+      <label><input type="checkbox" disabled={!nic} checked={live} onChange={e=>{
+        report('');fail('');watch(e.target.checked)
+      }}/>Theo dõi telemetry V2</label>
+      <small>UDP 2390 · nhận tại 11582 · 30 Hz · chỉ đọc</small>
+    </div>
+    {error&&<p role="alert">{error}</p>}
+    {live&&<output aria-live="off">{sample||'Đang đăng ký…'}</output>}
+  </>
 }
 
 function Actions({route,nic,scope,relay,target,kind}) {

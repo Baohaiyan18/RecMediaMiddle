@@ -1020,10 +1020,19 @@ test('Bound IP panels isolate tracking, APC-R telemetry, preset confirmation and
   await page.evaluate(()=>{
     const original=window.fetch.bind(window)
     window.controls=[]
+    window.stoppedV2=[]
     window.fetch=async (url,init)=>{
+      if(String(url).endsWith('/stop_apcr_v2')){
+        window.stoppedV2.push(JSON.parse(init.body).token)
+        return Response.json(null,{headers:{'Tauri-Response':'ok'}})
+      }
       if(!String(url).endsWith('/panel_command'))return original(url,init)
       const {request}=JSON.parse(init.body)
       window.controls.push(request)
+      if(request.route==='apcr_v2'){
+        if(window.loseV2)return Response.json('Mất telemetry V2',{headers:{'Tauri-Response':'error'}})
+        return Response.json(request.op==='subscribe'?'Đang chờ telemetry V2…':'V2 #42 · CAN đã kết nối · Pan 12.3°',{headers:{'Tauri-Response':'ok'}})
+      }
       if(request.route==='apcr_status')return Response.json('LAN APC-R · ETH | Gimbal · CAN · Đã ngắt',{headers:{'Tauri-Response':'ok'}})
       return Response.json(request.gimbal?'Pan 12.3° · Tilt -2.3°':'Tracking 1',{headers:{'Tauri-Response':'ok'}})
     }
@@ -1078,9 +1087,32 @@ test('Bound IP panels isolate tracking, APC-R telemetry, preset confirmation and
   await motion.getByText(/Gimbal · CAN · Đã ngắt/).waitFor()
   await motion.getByLabel('Theo dõi LAN và CAN').uncheck()
   assert.deepEqual((await calls()).at(-1),[1,3,'apcr_status','status',0])
+  await motion.getByLabel('Đường điều khiển').selectOption('apcr_v2')
+  const liveV2=motion.getByLabel('Theo dõi telemetry V2')
+  assert.ok(await liveV2.isDisabled())
+  await motion.getByLabel('Card gửi lệnh').selectOption('7@192.0.2.1/24')
+  await liveV2.check()
+  await motion.getByText(/V2 #42/).waitFor()
+  const sessions=()=>page.evaluate(()=>window.controls.filter(r=>r.route==='apcr_v2'))
+  const first=await sessions()
+  assert.equal(first[0].op,'subscribe')
+  assert.equal(first[0].nic.index,7)
+  assert.equal(first[0].device,3)
+  assert.ok(first.length>=2 && first.slice(1).every(r=>r.op==='status'&&r.session===first[0].session))
+  await page.evaluate(()=>{window.loseV2=true})
+  await motion.getByText(/Mất telemetry V2/).waitFor()
+  assert.equal(await motion.locator('output').count(),0)
+  assert.equal(await liveV2.isChecked(),false)
+  await page.waitForFunction(token=>window.stoppedV2.includes(token),first[0].session)
+  await page.evaluate(()=>{window.loseV2=false})
+  await liveV2.check()
+  await motion.getByText(/V2 #42/).waitFor()
+  const second=(await sessions()).at(-1).session
+  assert.notEqual(second,first[0].session)
   const ids=page.locator('#cameras .ids')
   await button(ids,'2').click()
   await camera.waitFor({state:'detached'})
+  await page.waitForFunction(token=>window.stoppedV2.includes(token),second)
   await button(ids,'1').click()
   assert.ok(await arm(camera).isDisabled())
 })

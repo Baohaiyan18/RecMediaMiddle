@@ -102,6 +102,24 @@ pub async fn panel_command(
     };
     validate()?;
     let addr = |port| SocketAddrV4::new(target, port);
+    if p.route == "apcr_v2" {
+        if kind != "apcr" || !p.gimbal || !matches!(op, "subscribe" | "status") {
+            return Err(UNSUPPORTED.into());
+        }
+        let owner = apcr_v2::Owner {
+            id: uuid::Uuid::parse_str(p.session.as_deref().ok_or(INVALID)?).map_err(|_| INVALID)?,
+            device: p.device,
+            cam: p.cam,
+            version: p.version,
+            index: nic.index,
+            local,
+            prefix: nic.prefix,
+            target: addr(2390),
+        };
+        let result = apcr_v2::read(owner, op == "subscribe")?;
+        check()?;
+        return Ok(result);
+    }
     if let Some(serial) = expected.as_ref() {
         if matches!(kind.as_str(), "aida" | "telycam" | "obsbot")
             && crate::identity::camera_identity(nic.index, local, nic.prefix, target)

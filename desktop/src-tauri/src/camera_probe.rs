@@ -1,5 +1,6 @@
 mod aida;
 mod apcr;
+pub mod apcr_v2;
 mod bridge;
 pub mod control;
 mod p2;

@@ -64,7 +64,7 @@ Chọn thiết bị đã lưu và card IPv4 cùng mạng con. Mỗi lần đọc
 
 Trình thử Sony dùng thư mục `%LOCALAPPDATA%\Programs\Middle Control` của bản 4.2.0 đã cài, cần SonySDK và CrAdapter. Kiểm tra SHA-256 của MiddleSonyShim.dll và Cr_Core.dll trước khi nạp. Bộ cài mới không kèm DLL của hãng. SDK chạy trong tiến trình riêng, chờ tối đa 46 giây để sẵn sàng, dùng tuyến Windows sau bước đọc HTTP qua card đã chọn. Kiểm tra tuyến khi máy có nhiều card. Xác nhận ghép cặp thật, quyền SSH và trạng thái sau khi đóng riêng cho từng firmware.
 
-**APC-R.** Trong **Controllers → APC-R devices**, mở IP đã lưu, chọn card rồi bấm **Đọc trạng thái APC-R**. Đọc UDP 2390 từ cổng cục bộ 11582 và HTTP 80 tại /api/v1/status, /api/v1/state. Ghi serial, phiên bản, LAN, Bluetooth, CAN, CAM và tally. Ngắt gimbal khi LAN còn kết nối rồi đọc lại. Khi không có cờ CAN, trạng thái gimbal phải là **Chưa xác minh** kể cả khi Bluetooth đang bật. Thử khi UDP 11582 đã bị chiếm và khi HTTP bị tắt. Kết quả không tự ghi đè liên kết CAM trong ứng dụng. Trong Motion, chọn **APC-R · LAN và CAN trực tiếp**, chọn card và bật **Theo dõi LAN và CAN**. Sau mỗi phản hồi, chờ 2 giây rồi đọc lại. Khi cả hai đường đều lỗi, kiểm tra kết quả cũ bị xóa và theo dõi dừng. Đường này chỉ đọc, chưa đăng ký telemetry V2.
+**APC-R.** Trong **Controllers → APC-R devices**, mở IP đã lưu, chọn card rồi bấm **Đọc trạng thái APC-R**. Đọc UDP 2390 từ cổng cục bộ 11582 và HTTP 80 tại /api/v1/status, /api/v1/state. Ghi serial, phiên bản, LAN, Bluetooth, CAN, CAM và tally. Ngắt gimbal khi LAN còn kết nối rồi đọc lại. Khi không có cờ CAN, trạng thái gimbal phải là **Chưa xác minh** kể cả khi Bluetooth đang bật. Thử khi UDP 11582 đã bị chiếm và khi HTTP bị tắt. Kết quả không tự ghi đè liên kết CAM trong ứng dụng. Trong Motion, chọn **APC-R · LAN và CAN trực tiếp**, chọn card và bật **Theo dõi LAN và CAN**. Sau mỗi phản hồi, chờ 2 giây rồi đọc lại. Khi cả hai đường đều lỗi, kiểm tra kết quả cũ bị xóa và theo dõi dừng. Đường này chỉ đọc. Để nhận góc qua UDP, chọn [Telemetry V2 trực tiếp](#apc-r-telemetry-v2-trực-tiếp).
 
 ### Đọc tổng hợp VISCA và ONVIF
 
@@ -104,7 +104,33 @@ Các tham chiếu trên dùng để thiết kế thử nghiệm. Phiên bản tr
 
 Mở ứng dụng gốc riêng, kết nối đúng camera và gimbal trên cùng số CAM. Chọn TCP 11580 hoặc 11584 theo cấu hình và bấm **Đọc trạng thái**. [External SDK](https://www.middlethings.co/support/docs/joysticks-and-controllers/external-sdk-api/) nhắm theo số CAM. Luồng này không xác minh IP hay serial trong ứng dụng gốc. Preset thuộc CAM và có thể thay đổi cả camera lẫn gimbal. Từng lệnh phụ thuộc driver và firmware.
 
-Trong Motion, bật **Theo dõi telemetry** để đọc lại sau mỗi 400 ms tính từ khi có phản hồi. Đối chiếu góc với máy. Thử đổi CAM giữa bước di chuyển và kiểm tra Stop về đúng CAM cũ. Ứng dụng gốc quản lý kết nối APC-R. Giao diện TCP không cho biết phiên bản telemetry. Chưa có phiên UDP V2 trực tiếp. Không phân phối kèm runtime, SDK hay firmware của hãng.
+Trong Motion, bật **Theo dõi telemetry** để đọc lại sau mỗi 400 ms tính từ khi có phản hồi. Đối chiếu góc với máy. Thử đổi CAM giữa bước di chuyển và kiểm tra Stop về đúng CAM cũ. Ứng dụng gốc quản lý kết nối APC-R. Giao diện TCP không cho biết phiên bản telemetry. Không phân phối kèm runtime, SDK hay firmware của hãng.
+
+### APC-R telemetry V2 trực tiếp
+
+1. Trong Controllers, kiểm tra IP, serial và firmware rồi gán APC-R cho CAM cần thử. Đóng ứng dụng đang giữ UDP 11582, kể cả Middle Control gốc. Chỉ một phiên V2 dùng cổng này.
+2. Trong Motion, chọn **APC-R · Telemetry V2 trực tiếp**, bấm **Đọc card mạng**, chọn card cùng mạng con rồi bật **Theo dõi telemetry V2**. Kiểm tra số thứ tự tăng, trạng thái CAN và BLE. Panel chỉ gửi đăng ký đến IP đã lưu. Không tự đổi liên kết CAM.
+3. Đối chiếu pan, tilt và roll với chỉ báo trên gimbal. Ghi cả giá trị thô và góc hiển thị. Bản này quy đổi theo 0,1° mỗi đơn vị. Zoom, focus, iris, pin và mã trạng thái giữ giá trị thiết bị trả về. Không suy ra CAN từ BLE.
+4. Rút CAN trong khi giữ LAN. Nếu APC-R vẫn phát gói, số thứ tự tiếp tục tăng, CAN báo ngắt và panel ẩn góc cùng thông số ống kính. Kiểm tra tương tự khi thiết bị ngủ. Đường V2 không có nút chuyển động.
+5. Ngắt mạng. Khi không có mẫu mới trong 250 ms, panel ẩn số đo. Sau 1,5 giây không có mẫu hợp lệ, panel báo lỗi và bỏ chọn theo dõi. Nối lại rồi bật thủ công. Đổi CAM, card hoặc đường điều khiển và kiểm tra phiên cũ dừng, cổng được giải phóng. Thử khi cổng đã bị chiếm.
+6. Ghi kết quả vào biên bản bên dưới. Lưu mẫu đăng ký và phản hồi thật, phiên bản firmware, nhịp gói, độ dài payload và các trường khác với bảng dưới đây.
+
+#### Định dạng suy ra từ Middle Control 4.2.0 trên Windows x64
+
+Đã đối chiếu `MiddleControlEngine.Start`, `ApcrV2Link.SubKeepalive`, `HandleBinary`, `ApcrTelemetry` trong MiddleControl.Core và bộ mã hóa, giải mã trong MiddleControl.Runtime. SHA-256 của DLL runtime là `6F312995CA78824601CBB9A6C4F1F304230109D7418FFC1D3278E86C4515978D`. Mẫu dưới đây được tính từ mã, chưa thu trên phần cứng.
+
+Khung UDP bắt đầu bằng `AC 71 01`. Tên liên kết là V2, byte phiên bản khung là `01`. Byte thứ tư là loại gói, kế tiếp là payload và CRC 16 bit little-endian ở cuối. CRC tính trên header và payload, khởi tạo `0x3AA3`, XOR từng byte, dịch phải 8 lần mỗi byte với đa thức phản chiếu `0xA001`, không XOR cuối.
+
+- Gói đăng ký loại `01` là `AC 71 01 01 3E 2D 1E 30 13`. Hai byte `3E 2D` là cổng nhận 11582, `1E` yêu cầu 30 Hz. Gửi UDP đến IP APC-R cổng 2390 khoảng mỗi giây. Panel lấy mẫu mới nhất khoảng 100 ms một lần.
+- Ví dụ gói telemetry loại `02` là `AC 71 01 02 FF FF 03 00 7B 00 D3 FF 0A 00 29 72`. Số thứ tự 65535, cả CAN và BLE bật, góc thô 123, −45, 10. Chấp nhận theo IP nguồn của thiết bị, kiểm tra CRC và loại khung. Bỏ gói lặp hoặc cũ, hỗ trợ quay vòng 16 bit. IP và CRC không xác thực danh tính phần cứng.
+
+| Offset trong payload | Kiểu little-endian | Giá trị |
+|---|---|---|
+| 0, 2 | u16, u16 | Số thứ tự, cờ. Bit 0 là CAN, bit 1 là camera BLE |
+| 4, 6, 8 | i16 × 3 | Pan, tilt, roll. Payload tối thiểu 10 byte |
+| 10, 12, 14 | i16 × 3 | Zoom, focus, iris nếu đủ byte cho từng trường |
+| 16, 17, 18, 19 | u8, u8, i8, u8 | Camera, pin, nhiệt độ °C, hệ thống. Bit 0 của hệ thống báo ngủ |
+| 20–26 | u8 × 7 | Nếu byte 20 bằng 1, đọc giới hạn tilt, pan, roll theo cặp cực đại và độ lớn phía âm. Chặn trên lần lượt 155/90, 180/180, 30/30 |
 
 ## Biên bản cho một lần thử
 
