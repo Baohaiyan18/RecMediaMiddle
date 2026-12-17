@@ -15,6 +15,7 @@
   },
   "bundle": {"active":true,"resources":{
     "../atem.cjs":"atem/atem.cjs",
+    "../atem-link.cjs":"atem/atem-link.cjs",
     "../node_modules/atem-connection/dist/lib/atemSocketChild.js":"atem/atemSocketChild.cjs",
     "../node_modules/atem-connection/LICENSE":"atem/LICENSE"
   },"targets":["nsis"],"icon":["icons/icon.ico"]}

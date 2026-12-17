@@ -11,12 +11,37 @@ export default function ApcrMotion({nic,target}) {
   const [session,connect]=useState(null)
   const [identity,identify]=useState('')
   const [checking,check]=useState(false)
+  const [reference,refer]=useState(null)
+  const [index,setIndex]=useState(()=>localStorage.getItem('apcr-firmware-index')??'')
+  const [updater,askUpdater]=useState(false)
+  const [fwNote,noteFw]=useState('')
   async function firmware(){
     check(true)
     identify('')
-    try{identify(await invoke('panel_command',{request:{...target,nic,route:'apcr_status',op:'status',value:0}}))}
+    try{
+      const text=await invoke('panel_command',{request:{...target,nic,route:'apcr_status',op:'status',value:0}})
+      identify(text)
+      const device=/Firmware ([0-9.]+)/.exec(text)?.[1]??null
+      refer(await invoke('apcr_firmware_reference',{body:null,device}))
+    }
     catch(e){identify(String(e))}
     finally{check(false)}
+  }
+  // The index is fetched here like ApcrFirmwareIndex in the original; Rust parses and caches it.
+  async function refreshIndex(){
+    noteFw('')
+    try{
+      if(!/^https:\/\/[^\s]+$/.test(index))throw Error('Nhập URL HTTPS của chỉ mục firmware.')
+      localStorage.setItem('apcr-firmware-index',index)
+      const res=await fetch(index,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(10000)})
+      if(!res.ok)throw Error('HTTP '+res.status)
+      refer(await invoke('apcr_firmware_reference',{body:await res.text(),device:reference?.device??null}))
+    }catch(e){noteFw(String(e))}
+  }
+  async function openUpdater(){
+    askUpdater(false)
+    connect(null)
+    try{noteFw(await invoke('open_middle_updater'))}catch(e){noteFw(String(e))}
   }
   const [sample,report]=useState(null)
   const [error,fail]=useState('')
@@ -148,6 +173,16 @@ export default function ApcrMotion({nic,target}) {
     <div>
       <button disabled={!nic||checking||!!session} onClick={firmware}>Đối chiếu firmware APC-R</button>
       {identity&&<small>{identity}</small>}
+      {reference&&<output>Firmware tham chiếu {reference.latest} · {({index:'chỉ mục',cache:'bộ nhớ đệm',built_in:'mặc định bản 4.2.0'})[reference.source]}
+        {reference.device&&<> · thiết bị {reference.device} · {reference.newer===true?'Có firmware mới hơn':reference.newer===false?'Đang dùng bản mới nhất':'Chưa đủ chi tiết để so sánh'}</>}</output>}
+    </div>
+    <div>
+      <label>Chỉ mục firmware (HTTPS)<input value={index} onChange={e=>setIndex(e.target.value)} placeholder="https://"/></label>
+      <button disabled={!index} onClick={refreshIndex}>Cập nhật chỉ mục</button>
+      {updater?<><button onClick={openUpdater}>Xác nhận · dừng APC-R V2 và mở Middle Updater</button><button onClick={()=>askUpdater(false)}>Hủy</button></>
+        :<button onClick={()=>askUpdater(true)}>Nạp firmware bằng Middle Updater</button>}
+      {fwNote&&<small role="status">{fwNote}</small>}
+      <small>Nạp firmware qua USB theo quy trình F06. Tháo gimbal và chỉ nối một APC-R.</small>
       <label><input type="checkbox" disabled={!nic||checking} checked={!!session} onChange={e=>{
         fail('');connect(e.target.checked?crypto.randomUUID():null)
       }}/>Theo dõi telemetry V2</label>

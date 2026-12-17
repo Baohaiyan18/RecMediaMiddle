@@ -71,7 +71,7 @@ export default function Automations({camera,studio,act}) {
       <label><input type="checkbox" checked={cue.reverse} onChange={()=>set({...cue,reverse:!cue.reverse})}/>Thu nhỏ trước</label></>}
     {cue.kind==='shake' && <>{field('amplitude','Biên độ (0,1° / 0,1%)',1,100)}
       {['Pan','Tilt','Roll','Zoom'].map((axis,i)=><label key={axis}><input type="checkbox" checked={cue.axes[i]} onChange={()=>set({...cue,axes:cue.axes.map((v,j)=>i===j?!v:v)})}/>{axis}</label>)}</>}
-    {savedCue&&cue.kind==='sequence'&&<IpControls key={bank} scope="sequence" {...{studio,camera,cue}}/>}
+    {savedCue&&<IpControls key={bank+cue.kind} scope="sequence" {...{studio,camera,cue}}/>}
     <button onClick={()=>act('motor',{online:!camera.motor})}>{camera.motor?'Tháo':'Gắn'} zoom motor</button>
     {!!errors.length&&<span id="cue-errors" role="alert">CAM {camera.id} · bank {bank} · {errors.join(' · ')}</span>}
     <button aria-disabled={!!errors.length} aria-describedby={errors.length?'cue-errors':undefined}

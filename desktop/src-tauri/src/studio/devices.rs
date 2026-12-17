@@ -622,6 +622,40 @@ mod tests {
         assert!(s.act(3, session, feed("http://192.0.2.4/frame")).is_err());
     }
     #[test]
+    fn bound_cam_stores_ip_cues_without_running_the_simulator() {
+        use crate::studio::{cue::Cue, lab::Action};
+        let mut s = Studio::default();
+        s.change_devices(0, save("192.0.2.4", "visca_ip")).unwrap();
+        s.change_devices(
+            1,
+            Change::Bind {
+                device: 1,
+                cam: Some(3),
+            },
+        )
+        .unwrap();
+        let session = s.cameras[2].session;
+        let zoom = Cue::Zoom {
+            reverse: true,
+            seconds: 2,
+            rest: 0,
+            speed: 40,
+        };
+        s.act(3, session, Action::SaveCue { bank: 2, cue: zoom })
+            .unwrap();
+        assert!(matches!(s.lab.settings.cues["3/2"], Cue::Zoom { .. }));
+        let bad = Cue::Shake {
+            axes: [false; 4],
+            amplitude: 10,
+            speed: 30,
+        };
+        assert!(s
+            .act(3, session, Action::SaveCue { bank: 1, cue: bad })
+            .is_err());
+        assert!(s.act(3, session, Action::StartCue { bank: 2 }).is_err());
+        assert!(s.cameras[2].cue.is_none());
+    }
+    #[test]
     fn binding_invalidates_pending_simulator_work() {
         let mut s = Studio::default();
         let request = s.begin(3, 1, 3200).unwrap();

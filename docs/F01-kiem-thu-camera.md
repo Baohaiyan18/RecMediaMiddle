@@ -115,7 +115,7 @@ Bắt đầu với một thiết bị ngoài giờ phát sóng. Lưu model, firm
 | Panasonic AW và CX | [AW-UE160](https://eww.pass.panasonic.co.jp/pro-av/support/content/guide/DEF/UE160/AW-UE160_InterfaceSpecification_E.pdf) dùng APC cho bước PT, OGU cho gain, OSL:2B cho WB, OSG:59 và OSL:2E cho shutter. CX P2 bổ sung AgcSw. | Đọc lại mã. Thử gain 0 dB trên AW và đối chiếu 08. Kiểm tra từng model trước khi dùng bảng của UE160. |
 | LUMIX | Record Center gửi [video_recstart và video_recstop](https://github.com/gphoto/libgphoto2/blob/master/camlibs/lumix/lumix.c) qua CGI sau getstate. | Kiểm tra ghép cặp trên máy và tệp đã ghi. Chưa tự thực hiện bắt tay riêng của từng đời máy. |
 | Blackmagic | [REST v1](https://documents.blackmagicdesign.com/DeveloperManuals/BlackmagicCameraControl.pdf) cho WB, tint, AF một lần, WB tự động, vị trí nét, iris, zoom và REC. | So sánh giá trị đọc lại, đặc biệt khi ống kính làm tròn. Kiểm tra riêng đường ATEM bên dưới. |
-| Sony SDK và Legacy | SDK bổ sung ISO thử nghiệm ngoài FX6. Chỉ thử giá trị có trong menu ISO khi máy hỗ trợ. Hai nhóm có tùy chọn [Sony SRG CGI](https://pro.sony/s3/2018/01/31105634/RCTG001_CGI-Commands_1.0.0.pdf#page=46) cho AF, Auto WB và phơi sáng tự động. Bắt buộc truy vấn được trường tương ứng trước khi gửi. Chưa xác minh CGI này trên FX9, Z280 hay Z190. | Kiểm tra ISO thực trên máy. Driver SonySavonarDriver của bản gốc dùng lớp native, chưa có đủ thông tin để gửi lệnh Savonar độc lập. |
+| Sony SDK và Legacy | SDK bổ sung ISO thử nghiệm ngoài FX6. Chỉ thử giá trị có trong menu ISO khi máy hỗ trợ. Hai nhóm có tùy chọn [Sony SRG CGI](https://pro.sony/s3/2018/01/31105634/RCTG001_CGI-Commands_1.0.0.pdf#page=46) cho AF, Auto WB và phơi sáng tự động. Bắt buộc truy vấn được trường tương ứng trước khi gửi. Chưa xác minh CGI này trên FX9, Z280 hay Z190. | Kiểm tra ISO thực trên máy. Lệnh Savonar xem [mục riêng](#sony-savonar-qua-sony-sdk). |
 | Z CAM E2 | [HTTP E2](https://github.com/imaginevision/Z-Camera-Doc/blob/master/E2/protocol/http/http.md) cho AF, bước nét, REC và các mục ISO, iris, WB kiểu danh sách có quyền ghi. | Kiểm tra mã trả về, thứ tự opts và phiên được trả sau lệnh. Không dùng occupy. |
 | PTZOptics, BirdDog và Generic VISCA | Chọn [VISCA](https://docs.ptzoptics.com/resources/guides/visca-api-getting-started/) raw UDP 1259 hoặc có header UDP 52381 theo cấu hình. BirdDog còn hỗ trợ [REST](https://birddog.tv/AV/API/) HTTP 8080, lưu và gọi Preset-1 đến Preset-8. | Thử AF và đọc lại trước khi thử chuyển động. Ghi phạm vi mã được chấp nhận. Xác nhận số preset trên máy. |
 | AIDA | Panel đọc VISCA và bảng HTTP. Trước khi ghi iris, shutter, gain, kiểm tra mã thập phân có trong bảng lấy từ máy nếu đọc được. | Thử hai frame rate. Khi thiếu bảng dùng dải cũ, cần đối chiếu bằng tay. |
@@ -127,10 +127,60 @@ Bắt đầu với một thiết bị ngoài giờ phát sóng. Lưu model, firm
 - **Theo dõi trạng thái** trên các đường HTTP không cần mật khẩu, VISCA và ATEM. Chờ 2 giây sau mỗi lần đọc, 5 giây sau lỗi. Rút mạng rồi nối lại. Kiểm tra lệnh cũ không chạy lại và cần xác nhận lại trước khi ghi. Thử với serial ONVIF đã lưu. Không tự đổi IP hay tự mở khóa. Thông tin trên panel là lần đọc gần nhất, không thay thế trạng thái kết nối của toàn bộ ứng dụng.
 - **Windows Credential Manager** cho P2, Sony SDK và Telycam. Nhập tên và mật khẩu rồi chọn **Lưu mật khẩu Windows** nếu muốn. Khi mở lại, nhập cùng tên và chọn **Dùng mật khẩu Windows đã lưu**. Thử xóa trước khi đổi IP hoặc xóa thiết bị. Mục lưu tách theo loại, IP, ID bản ghi và tên tài khoản. Có thể dọn các mục cũ trong Windows dưới RecMediaMiddle. Telycam truyền qua HTTP, chỉ dùng LAN tin cậy.
 - **Motion** trên XC, AW hoặc VISCA. Cắm một tay cầm, tắt theo dõi định kỳ, mở khóa rồi chọn **Nối tay cầm IP**. Đưa hai trục đầu về giữa. Gạt trái hoặc phải, lên hoặc xuống một lần. Giữ cần không được phát thêm bước. Thử mất tiêu điểm, rút tay cầm và đổi CAM.
-- **Automations** trên CAM IP. Lưu bank Preset Sequence rồi chọn đường điều khiển và chạy chuỗi IP. Chạy một lượt theo tốc độ máy, nghỉ ít nhất một giây giữa hai lần gửi. Kiểm tra hủy khi mất tiêu điểm, khi đổi CAM hoặc khi lệnh lỗi. Hủy ngăn các bước kế tiếp, không thu hồi lệnh máy đã nhận. Zoom Loop và Camera Shake chưa xuất tới camera IP.
-- **ATEM Link** cho CAM Blackmagic. Máy Windows cần Node.js trên PATH. Chọn card, nhập IPv4 của switcher cùng mạng và số input vật lý, rồi đọc trạng thái qua UDP 9910. Kiểm tra PGM và PVW của M/E 1, WB, tint, iris nếu switcher gửi về. Đối chiếu kết nối camera với input trước khi gửi. Thử WB kèm tint, iris, focus và zoom. ACK chỉ xác nhận gói tại switcher. Dữ liệu ATEM-SIM vẫn tách biệt. Không dùng IP camera để xác định số input.
+- **Automations** trên CAM IP. Lưu bank Preset Sequence rồi chọn đường điều khiển và chạy chuỗi IP. Chạy một lượt theo tốc độ máy, nghỉ ít nhất một giây giữa hai lần gửi. Kiểm tra hủy khi mất tiêu điểm, khi đổi CAM hoặc khi lệnh lỗi. Hủy ngăn các bước kế tiếp, không thu hồi lệnh máy đã nhận. Zoom Loop và Camera Shake chạy trên camera IP theo [mục riêng](#zoom-loop-và-camera-shake-trên-camera-ip).
+- **ATEM Link** cho CAM Blackmagic. Máy Windows cần Node.js trên PATH. Chọn card, nhập IPv4 của switcher cùng mạng và số input vật lý, rồi đọc trạng thái qua UDP 9910. Kiểm tra PGM và PVW của M/E 1, WB, tint, iris nếu switcher gửi về. Đối chiếu kết nối camera với input trước khi gửi. Thử WB kèm tint, iris, focus và zoom. ACK chỉ xác nhận gói tại switcher. Dữ liệu ATEM-SIM vẫn tách biệt. Không dùng IP camera để xác định số input. Đồng bộ liên tục xem [ATEM hai chiều](#atem-hai-chiều-liên-tục).
 - **Live View hoặc Multi View → Nguồn và OSD**. Nhập URL HTTP(S) JPEG, MJPEG hoặc RTSP cùng IP với camera. Dùng nguồn không chứa thông tin đăng nhập. WebView cần máy chủ cho phép CORS, RTSP cần FFmpeg. Thử URL khác IP, bỏ nguồn, ngắt mạng và đổi thiết bị. Hình ảnh phải độc lập với trạng thái điều khiển. Nguồn được chọn trong phiên.
-- **APC-R V2**. Trước khi theo dõi, chọn **Đối chiếu firmware APC-R**. Ghi phiên bản qua REST và UDP nếu khác nhau. Kiểm tra riêng khung V2, CAN và dừng an toàn theo mục bên dưới. Chưa tự chọn định dạng gói theo tên firmware.
+- **APC-R V2**. Trước khi theo dõi, chọn **Đối chiếu firmware APC-R**. Ghi phiên bản qua REST và UDP nếu khác nhau. Kiểm tra riêng khung V2, CAN và dừng an toàn theo mục bên dưới. Chưa tự chọn định dạng gói theo tên firmware. So sánh với firmware tham chiếu và nạp firmware xem [mục riêng](#firmware-apc-r-và-middle-updater).
+
+### Sony Savonar qua Sony SDK
+
+Bản 4.2.0 có SonySavonarDriver kế thừa NativeCameraDriverBase, gồm jog focus, zoom, phím menu, nút gán, chạm lấy nét, loại shutter và SavonarRtpRelay cho live view. Driver này gửi lệnh qua MiddleSonyShim.dll đã cài. Tên lệnh lấy từ shim (set_menu, press_assignable_button, remote_touch, set_touch_operation, set_area_focus, set_increment_parameter, set_shutter_mode, set_shutter_ecs, preset_load, preset_save, ptz_reset, start_stream, stop_stream). Tên trường trong từng lệnh chưa được xác nhận trên thân máy.
+
+1. Chọn **Sony SDK**, chọn card và bật **Giữ phiên Sony sau lệnh**. Nhập tài khoản SSH nếu máy yêu cầu.
+2. Trong Motion, chọn tốc độ jog rồi bấm Zoom hoặc Focus − / +. Luôn bấm **Dừng** sau mỗi lần chạy. Ghi hướng và tốc độ thực tế. FR7 và BRC-AM7 dùng zoomFR7 và focusFR7.
+3. Trong Camera, thử từng phím menu, nút gán 1–9, shutter chậm hơn và nhanh hơn, chuyển tốc độ hoặc góc, ECS theo Hz × 1000, vùng lấy nét, chế độ chạm và **Chạm lấy nét** với X, Y theo phần nghìn khung hình. Ghi giá trị trên màn hình máy.
+4. FR7 và BRC-AM7: gọi preset 1–100, Reset PTZ, Ngủ và Đánh thức (chỉ FR7). Dùng ô preset đã biết.
+5. Live RTP: nhập cổng chuyển tiếp trên máy này, bấm **Mở live RTP**. Ứng dụng mở cổng UDP trên card đã chọn, chỉ nhận gói RTP từ IP camera và chuyển tới 127.0.0.1. Mở trình phát bằng SDP phù hợp. Bấm **Dừng live RTP** hoặc đóng phiên Sony để dừng.
+
+| Model · firmware | Jog zoom/focus và dừng | Menu, nút gán | Chạm lấy nét | Shutter, ECS | Preset FR7 | Live RTP | Kết quả |
+|---|---|---|---|---|---|---|---|
+| | | | | | | | Chờ thiết bị |
+
+### ATEM hai chiều liên tục
+
+Bản 4.2.0 có AtemSync và hai tùy chọn AtemZoomFeedback, AtemFocusFeedback. Trong **ATEM Link**, chọn **ATEM ↔ camera · hai chiều liên tục** cho mọi loại camera đã gán CAM. Ứng dụng giữ một phiên UDP 9910 bằng atem-link.cjs.
+
+1. Chọn card, nhập IPv4 switcher và input vật lý. Chọn đường điều khiển camera: Blackmagic REST, Panasonic AW, Canon XC, VISCA 52381/1259 hoặc Middle Control TCP. Chỉ trường có đơn vị tương ứng mới được đồng bộ (bảng trong `src/atem-sync.mjs`).
+2. Bật đối chiếu rồi **Bật đồng bộ hai chiều liên tục**. Bảng hiển thị giá trị đọc được khi kết nối.
+3. Xoay núm iris, focus, zoom hoặc đổi WB trên panel ATEM. Camera nhận giá trị mới nhất, không xếp hàng các giá trị cũ. Nhật ký ghi từng lần chuyển.
+4. Gửi giá trị từ cột **Gửi từ camera**. Sau khi camera chấp nhận, ứng dụng ghi lại vào ATEM. Zoom và focus chỉ ghi khi bật phản hồi tương ứng. Giá trị ATEM trả về trong 1,5 giây được lọc để tránh vòng lặp.
+5. Ngắt switcher: phải thấy thông báo mất liên kết. Đổi CAM hoặc gán lại camera: phiên dừng. Bật lại để đọc trạng thái mới.
+
+| Switcher · firmware | Input | Camera · đường | ATEM → camera | Camera → ATEM | Mất kết nối | Kết quả |
+|---|---|---|---|---|---|---|
+| | | | | | | Chờ thiết bị |
+
+### Zoom Loop và Camera Shake trên camera IP
+
+Lưu cue Zoom Loop hoặc Camera Shake trong Automations của CAM đã gán camera IP. Panel IP hiện dưới cue. Chọn đường điều khiển, card và đối chiếu.
+
+| Đường | Zoom Loop | Camera Shake |
+|---|---|---|
+| VISCA 52381/1259 | Zoom tuyệt đối 0 ↔ 16384 | Bước pan/tilt theo biên độ, Stop khi dừng |
+| Panasonic AW, Canon XC, Blackmagic REST | Zoom 0 ↔ 100% | AW bước 16, XC bước 100. Blackmagic không có Shake |
+| Tail 2 REST | Zoom 1,0× ↔ 5,0× | Không hỗ trợ |
+| Sony SDK | Jog zoom Savonar, gửi 0 sau mỗi vòng | Không hỗ trợ |
+| Middle Control TCP | Bước zoom 150 ms lặp trong thời gian vòng | Pan, tilt, roll, zoom theo APC-R của CAM, Stop khi dừng |
+
+Mỗi lệnh chờ phản hồi trước khi gửi lệnh tiếp. Stop, mất tiêu điểm hoặc đóng panel kết thúc vòng, đợi lệnh đang chờ rồi gửi lệnh dừng nếu đường có. Ghi thời gian thực tế của một vòng, biên độ và vị trí sau khi dừng.
+
+### Firmware APC-R và Middle Updater
+
+Theo ApcrFirmwareReference của bản 4.2.0: phiên bản tham chiếu mặc định 2.0.5, chỉ mục JSON tải từ giao diện, lưu đệm kèm thời điểm tải và so sánh với phiên bản thiết bị.
+
+1. Bấm **Đối chiếu firmware APC-R**. Ứng dụng đọc phiên bản qua REST và UDP rồi báo **Có firmware mới hơn**, **Đang dùng bản mới nhất** hoặc **Chưa đủ chi tiết** khi máy chỉ trả 2 phần (ví dụ 2.0).
+2. Nếu có URL chỉ mục HTTPS do hãng cung cấp, nhập vào ô **Chỉ mục firmware** và bấm **Cập nhật chỉ mục**. Hỗ trợ danh sách phiên bản, releases/tag_name và trường latest. Chỉ nhận phiên bản ba phần.
+3. **Nạp firmware bằng Middle Updater**: xác nhận để dừng mọi phiên APC-R V2 và mở Middle Updater đã cài. Làm tiếp theo [F06](./F06-Middle-Updater.md). Ứng dụng không tự ghi firmware.
 
 ## Panel điều khiển sáu nhóm
 

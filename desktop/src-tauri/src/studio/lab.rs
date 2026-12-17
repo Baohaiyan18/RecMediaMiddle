@@ -575,9 +575,8 @@ impl Studio {
         }
         match action {
             Action::Devices { version, change } => self.change_devices(version, change)?,
-            Action::SaveCue { bank, cue }
-                if bound.is_some() && matches!(cue, super::cue::Cue::Sequence { .. }) =>
-            {
+            // A bound CAM stores any cue for the IP panel; the simulated runner stays locked.
+            Action::SaveCue { bank, cue } if bound.is_some() => {
                 cue.validate(bank)?;
                 self.lab.settings.cues.insert(format!("{id}/{bank}"), cue);
             }

@@ -89,6 +89,8 @@ struct Session {
     target: Ipv4Addr,
     login: Login,
     panel: bool,
+    #[serde(default)]
+    host: Option<Ipv4Addr>,
 }
 
 pub(super) async fn operate(
@@ -137,13 +139,15 @@ pub(super) async fn operate(
             }
             check()?;
             if let Some((op, v)) = action {
-                setting(&login.model, &login.mac, op, v).ok_or(super::control::UNSUPPORTED)?;
+                setting(&login.model, &login.mac, op, v, Some(local))
+                    .ok_or(super::control::UNSUPPORTED)?;
             }
             let outcome = run(
                 Session {
                     target,
                     login,
                     panel: action.is_some(),
+                    host: Some(local),
                 },
                 action,
                 owner,
@@ -217,6 +221,7 @@ pub async fn close_sony(token: String) {
         return;
     };
     Pending::cancel(id);
+    super::savonar::close_relay(id);
     let mut live = LIVE.lock().await;
     if live.as_ref().is_some_and(|(key, _)| key.token == id) {
         if let Some((_, worker)) = live.take() {
@@ -379,7 +384,7 @@ extern "C" fn receive(ptr: *const c_char) {
     }
 }
 
-fn setting(model: &str, id: &str, op: &str, v: i32) -> Option<Value> {
+fn setting(model: &str, id: &str, op: &str, v: i32, host: Option<Ipv4Addr>) -> Option<Value> {
     let fx = model.starts_with("ILME-FX6");
     let mut cmd = json!({"command":"set_parameter","camera_id":id});
     match (op, v) {
@@ -415,7 +420,7 @@ fn setting(model: &str, id: &str, op: &str, v: i32) -> Option<Value> {
         ("center", _) if model == "ILME-FR7" || model == "BRC-AM7" => {
             cmd["command"] = "ptz_home".into()
         }
-        _ => return None,
+        _ => return super::savonar::command(model, id, op, v, host),
     }
     Some(cmd)
 }
@@ -424,6 +429,7 @@ fn panel_loop(
     input: impl std::io::BufRead,
     model: &str,
     mac: &str,
+    host: Option<Ipv4Addr>,
     disconnected: impl Fn() -> bool,
     mut send: impl FnMut(Value),
 ) -> u8 {
@@ -433,7 +439,7 @@ fn panel_loop(
         let Ok((op, v)) = serde_json::from_str::<(String, i32)>(&line) else {
             return 1;
         };
-        let Some(cmd) = setting(model, mac, &op, v) else {
+        let Some(cmd) = setting(model, mac, &op, v, host) else {
             return 1;
         };
         if disconnected() {
@@ -569,6 +575,7 @@ fn native(session: Option<Session>) -> Option<i32> {
                     std::io::stdin().lock(),
                     &model,
                     &mac,
+                    session.host,
                     || DISCONNECTED.load(Ordering::Acquire),
                     |cmd| {
                         send(cmd);
@@ -610,6 +617,7 @@ mod tests {
                 &input[..],
                 "ILME-FX3",
                 "cam",
+                None,
                 || false,
                 |cmd| sent.push(cmd)
             ),
@@ -624,6 +632,7 @@ mod tests {
                 &input[..],
                 "ILME-FX3",
                 "cam",
+                None,
                 || lost.get(),
                 |_| {
                     assert!(!lost.replace(true));
@@ -636,6 +645,7 @@ mod tests {
                 &b"[\"record\",1]\n"[..],
                 "ILME-FX3",
                 "cam",
+                None,
                 || false,
                 |_| panic!()
             ),
@@ -665,20 +675,41 @@ mod tests {
     }
     #[test]
     fn sdk_actions_are_model_specific() {
-        assert_eq!(setting("ILME-FX3", "id", "iso", 800).unwrap()["value"], 800);
-        assert!(setting("ILME-FX6", "id", "iso", 800).is_none());
-        assert!(setting("ILME-FX3", "id", "iso", 0).is_none());
-        assert!(setting("ILME-FX3", "id", "record", 1).is_none());
-        assert!(setting("ILME-FX6", "id", "center", 0).is_none());
         assert_eq!(
-            setting("ILME-FX6", "id", "record", 0).unwrap()["parameter"],
+            setting("ILME-FX3", "id", "iso", 800, None).unwrap()["value"],
+            800
+        );
+        assert!(setting("ILME-FX6", "id", "iso", 800, None).is_none());
+        assert!(setting("ILME-FX3", "id", "iso", 0, None).is_none());
+        assert!(setting("ILME-FX3", "id", "record", 1, None).is_none());
+        assert!(setting("ILME-FX6", "id", "center", 0, None).is_none());
+        assert_eq!(
+            setting("ILME-FX6", "id", "record", 0, None).unwrap()["parameter"],
             "rec_stop_FX6"
         );
         assert_eq!(
-            setting("ILME-FR7", "id", "center", 0).unwrap()["command"],
+            setting("ILME-FR7", "id", "center", 0, None).unwrap()["command"],
             "ptz_home"
         );
-        assert_eq!(setting("ILME-FR7", "id", "iris", 28).unwrap()["value"], 280);
+        assert_eq!(
+            setting("ILME-FR7", "id", "iris", 28, None).unwrap()["value"],
+            280
+        );
+        // Savonar operations fall through to the shim command table.
+        assert_eq!(
+            setting("ILME-FX3", "id", "menu", 0, None).unwrap()["command"],
+            "set_menu"
+        );
+        assert!(
+            panel_loop(
+                &b"[\"stream\",5004]\n"[..],
+                "ILME-FX3",
+                "cam",
+                None,
+                || false,
+                |_| panic!()
+            ) == 1
+        );
     }
     #[test]
     fn sdk_filters_other_sessions_and_does_not_treat_ack_as_snapshot() {

@@ -1,6 +1,6 @@
 # Kế hoạch triển khai Controllers và thêm camera bằng IP
 
-**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · F02.1 đã lưu, gán và đọc trạng thái APC-R · Mốc 2 đã có driver VISCA thử nghiệm, chờ kiểm thử thiết bị · Mốc 3 đối chiếu serial ONVIF · Mốc 4 có đường điều khiển thử nghiệm cho 13 nhóm camera và Generic VISCA, chờ nghiệm thu theo model và firmware
+**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · F02.1 đã lưu, gán và đọc trạng thái APC-R · Mốc 2 đã có driver VISCA thử nghiệm, chờ kiểm thử thiết bị · Mốc 3 đối chiếu serial ONVIF · Mốc 4 có đường điều khiển thử nghiệm cho 13 nhóm camera và Generic VISCA, Sony Savonar, ATEM hai chiều, Zoom Loop/Shake IP và tham chiếu firmware APC-R, chờ nghiệm thu theo model và firmware
 
 Tài liệu này chi tiết hóa [F01 và F02 trong kế hoạch tổng](./Ke-hoach-trien-khai-Middle-Control-Windows.md#L295) theo ba ảnh giao diện Middle Control 4.2.0 do người dùng cung cấp.
 
@@ -125,7 +125,10 @@ Lựa chọn thứ 14 do dự án bổ sung để thử giao thức. Chưa xác 
 - [x] **F01.6 · Điều khiển trực tiếp.** Mở rộng Canon XC, Panasonic AW/P2, Sony, AIDA, Telycam và OBSBOT. Thêm lệnh cho CCAPI, Z CAM E2, LUMIX, BirdDog và Blackmagic REST. Cho phép chọn VISCA 1259 hoặc 52381 với thiết bị hỗ trợ. Xem [phạm vi từng driver](./docs/F01-kiem-thu-camera.md#mở-rộng-driver-ip-và-tích-hợp).
 - [x] **Kết nối.** Cho phép lưu mật khẩu trong Windows Credential Manager với P2, Sony SDK và Telycam. Tùy chọn đọc lại trạng thái khi mất kết nối trên các đường hỗ trợ, không tự gửi lại lệnh ghi.
 - [x] **Tích hợp.** Thêm bước chuyển động bằng tay cầm, chuỗi preset IP, ghi hình theo driver và ATEM Link cho Blackmagic. Live/Multi View nhận nguồn HTTP(S) hoặc RTSP cùng IP với camera đã gán.
-- [ ] Hoàn thiện Sony Savonar độc lập, cấu hình theo firmware đã xác minh, đồng bộ ATEM hai chiều liên tục và Zoom Loop/Shake trên camera IP.
+- [x] **Sony Savonar.** Theo SonySavonarDriver và MiddleSonyShim bản 4.2.0: jog zoom và focus có lệnh dừng, phím menu, nút gán 1–9, chạm lấy nét, vùng lấy nét, bước và loại shutter, ECS, tally, preset và reset FR7/BRC-AM7, ngủ và đánh thức FR7. Live RTP qua cổng UDP riêng, chỉ nhận gói từ IP camera và chuyển tới 127.0.0.1. Xem [cách thử](./docs/F01-kiem-thu-camera.md#sony-savonar-qua-sony-sdk).
+- [x] **ATEM hai chiều liên tục.** Chọn **ATEM ↔ camera** trong ATEM Link cho mọi loại camera. Giữ phiên UDP 9910, chuyển thay đổi từ panel ATEM tới camera theo đường đã chọn, ghi lại giá trị camera chấp nhận về ATEM, có tùy chọn phản hồi zoom và focus như AtemZoomFeedback/AtemFocusFeedback. Lọc giá trị vọng lại trong 1,5 giây, chỉ gửi giá trị mới nhất. Xem [cách thử](./docs/F01-kiem-thu-camera.md#atem-hai-chiều-liên-tục).
+- [x] **Zoom Loop và Camera Shake trên camera IP.** Cue đã lưu chạy trên VISCA, AW, XC, Blackmagic, Tail 2, Sony SDK và Middle Control TCP theo khả năng từng đường. Stop đợi lệnh đang chờ rồi gửi lệnh dừng. Xem [bảng đường hỗ trợ](./docs/F01-kiem-thu-camera.md#zoom-loop-và-camera-shake-trên-camera-ip).
+- [ ] Cấu hình theo firmware đã xác minh và kiểm thử ba mục trên với thiết bị thật: tên trường lệnh Savonar, định dạng RTP, phản hồi ATEM theo model switcher, thời gian vòng và vị trí dừng.
 - [ ] Đối chiếu danh sách lệnh theo từng model và kiểm tra tương thích với ứng dụng gốc trên thiết bị thật.
 - [ ] **F01.6 · Kiểm thử máy thật.** Ưu tiên Canon CR-N và Panasonic AW. Xác minh riêng từng model, phiên bản phần mềm, quyền truy cập và cổng.
 - [x] Lập [bảng kiểm thử theo model và firmware](./docs/F01-kiem-thu-camera.md) cho 13 nhóm camera, có biên bản F01.5 và tách riêng hai đường điều khiển Blackmagic qua IP trực tiếp và input ATEM.
@@ -144,7 +147,9 @@ Lựa chọn thứ 14 do dự án bổ sung để thử giao thức. Chưa xác 
 - [x] **F02.1 · Telemetry V2 trực tiếp.** Trong Motion, chọn **APC-R · Motion và telemetry V2**, chọn card rồi bật **Theo dõi telemetry V2**. Đăng ký unicast UDP 2390 từ 11582, yêu cầu 30 Hz và gia hạn khoảng mỗi giây. Đọc góc, trạng thái CAN, BLE và các trường tùy chọn. Trước khi xác nhận điều khiển, panel chỉ theo dõi.
 - [x] **F02.1 · Chuyển động trực tiếp.** Giữ nút pan, tilt, roll hoặc zoom để gửi vận tốc bằng UDP V2. Nhả nút cuối, bấm Dừng, nhấn Esc, mất tiêu điểm, mất CAN hoặc hết hạn dữ liệu sẽ gửi vận tốc 0. Khi đóng phiên, gửi nốt các gói dừng về IP cũ.
 - [x] **F02.1 · Lệnh riêng của APC-R V2.** Về giữa, đổi ActiveTrack, hiệu chỉnh, ngủ, đánh thức và quét lại BLE qua HTTP 80 theo ứng dụng gốc. Xác nhận trước khi gửi. Không cần mở Middle Control gốc.
-- [x] **Firmware APC-R.** Cho phép đối chiếu phiên bản qua UDP và REST trước khi bật V2. Hiển thị khác biệt khi hai nguồn trả về phiên bản khác nhau. Chưa có chức năng nạp firmware.
+- [x] **Firmware APC-R.** Cho phép đối chiếu phiên bản qua UDP và REST trước khi bật V2. Hiển thị khác biệt khi hai nguồn trả về phiên bản khác nhau.
+- [x] **Firmware APC-R · tham chiếu và nạp.** Theo ApcrFirmwareReference: phiên bản mặc định 2.0.5, tải chỉ mục JSON HTTPS từ giao diện, lưu đệm kèm thời điểm, báo có bản mới hơn. Nút **Nạp firmware bằng Middle Updater** dừng mọi phiên V2 rồi mở Updater đã cài theo [F06](./docs/F06-Middle-Updater.md). Xem [cách thử](./docs/F01-kiem-thu-camera.md#firmware-apc-r-và-middle-updater).
+- [ ] Nạp firmware thật bằng Middle Updater, đọc lại phiên bản và kiểm tra điều khiển sau khởi động lại trên đúng serial. Xác nhận URL chỉ mục chính hãng.
 - [ ] [Thử chuyển động và dừng trên thiết bị thật](./docs/F01-kiem-thu-camera.md#điều-khiển-apc-r-v2-trực-tiếp). Đối chiếu chiều và tốc độ từng trục, thời gian dừng thực tế, mức zoom và sáu lệnh HTTP trên từng firmware.
 - [ ] Đối chiếu [định dạng V2 và quy trình thử](./docs/F01-kiem-thu-camera.md#apc-r-telemetry-v2-trực-tiếp) với gói thật. Ghi firmware, nhịp phản hồi, đơn vị góc và trường tùy chọn theo model.
 - [ ] Đọc trạng thái LAN và gimbal từ APC-R thật. Kiểm tra ngắt gimbal khi LAN vẫn kết nối.
@@ -156,6 +161,14 @@ Khi gán APC-R qua IP, ứng dụng dừng chuyển động gimbal mô phỏng v
 **Nghiệm thu** — Ngắt gimbal khi APC-R vẫn online phải khóa điều khiển chuyển động và giữ kết nối camera. Bỏ gán APC-R không xóa camera cùng CAM.
 
 ## 5. Kiểm thử và bàn giao
+
+### Sony Savonar, ATEM hai chiều, Zoom Loop/Shake IP và firmware APC-R · 17/12/2026
+
+- [x] Đối chiếu SonySavonarDriver, SavonarRtpRelay, ApcrFirmwareReference, ApcrFirmwareIndex trong MiddleControl.Core/App 4.2.0 và bảng lệnh của MiddleSonyShim.dll đã cài. Chuỗi trong DLL managed bị mã hóa nên tên trường lệnh Savonar và URL chỉ mục firmware chưa xác nhận. Phiên bản tham chiếu 2.0.5 lấy từ bộ nhớ đệm của bản gốc trên máy phân tích.
+- [x] Windows x64 debug · Rust 104/104, unit Node 5/5, desktop 81/81, không bỏ qua test nào. Cargo fmt đạt. Clippy giữ ba cảnh báo cũ. Đã thêm bài loopback cho relay RTP, phiên ATEM liên tục qua UDP 9910, lọc vọng lệnh, bảng lệnh Savonar, tham chiếu firmware và bài WebView2 chạy Zoom Loop, Camera Shake, đồng bộ hai chiều trên CAM gán camera VISCA với IPC giả lập.
+- [x] CAM đã gán camera IP lưu được cue Zoom Loop và Camera Shake. Bộ chạy cue mô phỏng vẫn khóa cho CAM này.
+- [x] Đóng gói NSIS debug. SHA-256 của bộ cài `Middle Control_0.1.0_x64-setup.exe` là `D52969504E0B003F6EFB9F23FCDFD3DF218EE6663A93D8E684436EB22E1716C8`.
+- [ ] Chờ thử trên thiết bị thật theo [biên bản F01](./docs/F01-kiem-thu-camera.md#sony-savonar-qua-sony-sdk): thân máy Sony có SDK, switcher ATEM có panel, camera VISCA/AW/XC cho cue IP và APC-R với Middle Updater.
 
 ### F01.6 và F02.1 · Driver trực tiếp và tích hợp · 17/12/2026
 

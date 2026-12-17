@@ -2,13 +2,16 @@
 mod account;
 mod aida;
 mod apcr;
+pub mod apcr_firmware;
 pub mod apcr_v2;
 mod atem;
+pub mod atem_link;
 mod bridge;
 pub mod control;
 mod direct;
 mod lens;
 mod p2;
+pub mod savonar;
 pub mod sony;
 pub mod vendor;
 mod web_control;

@@ -1,10 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
-import {IpStick,IpSequence} from './IpMotion.jsx'
+import {IpStick,IpSequence,IpZoomLoop,IpShake} from './IpMotion.jsx'
+import {zoomPlan,shakePlan} from './cue-ip.mjs'
 import ApcrMotion from './ApcrMotion.jsx'
+import {Savonar,SavonarMotion} from './Savonar.jsx'
+import AtemSync from './AtemSync.jsx'
 
 const routes = {
-  atem:'ATEM · UDP 9910',
+  atem:'ATEM · UDP 9910', sync:'ATEM ↔ camera · hai chiều liên tục',
   apcr_v2: 'APC-R · Motion và telemetry V2',
   apcr_status: 'APC-R · LAN và CAN trực tiếp',
   tracking: 'Tracking Telycam · HTTP', rest: 'Tail 2 · HTTP',
@@ -17,8 +20,10 @@ const routes = {
   companion: 'Middle Control · TCP 11580', external: 'Middle Control · TCP 11584'
 }
 function paths(kind, scope) {
-  if(scope==='link')return ['atem']
+  if(scope==='link')return kind==='blackmagic'?['atem','sync']:['sync']
   if(scope==='sequence')return paths(kind,'presets')
+  if(scope==='zoom')return paths(kind,'motion').filter(r=>zoomPlan(r,{}))
+  if(scope==='shake')return paths(kind,'motion').filter(r=>shakePlan(r,{axes:[true,true,true,true]}))
   const direct=[]
   if (kind==='telycam' && ['camera','record'].includes(scope)) direct.push('tracking')
   if (kind==='obsbot') direct.push('rest')
@@ -43,10 +48,10 @@ export default function IpControls({studio,camera,scope,cue}) {
   const reg=studio.lab.settings.registry
   const cam=camera.id
   const ids=[reg.bindings[cam]]
-  if (['motion','presets'].includes(scope)) ids.push(reg.apcr_bindings[cam])
+  if (['motion','presets'].includes(scope)||(scope==='sequence'&&cue?.kind==='shake')) ids.push(reg.apcr_bindings[cam])
   return ids.map((id,index)=>{
     const device=reg.devices[id]
-    if (!device || (scope==='link'&&device.kind!=='blackmagic')) return null
+    if (!device) return null
     return <Panel key={[scope,cam,id,reg.version,index].join('/')} device={device} scope={scope} cue={cue}
       target={{device:id,cam,gimbal:index===1,version:reg.version}}/>
   })
@@ -55,7 +60,7 @@ export default function IpControls({studio,camera,scope,cue}) {
 function Panel({device,scope,target,cue}) {
   const [ip,setIp]=useState('')
   const [input,setInput]=useState(target.cam)
-  const options=paths(device.kind,scope)
+  const options=paths(device.kind,scope==='sequence'&&cue&&cue.kind!=='sequence'?cue.kind:scope)
   const [route,choose]=useState(options[0])
   const [cards,list]=useState([])
   const [nic,select]=useState(null)
@@ -87,14 +92,16 @@ function Panel({device,scope,target,cue}) {
         </select></label>
       </>}
     </div>
-    {route==='atem'&&<div>
+    {(route==='atem'||route==='sync')&&<div>
       <label>IPv4 ATEM<input value={ip} onChange={e=>setIp(e.target.value)}/></label>
       <label>Input vật lý<input type="number" min="1" max="40" value={input} onChange={e=>setInput(e.target.value)}/></label>
       <small>Đối chiếu dây và số input. ATEM không xác minh IP camera.</small>
     </div>}
     {!relay && notice && <p role="alert">{notice}</p>}
     {relay && <small>Ứng dụng Middle Control trên máy này chọn thiết bị theo số CAM. Hãy đối chiếu cả camera và gimbal trước khi gửi.</small>}
-    {route==='apcr_v2'
+    {route==='sync'
+      ? <AtemSync key={nic?identity(nic):''} {...{nic,target,ip,input}} routes={paths(device.kind,'camera')}/>
+      : route==='apcr_v2'
       ? <ApcrMotion key={nic?identity(nic):''} nic={nic} target={target}/>
       : <Actions key={JSON.stringify([route,nic&&identity(nic),ip,input,cue])} {...{route,nic,scope,relay,target,cue,ip,input,kind:device.kind}}/>}
   </div>
@@ -226,7 +233,10 @@ function Actions({route,nic,scope,relay,target,kind,cue,ip,input}) {
       {range('wb','WB · K',2500,10000,5600)}
       {range('iris','Iris mở %',0,100,50)}{range('focus','Vị trí nét %',0,100,50)}{range('zoom','Vị trí zoom %',0,100,50)}
     </div>}
-    {scope==='sequence'&&armed&&!live&&<IpSequence {...{cue,send,locked}} limit={rest?3:8}/>}
+    {scope==='sequence'&&armed&&!live&&cue.kind==='sequence'&&<IpSequence {...{cue,send,locked}} limit={rest?3:8}/>}
+    {scope==='sequence'&&armed&&!live&&cue.kind==='zoom'&&zoomPlan(route,cue)&&<IpZoomLoop {...{cue,send,locked}} plan={zoomPlan(route,cue)}/>}
+    {scope==='sequence'&&armed&&!live&&cue.kind==='shake'&&(shakePlan(route,cue)
+      ?<IpShake {...{send,locked}} plan={shakePlan(route,cue)}/>:<small>Đường này không hỗ trợ trục đã chọn.</small>)}
     {scope==='motion'&&armed&&!live&&(lens||visca)&&<IpStick send={send} armed={armed} step={route==='xc'?100:16}/>}
     {scope==='record'&&<div>{sdk&&<small>FX6</small>}{tracking&&<small>Ghi hình Telycam · kiểm tra thẻ nhớ và trạng thái trên máy.</small>}{button('record','Bắt đầu ghi IP',1)}{button('record','Dừng ghi IP')}</div>}
     {scope==='presets'&&<div>
@@ -254,7 +264,7 @@ function Actions({route,nic,scope,relay,target,kind,cue,ip,input}) {
         return <React.Fragment key={op}>{button(op,(i?'Tilt':'Pan')+' −',-step)}{button(op,(i?'Tilt':'Pan')+' +',step)}</React.Fragment>
       })}
       {range('zoom','Vị trí zoom %',0,100,50)}
-    </div>:sdk?<div>{button('center','Về giữa · FR7 / BRC-AM7')}</div>:rest?range('zoom','Zoom × 0,1',10,50):<div>
+    </div>:sdk?<div>{button('center','Về giữa · FR7 / BRC-AM7')}<SavonarMotion {...{send,locked}}/></div>:rest?range('zoom','Zoom × 0,1',10,50):<div>
       {button('step_pan','Pan −',-16)}{button('step_pan','Pan +',16)}
       {button('step_tilt','Tilt −',-16)}{button('step_tilt','Tilt +',16)}
       {button('stop','Dừng PT')}{button('center','Về giữa')}{range('zoom','Zoom',0,16384)}
@@ -300,7 +310,8 @@ function Actions({route,nic,scope,relay,target,kind,cue,ip,input}) {
         {range('shutter','Shutter · 1/s',1,10000,60)}
         {[0,400,1600,6400].map(n=>button('nd','ND '+n,n))}
       </>}
-    </div>:sdk?<div>{auto.map(([op,label])=>toggle(op,label))}{range('iris','Khẩu × 10',10,220,28)}{range('iso','ISO · trừ FX6',100,102400,800)}</div>
+    </div>:sdk?<div>{auto.map(([op,label])=>toggle(op,label))}{range('iris','Khẩu × 10',10,220,28)}{range('iso','ISO · trừ FX6',100,102400,800)}
+      <Savonar {...{send,locked,nic,target,session}} range={range}/></div>
     :route==='p2'?<div>{toggle('af','AF')}{toggle('auto_iris','Auto iris')}{toggle('shutter_on','Shutter')}{toggle('auto_gain','Auto gain')}</div>
     :rest?<div>{toggle('af','AF')}{toggle('only_me','Only Me')}{toggle('human_track','Theo dõi người')}{['Toàn cảnh','Khuôn mặt','Tiền cảnh'].map((s,i)=>button('track_mode',s,i))}{range('focus','Focus %',0,100)}
       <div>{['Tắt stream','NDI','RTSP','SRT'].map((s,i)=>button('stream',s,i))}</div></div>
