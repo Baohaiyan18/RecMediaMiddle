@@ -7,6 +7,7 @@ const routes = {
   apcr_status: 'APC-R · LAN và CAN trực tiếp',
   tracking: 'Tracking Telycam · HTTP', rest: 'Tail 2 · HTTP',
   52381: 'VISCA · UDP 52381', 1259: 'VISCA · UDP 1259',
+  xc: 'Canon XC · HTTP 80', aw: 'Panasonic AW · HTTP 80',
   p2: 'CX · P2 TCP', sdk: 'Sony SDK',
   companion: 'Middle Control · TCP 11580', external: 'Middle Control · TCP 11584'
 }
@@ -17,6 +18,8 @@ function paths(kind, scope) {
   if (['obsbot','aida','telycam'].includes(kind) && scope!=='record') direct.push('52381','1259')
   if (kind==='sony' && scope!=='presets') direct.push('sdk')
   if (kind==='panasonic-aw-cx' && ['camera','record'].includes(scope)) direct.push('p2')
+  if (kind==='canon' && ['camera','motion'].includes(scope)) direct.push('xc')
+  if (kind==='panasonic-aw-cx' && scope!=='record') direct.push('aw')
   const options=[...direct,'companion','external']
   if(kind==='apcr' && scope==='motion') options.push('apcr_status','apcr_v2')
   return options
@@ -29,7 +32,7 @@ export default function IpControls({studio,camera,scope}) {
   if (['motion','presets'].includes(scope)) ids.push(reg.apcr_bindings[cam])
   return ids.map((id,index)=>{
     const device=reg.devices[id]
-    if (!['panasonic-aw-cx','aida','obsbot','telycam','sony','apcr'].includes(device?.kind)) return null
+    if (!device) return null
     return <Panel key={[scope,cam,id,reg.version,index].join('/')} device={device} scope={scope}
       target={{device:id,cam,gimbal:index===1,version:reg.version}}/>
   })
@@ -104,6 +107,7 @@ function Actions({route,nic,scope,relay,target,kind}) {
   const monitor=route==='apcr_status'
   const tracking=route==='tracking'
   const rest=route==='rest'
+  const lens=route==='aw'||route==='xc'
   const sdk=route==='sdk'
   const tely=kind==='telycam'
   async function send(op,value=0) {
@@ -172,7 +176,7 @@ function Actions({route,nic,scope,relay,target,kind}) {
     <div>
       <label><input type="checkbox" checked={armed} disabled={!ready||busy} onChange={e=>{arm(e.target.checked);ask(false);if(!e.target.checked){setSession(null);markConnected(false)}}}/>
         Đã đối chiếu {relay?'CAM '+target.cam+' trong Middle Control':'IP và thiết bị'}</label>
-      {(relay||tracking)&&<button disabled={busy||!ready} onClick={()=>send('status')}>Đọc trạng thái</button>}
+      {(relay||tracking||lens)&&<button disabled={busy||!ready} onClick={()=>send('status')}>Đọc trạng thái</button>}
       {relay&&scope==='motion'&&<label><input type="checkbox" checked={live} onChange={e=>watch(e.target.checked)}/>Theo dõi telemetry</label>}
     </div>
     {busy&&!live&&<small role="status">Đang chờ thiết bị…</small>}
@@ -197,7 +201,7 @@ function Actions({route,nic,scope,relay,target,kind}) {
       {button('stop','Dừng chuyển động')}{button('center','Về giữa')}{button('track','Đổi ActiveTrack')}
       {target.gimbal&&<>{range('pan_pos','Pan × 0,1°',-1800,1800,0)}{range('tilt_pos','Tilt × 0,1°',-900,900,0)}{range('roll_pos','Roll × 0,1°',-450,450,0)}</>}
       {range('zoom_pos','Vị trí zoom',0,4096)}
-    </div>:sdk?<div>{button('center','Về giữa · FR7 / BRC-AM7')}</div>:rest?range('zoom','Zoom × 0,1',10,50):<div>
+    </div>:lens?range('zoom','Vị trí zoom %',0,100,50):sdk?<div>{button('center','Về giữa · FR7 / BRC-AM7')}</div>:rest?range('zoom','Zoom × 0,1',10,50):<div>
       {button('step_pan','Pan −',-16)}{button('step_pan','Pan +',16)}
       {button('step_tilt','Tilt −',-16)}{button('step_tilt','Tilt +',16)}
       {button('stop','Dừng PT')}{button('center','Về giữa')}{range('zoom','Zoom',0,16384)}
@@ -215,6 +219,10 @@ function Actions({route,nic,scope,relay,target,kind}) {
       <div>{[0,4,16,64,256,1024].map(n=>button('nd','ND '+n,n))}</div>
       <div>{auto.map(([op,label])=>button(op,label))}
       {['bars','peaking','zebra','menu','left','up','down','right','ok'].map(op=>button(op,op.toUpperCase()))}</div>
+    </div>:lens?<div>
+      {toggle('af','AF')}
+      {range('focus','Vị trí nét %',0,100,50)}
+      {route==='aw'?<>{toggle('auto_iris','Auto iris')}{range('iris','Vị trí iris %',0,100,50)}</>:button('wb_auto','WB tự động')}
     </div>:sdk?<div>{auto.map(([op,label])=>toggle(op,label))}{range('iris','Khẩu × 10',10,220,28)}</div>
     :route==='p2'?<div>{toggle('af','AF')}{toggle('auto_iris','Auto iris')}{toggle('shutter_on','Shutter')}</div>
     :rest?<div>{toggle('af','AF')}{toggle('only_me','Only Me')}{range('focus','Focus %',0,100)}

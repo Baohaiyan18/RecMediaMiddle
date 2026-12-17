@@ -3,6 +3,7 @@ mod apcr;
 pub mod apcr_v2;
 mod bridge;
 pub mod control;
+mod lens;
 mod p2;
 pub mod sony;
 pub mod vendor;
@@ -55,7 +56,8 @@ fn parse(kind: &str, text: &str) -> ReadResult<Report> {
             for (key, label) in [
                 ("c.1.exp", "Phơi sáng"),
                 ("c.1.me.fno", "Khẩu độ (×100)"),
-                ("c.1.wb.mode", "WB"),
+                ("c.1.wb", "WB"),
+                ("c.1.wb.mode", "Chế độ WB"),
                 ("c.1.pan", "Pan"),
                 ("c.1.tilt", "Tilt"),
                 ("c.1.zoom", "Zoom"),
@@ -710,6 +712,139 @@ mod tests {
         });
             run(local, addr)
         })
+    }
+
+    #[test]
+    fn xc_panel_checks_supported_modes_and_readback() {
+        let info = "/-wvhttp-01-/info.cgi?item=s&item=c";
+        let before =
+            "s.hardware:=CR-N500\ns.firmware:=1\nc.1.focus:=manual\nc.1.focus.list:=auto,manual";
+        let after = "s.hardware:=CR-N500\ns.firmware:=1\nc.1.focus:=auto";
+        for (ack, readback, ok) in [
+            ("c.1.focus:=auto", Some(after), true),
+            ("c.1.focus==auto", Some(before), false),
+            ("c.1.focus==?", None, false),
+        ] {
+            let mut replies = vec![
+                (info, 200, before),
+                (
+                    "/-wvhttp-01-/control.cgi?s.priority=0&c.1.focus=auto",
+                    200,
+                    ack,
+                ),
+            ];
+            if let Some(body) = readback {
+                replies.push((info, 200, body));
+            }
+            let result = http_fixture(replies, |local, addr| {
+                block_on(lens::xc(local, addr, "af", 1, || Ok(())))
+            });
+            assert_eq!(result.is_ok(), ok);
+        }
+        let result = http_fixture(vec![(info, 200, before)], |local, addr| {
+            block_on(lens::xc(local, addr, "af", 1, || Err("CAM".into())))
+        });
+        assert_eq!(result.unwrap_err(), "CAM");
+    }
+
+    #[test]
+    fn xc_panel_accepts_only_the_original_camera_and_firmware_after_writing() {
+        let info = "/-wvhttp-01-/info.cgi?item=s&item=c";
+        let before = "s.hardware:=CR-N500\ns.firmware:=1\nc.1.wb:=manual\nc.1.wb.list:=auto,manual";
+        for (model, firmware, success) in [
+            ("CR-N500", "1", true),
+            ("CR-N500", "2", false),
+            ("CR-N300", "1", false),
+        ] {
+            let after = format!("s.hardware:={model}\ns.firmware:={firmware}\nc.1.wb:=auto");
+            let result = http_fixture(
+                vec![
+                    (info, 200, before),
+                    (
+                        "/-wvhttp-01-/control.cgi?s.priority=0&c.1.wb=auto",
+                        200,
+                        "c.1.wb:=auto",
+                    ),
+                    (info, 200, &after),
+                ],
+                |local, addr| block_on(lens::xc(local, addr, "wb_auto", 0, || Ok(()))),
+            );
+            assert_eq!(result.is_ok(), success);
+            if success {
+                assert!(result.unwrap().contains("WB · auto"));
+            }
+        }
+    }
+
+    #[test]
+    fn aw_panel_rechecks_cam_before_saving_and_rejects_non_aw_devices() {
+        let id = "/cgi-bin/aw_cam?cmd=QID&res=1";
+        let result = http_fixture(
+            vec![
+                (id, 200, "OID:AW-UE160"),
+                ("/cgi-bin/aw_cam?cmd=QSV&res=1", 200, "OSV:1"),
+            ],
+            |local, addr| block_on(lens::aw(local, addr, "save", 1, || Err("CAM".into()))),
+        );
+        assert_eq!(result.unwrap_err(), "CAM");
+        let result = http_fixture(vec![(id, 200, "OID:AG-CX350")], |local, addr| {
+            block_on(lens::aw(local, addr, "recall", 1, || {
+                panic!("unexpected write")
+            }))
+        });
+        assert_eq!(result.unwrap_err(), INVALID);
+    }
+
+    #[test]
+    fn aw_panel_checks_mode_position_and_preset_response() {
+        let run = |op: &str, v, extra: Vec<(&str, u16, &str)>| {
+            let mut replies = vec![
+                ("/cgi-bin/aw_cam?cmd=QID&res=1", 200, "OID:AW-UE160"),
+                ("/cgi-bin/aw_cam?cmd=QSV&res=1", 200, "OSV:1"),
+            ];
+            replies.extend(extra);
+            http_fixture(replies, |local, addr| {
+                block_on(lens::aw(local, addr, op, v, || Ok(())))
+            })
+        };
+        assert!(run(
+            "iris",
+            50,
+            vec![("/cgi-bin/aw_ptz?cmd=%23D3&res=1", 200, "d31")]
+        )
+        .is_err());
+        assert!(run(
+            "zoom",
+            50,
+            vec![
+                ("/cgi-bin/aw_ptz?cmd=%23AXZAAA&res=1", 200, "axzAAA"),
+                ("/cgi-bin/aw_ptz?cmd=%23AXZ&res=1", 200, "axzAAA")
+            ]
+        )
+        .is_ok());
+        assert!(run(
+            "af",
+            1,
+            vec![
+                ("/cgi-bin/aw_ptz?cmd=%23D1&res=1", 200, "d10"),
+                ("/cgi-bin/aw_ptz?cmd=%23D11&res=1", 200, "d11"),
+                ("/cgi-bin/aw_ptz?cmd=%23D1&res=1", 200, "d10")
+            ]
+        )
+        .is_err());
+        assert!(run(
+            "save",
+            8,
+            vec![("/cgi-bin/aw_ptz?cmd=%23M07&res=1", 200, "s07")]
+        )
+        .is_ok());
+        assert!(run(
+            "recall",
+            1,
+            vec![("/cgi-bin/aw_ptz?cmd=%23R00&res=1", 200, "ER2")]
+        )
+        .is_err());
+        assert!(run("save", 9, vec![]).is_err());
     }
 
     #[test]

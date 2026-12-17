@@ -1157,7 +1157,7 @@ test('Bound IP panels isolate tracking, APC-R telemetry, preset confirmation and
   assert.ok(await arm(camera).isDisabled())
 })
 
-test('Bound IP panels send CX, AIDA, Sony SDK and Tail 2 commands on the selected interface',async t=>{
+test('Bound IP panels send CX, AIDA, Sony SDK, Tail 2, XC and AW commands on the selected interface',async t=>{
   const {page}=await openDesktop(t)
   await page.locator('.camera').first().waitFor()
   await mockDiscovery(page)
@@ -1179,7 +1179,12 @@ test('Bound IP panels send CX, AIDA, Sony SDK and Tail 2 commands on the selecte
     [1,'panasonic-aw-cx','cameras','p2','Bật','af'],
     [2,'aida','controllers','52381','Pan −','step_pan'],
     [3,'sony','cameras','sdk','Gửi Khẩu × 10','iris'],
-    [4,'obsbot','recording','rest','Bắt đầu ghi IP','record']
+    [4,'obsbot','recording','rest','Bắt đầu ghi IP','record'],
+    [5,'canon','cameras','xc','WB tự động','wb_auto'],
+    [6,'panasonic-aw-cx','controllers','aw','Gửi Vị trí zoom %','zoom'],
+    [7,'panasonic-aw-cx','presets','aw','Gọi preset','recall'],
+    [8,'canon','controllers','xc','Gửi Vị trí zoom %','zoom'],
+    [9,'panasonic-aw-cx','cameras','aw','Gửi Vị trí iris %','iris']
   ]){
     await button(page,'Add by IP…').click()
     await editor.getByLabel('Camera type').selectOption(kind)
@@ -1191,6 +1196,7 @@ test('Bound IP panels send CX, AIDA, Sony SDK and Tail 2 commands on the selecte
     await button(editor,'Đóng').click()
     await button(page.locator('#cameras .ids'),String(cam)).click()
     const p=page.locator('#'+scope+' .ip-panel')
+    await p.getByLabel('Đường điều khiển').selectOption(route)
     await button(p,'Đọc card mạng').click()
     await p.getByLabel('Card gửi lệnh').selectOption('7@192.0.2.1/24')
     if(cam===1){
@@ -1214,5 +1220,48 @@ test('Bound IP panels send CX, AIDA, Sony SDK and Tail 2 commands on the selecte
     await p.getByLabel('Đường điều khiển').selectOption('external')
     if(cam===3)await page.waitForFunction(token=>window.closedSession===token,request.session)
     assert.equal(await p.getByLabel(/Đã đối chiếu/).isChecked(),false)
+  }
+})
+
+test('Remaining IP camera types route by CAM through Middle Control and relock on port change',async t=>{
+  const {page}=await openDesktop(t)
+  await page.locator('.camera').first().waitFor()
+  const button=(p,name)=>p.getByRole('button',{name,exact:true})
+  const editor=page.locator('.ip-editor')
+  const panel=page.locator('#cameras .ip-panel')
+  await page.evaluate(()=>{
+    const original=window.fetch.bind(window)
+    window.fetch=async (url,init)=>{
+      if(!String(url).endsWith('/panel_command'))return original(url,init)
+      window.relayRequest=JSON.parse(init.body).request
+      return Response.json('Phản hồi CAM '+window.relayRequest.cam,{headers:{'Tauri-Response':'ok'}})
+    }
+  })
+  const kinds=['canon-eos-r','lumix','blackmagic','sony-legacy','z-cam','ptzoptics','birddog','visca_ip']
+  for(const [i,kind] of kinds.entries()){
+    const cam=i+1
+    await button(page,'Add by IP…').click()
+    await editor.getByLabel('Camera type').selectOption(kind)
+    await editor.getByLabel('IP address').fill('192.0.2.'+(100+cam))
+    await button(editor,'Add').click()
+    await editor.getByLabel('Gán CAM').selectOption(String(cam))
+    await button(editor,'Thay camera').click()
+    await editor.getByText(new RegExp('· CAM '+cam+'$')).first().waitFor()
+    await button(editor,'Đóng').click()
+    await button(page.locator('#cameras .ids'),String(cam)).click()
+    const route=panel.getByLabel('Đường điều khiển')
+    assert.equal(await route.inputValue(),'companion')
+    const send=button(panel,'Gửi WB · K')
+    assert.ok(await send.isDisabled())
+    await panel.getByLabel(/Đã đối chiếu/).check()
+    await send.click()
+    await panel.getByText('Phản hồi CAM '+cam).waitFor()
+    const r=await page.evaluate(()=>window.relayRequest)
+    assert.deepEqual([r.cam,r.route,r.op,r.value,r.nic],[cam,'companion','wb',5600,null])
+    await route.selectOption('external')
+    assert.ok(await send.isDisabled())
+    await button(panel,'Đọc trạng thái').click()
+    await panel.getByText('Phản hồi CAM '+cam).waitFor()
+    assert.equal(await page.evaluate(()=>window.relayRequest.route),'external')
   }
 })

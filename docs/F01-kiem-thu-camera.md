@@ -84,6 +84,24 @@ Với [AIDA PTZ4K-NDI](https://aidaimaging.com/wp-content/uploads/2024/09/PTZ4K-
 
 Các tham chiếu trên dùng để thiết kế thử nghiệm. Phiên bản trả về do thiết bị tự khai báo. Tính năng này không cài hoặc cập nhật firmware.
 
+## Canon XC và Panasonic AW trực tiếp
+
+Gán camera vào CAM, chọn đúng đường HTTP 80 và card mạng, rồi bấm **Đọc trạng thái**. Ghi model, phiên bản do máy trả về, giá trị ban đầu và ảnh trên máy. Nếu đã lưu serial, ứng dụng yêu cầu ONVIF trả về đúng serial qua card này. Chỉ thử trên LAN tin cậy và ngoài giờ phát. Hai đường này chưa gửi tài khoản HTTP. Nếu camera yêu cầu xác thực, ghi nhận lỗi và giữ nguyên thiết lập bảo mật.
+
+| Panel | Canon XC | Panasonic AW |
+|---|---|---|
+| Camera | Bật hoặc tắt AF, đặt vị trí nét khi lấy nét thủ công, chuyển WB sang tự động | Bật hoặc tắt AF và auto iris. Đặt vị trí nét hoặc iris khi chế độ tương ứng đang thủ công |
+| Motion | Đặt vị trí zoom theo khoảng máy công bố | Đặt vị trí zoom theo thang AW |
+| Presets | Chỉ qua ứng dụng gốc | Gọi hoặc xác nhận ghi đè preset 1–8, tương ứng 00–07 trên giao thức |
+
+1. Với [Canon XC](https://output.nl/u/images/canon-xc-control-protocol-specifications-005.pdf#page=79), đối chiếu danh sách chế độ và giới hạn trả về từ info.cgi. Panel dùng control.cgi không giữ phiên, ưu tiên 0. Giá trị 0–100% nội suy giữa min và max của thông số. Máy chỉ hỗ trợ zoom theo hướng hoặc thiếu giới hạn sẽ không nhận lệnh vị trí. Thử AF, tắt AF, đặt nét và zoom gần giá trị ban đầu. Kiểm tra WB tự động nếu máy hỗ trợ rồi khôi phục WB trên máy.
+2. Với [Panasonic AW-UE160](https://eww.pass.panasonic.co.jp/pro-av/support/content/guide/DEF/UE160/AW-UE160_InterfaceSpecification_E.pdf#page=66), chọn **Panasonic AW** thay cho CX P2 trong Camera. Kiểm tra D1, D3 và ba vị trí AXF, AXI, AXZ. 0–100% tương ứng mã 555–FFF hệ 16. Đây là vị trí điều khiển, không phải trị số khẩu hay độ phóng đại quang học. Dùng ô preset trống, thử hủy trước khi lưu, chừa khoảng trống quanh đầu quay rồi gọi lại. Phản hồi sNN chỉ xác nhận số ô, cần quan sát chuyển động thực tế.
+3. Đọc lại sau khi ống kính dừng. Nếu lần đọc ngay sau ghi chưa khớp, panel báo chưa xác nhận và không tự gửi lại. Khôi phục giá trị ban đầu, ghi riêng kết quả cho từng firmware. Thử thay đổi CAM và ngắt mạng giữa hai lần đọc.
+
+### Điều khiển qua Middle Control theo CAM
+
+Cả 14 lựa chọn trong danh mục đều có đường TCP 11580 và 11584. Với EOS R, LUMIX, Blackmagic, Sony Legacy, Z CAM, PTZOptics, BirdDog và Generic VISCA, đây là hai lựa chọn của panel. Các phép đọc riêng trong Controllers và thử bù sáng Generic VISCA vẫn độc lập. Đối chiếu số CAM trong cả hai ứng dụng trước khi mở khóa. Đường TCP không kiểm chứng serial hay IP vật lý. Ghi riêng kết quả qua ứng dụng gốc và qua kết nối trực tiếp.
+
 ## Panel điều khiển sáu nhóm
 
 1. Gán camera hoặc APC-R vào CAM trong Controllers. Đọc thông tin máy, lưu thông số ban đầu và đối chiếu serial. Dùng thiết bị không phát sóng và để trống vùng chuyển động.

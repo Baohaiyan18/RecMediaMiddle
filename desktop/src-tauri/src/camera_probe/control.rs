@@ -85,12 +85,6 @@ pub async fn panel_command(
     let op = p.op.as_str();
     let v = p.value;
     let check = || lookup().map(|_| ());
-    if !matches!(
-        kind.as_str(),
-        "apcr" | "sony" | "telycam" | "aida" | "obsbot" | "panasonic-aw-cx"
-    ) {
-        return Err(UNSUPPORTED.into());
-    }
     if let Some(port) = match p.route.as_str() {
         "companion" => Some(11580),
         "external" => Some(11584),
@@ -131,7 +125,8 @@ pub async fn panel_command(
         return Ok(result);
     }
     if let Some(serial) = expected.as_ref() {
-        if matches!(kind.as_str(), "aida" | "telycam" | "obsbot")
+        if (matches!(kind.as_str(), "aida" | "telycam" | "obsbot")
+            || matches!(p.route.as_str(), "xc" | "aw"))
             && crate::identity::camera_identity(nic.index, local, nic.prefix, target)
                 .await?
                 .serial
@@ -160,6 +155,8 @@ pub async fn panel_command(
             );
             fields.join(" | ")
         }
+        ("canon", "xc") => lens::xc(local, addr(80), op, v, validate).await?,
+        ("panasonic-aw-cx", "aw") => lens::aw(local, addr(80), op, v, validate).await?,
         ("panasonic-aw-cx", "p2") => {
             let info = p2::read(local, addr(49152), &p.user, &p.password).await?;
             if expected.is_some() && info.serial != expected {

@@ -120,6 +120,8 @@ Lựa chọn thứ 14 do dự án bổ sung để thử giao thức. Chưa xác 
 - [x] **AIDA** · Đọc bảng iris, gain và shutter từ HTTP 80 khi chọn cấu hình VISCA. Chọn bảng shutter theo frame rate. Giữ mã gốc, phân biệt giá trị theo máy và ước tính.
 - [x] **Telycam** · Chọn VISCA ở panel Camera để chuyển mục tiêu trái/phải và xác nhận trước khi ghi vị trí 251, 253, 255 hoặc 254. Vị trí 254 còn thử nghiệm.
 - [x] **Sony SDK** · Có thể giữ một phiên theo panel sau lệnh đầu. Kiểm tra lại IP, CAM, card, MAC và model trước khi gửi. Đóng khi bỏ chọn hoặc đổi đích.
+- [x] **Canon XC và Panasonic AW** · Thêm [điều khiển trực tiếp trên HTTP 80](./docs/F01-kiem-thu-camera.md#canon-xc-và-panasonic-aw-trực-tiếp) cho Camera và Motion. AW có thêm Presets. Đọc lại chế độ hoặc vị trí sau khi ghi, kiểm tra serial ONVIF nếu đã lưu.
+- [x] **API Middle Control** · Cho phép chọn TCP 11580 hoặc 11584 cho cả 13 nhóm camera và Generic VISCA. Gửi theo CAM đã gán trong Camera, Motion, Presets và Record Center. Khả năng thực hiện từng lệnh phụ thuộc ứng dụng gốc và thiết bị kết nối.
 - [ ] Đối chiếu danh sách lệnh theo từng model và kiểm tra tương thích với ứng dụng gốc trên thiết bị thật.
 - [ ] **F01.6 · Kiểm thử máy thật.** Ưu tiên Canon CR-N và Panasonic AW. Xác minh riêng từng model, phiên bản phần mềm, quyền truy cập và cổng.
 - [x] Lập [bảng kiểm thử theo model và firmware](./docs/F01-kiem-thu-camera.md) cho 13 nhóm camera, có biên bản F01.5 và tách riêng hai đường điều khiển Blackmagic qua IP trực tiếp và input ATEM.
@@ -149,6 +151,13 @@ Khi gán APC-R qua IP, ứng dụng dừng chuyển động gimbal mô phỏng v
 **Nghiệm thu** — Ngắt gimbal khi APC-R vẫn online phải khóa điều khiển chuyển động và giữ kết nối camera. Bỏ gán APC-R không xóa camera cùng CAM.
 
 ## 5. Kiểm thử và bàn giao
+
+### F01.6 · Canon XC, Panasonic AW và API theo CAM · 17/12/2026
+
+- [x] Đối chiếu phạm vi chức năng của CanonXcDriver và PanasonicAwDriver trong bản 4.2.0. Đã ghi [các lệnh và giới hạn cần thử](./docs/F01-kiem-thu-camera.md#canon-xc-và-panasonic-aw-trực-tiếp).
+- [x] Rust 85/85. Máy chủ HTTP giả lập kiểm tra lệnh, phản hồi từ chối, chế độ thủ công, giới hạn, đọc lại, đổi model hoặc firmware và chặn ghi khi đổi CAM. Cargo fmt đạt. Clippy còn ba cảnh báo cũ, kiểm tra với -D warnings chưa đạt.
+- [x] Build React và NSIS Windows x64 debug đạt. SHA-256 bộ cài `6ABE1C84B056D3089CD21B6B5DBAD351307F88DD7ED52B9ABC09F7F9CD5F092E`. Desktop 74/74 và 1/1 bài bổ sung chạy riêng cho tám loại camera qua hai cổng API. Kiểm tra panel dùng IPC giả lập.
+- [ ] Chờ thử trên máy thật. Ghi model, firmware, quyền HTTP, vị trí sau khi ống kính dừng, số ô preset AW và kết quả khôi phục. Kiểm tra riêng ánh xạ CAM trong ứng dụng gốc.
 
 ### F02.1 · Chuyển động APC-R V2 trực tiếp · 16/12/2026
 
