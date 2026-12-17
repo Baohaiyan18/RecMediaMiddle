@@ -167,6 +167,7 @@ Khi gán APC-R qua IP, ứng dụng dừng chuyển động gimbal mô phỏng v
 
 - [x] Rust 105/105, gồm bài nhận phản hồi `tds:Device` cho probe thứ hai, từ chối mã truy vấn lạ và kiểu `Device` sai namespace. Bài UDP loopback cũ vẫn đạt.
 - [ ] Các mục còn lại của kế hoạch đều cần thiết bị thật (camera, switcher ATEM, APC-R). Không còn hạng mục phần mềm mở.
+- [x] Lập [hướng dẫn kiểm thử thiết bị thật từng bước](./docs/Huong-dan-test-thiet-bi-that.md) theo thứ tự A–J, từ thêm camera đến APC-R và Middle Updater.
 
 ### Sony Savonar, ATEM hai chiều, Zoom Loop/Shake IP và firmware APC-R · 17/12/2026
 

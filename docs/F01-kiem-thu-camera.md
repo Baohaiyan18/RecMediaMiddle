@@ -1,5 +1,7 @@
 # F01 · Kiểm thử camera theo model và firmware
 
+Làm lần lượt theo [hướng dẫn kiểm thử thiết bị thật từng bước](./Huong-dan-test-thiet-bi-that.md). Tài liệu này giữ chi tiết giao thức và các bảng kết quả.
+
 Chưa có kết quả từ thiết bị thật. Các dòng dưới đây dành cho lần thử đầu tiên. Ưu tiên máy VISCA có sẵn cho F01.5, tiếp theo là Canon CR-N và Panasonic AW khi có máy. Mã nhóm lấy từ [danh mục camera](../desktop/src/camera-types.json). Dòng F01.5 dùng loại Generic VISCA over IP do dự án bổ sung.
 
 ## Bảng kết quả

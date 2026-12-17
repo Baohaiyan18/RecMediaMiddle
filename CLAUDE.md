@@ -16,7 +16,7 @@ Hướng dẫn cho Claude Code khi làm việc trong repo **RecMediaMiddle**: b�
 | `desktop/src-tauri/src/{discovery,identity,interfaces,camera_visca}.rs` | WS-Discovery ONVIF, đọc serial ONVIF + kiểm tra cùng mạng con, liệt kê card IPv4 Windows, VISCA over IP F01.5. |
 | `desktop/atem.cjs`, `desktop/atem-link.cjs` | Helper Node dùng `atemSocketChild` của `atem-connection`; được đóng gói vào `resources/atem/` (xem `tauri.conf.json`). |
 | `desktop/tests/` | `*.test.mjs` chạy WebView2 thật qua Playwright (`npm run test:desktop`), cần EXE debug đã build. `unit-*.test.mjs` là test Node thuần, không cần EXE. |
-| `docs/` | Biên bản kiểm thử (`F01-kiem-thu-camera.md`, `F06-Middle-Updater.md`), ảnh bằng chứng, log QA. |
+| `docs/` | Hướng dẫn thử máy thật từng bước (`Huong-dan-test-thiet-bi-that.md`), biên bản kiểm thử (`F01-kiem-thu-camera.md`, `F06-Middle-Updater.md`), ảnh bằng chứng, log QA. |
 | `Ke-hoach-*.md`, `BA-*.md`, `Chuyen-giao-*.md` | Kế hoạch triển khai, BA và tài liệu chuyển giao. Cập nhật checkbox kế hoạch khi bàn giao. |
 | `Middle-Control-Pro.html` | Demo HTML một file, deploy GitHub Pages khi đổi trên `main`. |
 | `Middle-Control-4.2.0-REA-evidence.json` | Bằng chứng phân tích tĩnh bản gốc (REA). |
