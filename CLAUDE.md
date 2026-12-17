@@ -41,6 +41,8 @@ npm run release                                     # bộ cài phát hành, kè
 
 Bộ cài phát hành: `scripts/prepare-runtime.mjs` chép node (và FFmpeg nếu có) vào `src-tauri/runtime/` (không commit), `tauri.release.conf.json` đóng gói thư mục đó; `runtime.rs` tìm theo thứ tự biến môi trường → bản đóng gói → PATH. Bộ cài cài cho cả máy (cần admin), tự thêm/xóa rule Windows Firewall "Middle Control (RecMedia)" cho mạng Private/Domain qua `src-tauri/windows/installer-hooks.nsh`. Phiên bản chỉ sửa ở `desktop/package.json` (`npm version`); `tauri.conf.json` và log đọc từ đó. Log ở `%LOCALAPPDATA%\studio.recmedia.middlecontrol\logs`, mức log qua `MIDDLE_LOG`.
 
+Ký số: `scripts/sign.mjs` (signCommand của bản release) đọc `MIDDLE_SIGN_PFX`+`MIDDLE_SIGN_PASSWORD` hoặc `MIDDLE_SIGN_THUMBPRINT`; thiếu thì bỏ qua, `MIDDLE_SIGN_REQUIRED=1` để báo lỗi. CI: `.github/workflows/release-windows.yml` (tag `v*` → Release nháp kèm bộ cài, SHA256SUMS và gói symbol exe+PDB). Giải mã file crash của khách: giải nén gói symbol đúng build rồi chạy `middle-control.exe --symbolize crash-*.txt` → `crash-*.symbols.txt`.
+
 Clippy hiện còn ba cảnh báo cũ (rtsp.rs, camera_probe.rs, studio.rs); không thêm cảnh báo mới.
 
 ## Quy ước khi thêm driver hoặc lệnh

@@ -2,6 +2,7 @@
 mod camera_probe;
 mod camera_visca;
 mod companion;
+mod crash;
 mod discovery;
 mod identity;
 mod interfaces;
@@ -243,6 +244,9 @@ fn main() {
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--sony-probe")) {
         logging::install_panic_hook(logging::fallback_dir());
         std::process::exit(camera_probe::sony::worker());
+    }
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--symbolize")) {
+        std::process::exit(crash::symbolize_cli(std::env::args_os().nth(2)));
     }
     tauri::Builder::default()
         .plugin(logging::plugin())

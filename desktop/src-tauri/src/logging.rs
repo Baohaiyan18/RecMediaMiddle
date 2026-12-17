@@ -172,9 +172,10 @@ pub fn install_panic_hook(dir: Option<PathBuf>) {
                  Thread: {thread}\n\
                  Vị trí: {location}\n\
                  Lỗi: {message}\n\n\
-                 Backtrace:\n{}\n",
+                 Backtrace:\n{}\n\n{}",
                 std::env::args().collect::<Vec<_>>(),
-                std::backtrace::Backtrace::force_capture()
+                std::backtrace::Backtrace::force_capture(),
+                crate::crash::addresses()
             );
             let _ = std::fs::create_dir_all(dir);
             let _ = std::fs::write(dir.join(file), report);

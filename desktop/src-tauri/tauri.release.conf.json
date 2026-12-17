@@ -3,6 +3,9 @@
   "bundle": {
     "resources": {
       "runtime/": "runtime/"
+    },
+    "windows": {
+      "signCommand": "node ../scripts/sign.mjs %1"
     }
   }
 }

@@ -1,0 +1,147 @@
+name: Build Windows installer
+
+# Tag v* (ví dụ v0.2.0, phải khớp version trong desktop/package.json) tạo bản Release nháp.
+# Chạy tay (workflow_dispatch) chỉ tạo artifact để thử.
+#
+# Cấu hình tùy chọn trong Settings của repo:
+#   secrets.WINDOWS_PFX_BASE64, secrets.WINDOWS_PFX_PASSWORD  chứng chỉ ký số (.pfx mã hóa base64)
+#   vars.FFMPEG_ZIP_URL, vars.FFMPEG_ZIP_SHA256                 gói zip FFmpeg LGPL để đóng gói
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-windows-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: desktop
+    env:
+      NODE_BUNDLE_MAJOR: '24'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_BUNDLE_MAJOR }}
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
+      - name: Cài phụ thuộc
+        run: npm ci
+
+      - name: Kiểm tra tag khớp phiên bản
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME khác package.json $version" }
+
+      - name: Kiểm thử
+        run: |
+          cargo fmt --manifest-path src-tauri/Cargo.toml --check
+          cargo test --manifest-path src-tauri/Cargo.toml --locked
+          npm run test:unit
+
+      - name: Tải Node.js chính thức để đóng gói (kèm LICENSE)
+        run: |
+          $v = node -p "process.version"
+          $base = "https://nodejs.org/dist/$v"
+          $zip = "$env:RUNNER_TEMP\node-$v-win-x64.zip"
+          Invoke-WebRequest "$base/node-$v-win-x64.zip" -OutFile $zip
+          $expected = ((Invoke-WebRequest "$base/SHASUMS256.txt").Content -replace "`r" -split "`n" |
+            Where-Object { $_ -match "  node-$v-win-x64.zip$" }) -replace '\s.*$', ''
+          $actual = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          if (-not $expected -or $expected -ne $actual) { throw "SHA-256 của Node.js không khớp" }
+          Expand-Archive $zip "$env:RUNNER_TEMP\node" -Force
+          "NODE_BUNDLE=$env:RUNNER_TEMP\node\node-$v-win-x64\node.exe" >> $env:GITHUB_ENV
+
+      - name: Tải FFmpeg (nếu đã cấu hình)
+        if: vars.FFMPEG_ZIP_URL != ''
+        env:
+          FFMPEG_ZIP_URL: ${{ vars.FFMPEG_ZIP_URL }}
+          FFMPEG_ZIP_SHA256: ${{ vars.FFMPEG_ZIP_SHA256 }}
+        run: |
+          $zip = "$env:RUNNER_TEMP\ffmpeg.zip"
+          Invoke-WebRequest $env:FFMPEG_ZIP_URL -OutFile $zip
+          $actual = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          if ($env:FFMPEG_ZIP_SHA256.ToLower() -ne $actual) { throw "SHA-256 của FFmpeg không khớp ($actual)" }
+          Expand-Archive $zip "$env:RUNNER_TEMP\ffmpeg" -Force
+          $exe = Get-ChildItem "$env:RUNNER_TEMP\ffmpeg" -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          if (-not $exe) { throw "Không thấy ffmpeg.exe trong gói" }
+          "MIDDLE_FFMPEG_BUNDLE=$($exe.FullName)" >> $env:GITHUB_ENV
+
+      - name: Chuẩn bị chứng chỉ ký số (nếu đã cấu hình)
+        env:
+          PFX_BASE64: ${{ secrets.WINDOWS_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
+        run: |
+          if (-not $env:PFX_BASE64) {
+            Write-Output "::warning::Chưa cấu hình WINDOWS_PFX_BASE64: bộ cài KHÔNG được ký số"
+            exit 0
+          }
+          $pfx = "$env:RUNNER_TEMP\sign.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_BASE64))
+          "MIDDLE_SIGN_PFX=$pfx" >> $env:GITHUB_ENV
+          "MIDDLE_SIGN_PASSWORD=$env:PFX_PASSWORD" >> $env:GITHUB_ENV
+          "MIDDLE_SIGN_REQUIRED=1" >> $env:GITHUB_ENV
+
+      - name: Build bộ cài
+        run: |
+          node scripts/prepare-runtime.mjs --node $env:NODE_BUNDLE
+          npx tauri build --config src-tauri/tauri.release.conf.json
+
+      - name: Gom bộ cài, SHA-256 và symbol
+        id: collect
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $build = git rev-parse --short=10 HEAD
+          $out = "$env:RUNNER_TEMP\dist"
+          New-Item -ItemType Directory $out | Out-Null
+          $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          Copy-Item $setup.FullName $out
+          # exe + PDB cùng build để giải mã crash: middle-control.exe --symbolize crash-*.txt
+          Compress-Archive -Path src-tauri/target/release/middle-control.exe, src-tauri/target/release/middle_control.pdb `
+            -DestinationPath "$out\Middle-Control_${version}_symbols_$build.zip"
+          Copy-Item src-tauri/runtime/manifest.json "$out\runtime-manifest.json"
+          Get-ChildItem $out -File | Where-Object Name -ne SHA256SUMS.txt | ForEach-Object {
+            "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
+          } | Set-Content "$out\SHA256SUMS.txt" -Encoding utf8
+          Get-Content "$out\SHA256SUMS.txt"
+          "dir=$out" >> $env:GITHUB_OUTPUT
+          if (Test-Path $env:RUNNER_TEMP\sign.pfx) { Remove-Item $env:RUNNER_TEMP\sign.pfx }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: middle-control-windows
+          path: ${{ steps.collect.outputs.dir }}
+          if-no-files-found: error
+
+      - name: Tạo Release nháp
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIST: ${{ steps.collect.outputs.dir }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME --repo $env:GITHUB_REPOSITORY --draft `
+            --title "Middle Control $env:GITHUB_REF_NAME" --notes "Bộ cài Windows. Kiểm tra SHA256SUMS.txt trước khi gửi khách." `
+            (Get-ChildItem $env:DIST -File).FullName
