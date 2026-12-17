@@ -80,9 +80,7 @@ impl Receiver {
         let target = Arc::downgrade(&latest);
         std::thread::spawn(move || {
             while target.strong_count() > 0 {
-                let mut cmd = Command::new(
-                    std::env::var_os("MIDDLE_FFMPEG").unwrap_or_else(|| "ffmpeg".into()),
-                );
+                let mut cmd = Command::new(crate::runtime::ffmpeg());
                 #[cfg(windows)]
                 {
                     use std::os::windows::process::CommandExt;

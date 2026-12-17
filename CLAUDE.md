@@ -36,7 +36,10 @@ cargo fmt --manifest-path src-tauri/Cargo.toml --check
 npm run test:unit                                   # test Node thuần
 npm run tauri build -- --debug --bundles nsis       # EXE + bộ cài debug, cần trước test:desktop
 npm run test:desktop                                # WebView2, chạy tuần tự
+npm run release                                     # bộ cài phát hành, kèm node.exe; FFmpeg qua MIDDLE_FFMPEG_BUNDLE=<ffmpeg.exe>
 ```
+
+Bộ cài phát hành: `scripts/prepare-runtime.mjs` chép node (và FFmpeg nếu có) vào `src-tauri/runtime/` (không commit), `tauri.release.conf.json` đóng gói thư mục đó; `runtime.rs` tìm theo thứ tự biến môi trường → bản đóng gói → PATH. Log ở `%LOCALAPPDATA%\studio.recmedia.middlecontrol\logs`, mức log qua `MIDDLE_LOG`.
 
 Clippy hiện còn ba cảnh báo cũ (rtsp.rs, camera_probe.rs, studio.rs); không thêm cảnh báo mới.
 

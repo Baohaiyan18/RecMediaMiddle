@@ -109,7 +109,7 @@ pub async fn atem_link_start(
     }
     atem_link_stop(request.token.clone()).await;
     let dir = app.path().resource_dir().map_err(|_| DOWN)?.join("atem");
-    let mut cmd = tokio::process::Command::new("node");
+    let mut cmd = tokio::process::Command::new(crate::runtime::node());
     #[cfg(windows)]
     cmd.creation_flags(0x08000000);
     let mut child = cmd

@@ -162,6 +162,11 @@ pub(super) async fn operate(
     Err(error.into())
 }
 
+/// Thư mục Middle Control 4.2.0 có Sony SDK, dùng cho tự kiểm tra thành phần.
+pub fn sdk_dir() -> Option<PathBuf> {
+    install().ok()
+}
+
 fn install() -> ReadResult<PathBuf> {
     let base = PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or(MISSING)?)
         .join("Programs/Middle Control");

@@ -151,7 +151,7 @@ pub fn apcr_firmware_reference(
     Ok(r)
 }
 
-fn updater() -> Option<PathBuf> {
+pub(crate) fn updater() -> Option<PathBuf> {
     let mut roots = Vec::new();
     if let Some(p) = std::env::var_os("LOCALAPPDATA") {
         roots.push(PathBuf::from(p).join("Programs"));

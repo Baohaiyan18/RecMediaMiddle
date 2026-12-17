@@ -576,3 +576,6 @@ dialog p { margin: var(--space-2) 0; color: var(--text-secondary) }
 .ip-panel .apcr-hold { touch-action: none; user-select: none }
 .ip-panel small { color: var(--text-secondary) }
 .ip-panel output { font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
+.components { list-style: none; padding: 0; margin: 0 0 var(--space-2) }
+.components li { padding: var(--space-1) 0 }
+.components small { display: block; color: var(--text-secondary); font-family: var(--font-mono); overflow-wrap: anywhere }

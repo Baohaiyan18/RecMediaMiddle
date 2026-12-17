@@ -6,6 +6,7 @@ mod discovery;
 mod identity;
 mod interfaces;
 mod logging;
+mod runtime;
 mod studio;
 mod support;
 
@@ -190,7 +191,9 @@ fn init(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     };
     std::fs::create_dir_all(&dir)?;
     let path = dir.join("simulation-v1.json");
+    runtime::init(app.path().resource_dir().ok());
     logging::startup(app.handle(), &path);
+    runtime::log_check();
     let mut studio = Studio::default();
     studio.pro = std::env::var("MIDDLE_CONTROL_PRO").as_deref() != Ok("0");
     match std::fs::File::open(&path) {
@@ -293,7 +296,8 @@ fn main() {
             support::support_info,
             support::open_log_folder,
             support::reveal_export,
-            support::export_diagnostics
+            support::export_diagnostics,
+            runtime::runtime_check
         ])
         .build(tauri::generate_context!())
         .expect("Middle Control startup failed")

@@ -1,7 +1,7 @@
 //! Mục Hỗ trợ: mở thư mục log và xuất gói chẩn đoán `.zip` để khách gửi về.
 //!
 //! Gói gồm `system.txt` (phiên bản, Windows, WebView2, card mạng, biến môi trường,
-//! node/ffmpeg), toàn bộ file log, các file crash và cấu hình đã che thông tin nhạy cảm.
+//! thành phần node/ffmpeg/Sony SDK), toàn bộ file log, các file crash và cấu hình đã che thông tin nhạy cảm.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -12,8 +12,9 @@ use tauri::{AppHandle, Manager, State};
 use crate::logging::{self, redact};
 
 const PREFIX: &str = "MiddleControl-chan-doan-";
-const ENV_VARS: [&str; 5] = [
+const ENV_VARS: [&str; 6] = [
     "MIDDLE_LOG",
+    "MIDDLE_NODE",
     "MIDDLE_EXPORT_DIR",
     "MIDDLE_FFMPEG",
     "MIDDLE_CONTROL_PRO",
@@ -89,23 +90,6 @@ pub fn reveal_export(path: String) -> Result<(), String> {
     explorer(path.as_os_str(), true)
 }
 
-fn tool_version(label: &str, exe: std::ffi::OsString, arg: &str) -> String {
-    let mut cmd = Command::new(&exe);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x08000000);
-    }
-    match cmd.arg(arg).output() {
-        Ok(out) => {
-            let text = String::from_utf8_lossy(&out.stdout);
-            let first = text.lines().next().unwrap_or("").trim();
-            format!("{label} ({}): {first}", exe.to_string_lossy())
-        }
-        Err(e) => format!("{label} ({}): KHÔNG CHẠY ĐƯỢC ({e})", exe.to_string_lossy()),
-    }
-}
-
 fn system_text(app: &AppHandle, config: &Path) -> String {
     let mut lines: Vec<String> = logging::system_report(app, config)
         .into_iter()
@@ -121,12 +105,7 @@ fn system_text(app: &AppHandle, config: &Path) -> String {
         let value = std::env::var(name).unwrap_or_else(|_| "(không đặt)".into());
         lines.push(format!("{name}={value}"));
     }
-    lines.push(tool_version("node", "node".into(), "--version"));
-    lines.push(tool_version(
-        "ffmpeg",
-        std::env::var_os("MIDDLE_FFMPEG").unwrap_or_else(|| "ffmpeg".into()),
-        "-version",
-    ));
+    lines.extend(crate::runtime::check().iter().map(crate::runtime::describe));
     lines.join("\r\n") + "\r\n"
 }
 

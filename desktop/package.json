@@ -17,7 +17,8 @@
     "build": "vite build",
     "tauri": "tauri",
     "test:desktop": "node --test --test-concurrency=1 tests/overview.test.mjs tests/lab.test.mjs tests/views.test.mjs tests/pro.test.mjs tests/hardware.test.mjs tests/atem.test.mjs tests/support.test.mjs",
-    "test:unit": "node --test tests/unit-ip.test.mjs tests/unit-log.test.mjs"
+    "test:unit": "node --test tests/unit-ip.test.mjs tests/unit-log.test.mjs",
+    "release": "node scripts/prepare-runtime.mjs && tauri build --config src-tauri/tauri.release.conf.json"
   },
   "private": true
 }
