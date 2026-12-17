@@ -9,6 +9,7 @@ const SOAP: &str = "http://www.w3.org/2003/05/soap-envelope";
 const ADDRESS: &str = "http://schemas.xmlsoap.org/ws/2004/08/addressing";
 const DISCOVERY: &str = "http://schemas.xmlsoap.org/ws/2005/04/discovery";
 const VIDEO: &str = "http://www.onvif.org/ver10/network/wsdl";
+const DEVICE: &str = "http://www.onvif.org/ver10/device/wsdl";
 
 #[derive(Debug, serde::Serialize)]
 pub struct FoundCamera {
@@ -46,14 +47,21 @@ fn scan(ip: Ipv4Addr, target: SocketAddrV4, timeout: Duration) -> io::Result<Vec
     let socket = UdpSocket::bind((ip, 0))?;
     socket2::SockRef::from(&socket).set_multicast_if_v4(&ip)?;
     socket.set_multicast_ttl_v4(1)?;
-    let id = format!("uuid:{}", uuid::Uuid::new_v4());
-    let probe = format!(
-        r#"<s:Envelope xmlns:s="{SOAP}" xmlns:a="{ADDRESS}" xmlns:d="{DISCOVERY}" xmlns:dn="{VIDEO}">
+    // Some devices answer only a tds:Device probe, so send both types.
+    let ids = [(VIDEO, "NetworkVideoTransmitter"), (DEVICE, "Device")].map(|(ns, kind)| {
+        let id = format!("uuid:{}", uuid::Uuid::new_v4());
+        let probe = format!(
+            r#"<s:Envelope xmlns:s="{SOAP}" xmlns:a="{ADDRESS}" xmlns:d="{DISCOVERY}" xmlns:t="{ns}">
 <s:Header><a:MessageID>{id}</a:MessageID><a:To>urn:schemas-xmlsoap-org:ws:2005:04:discovery</a:To>
 <a:Action>{DISCOVERY}/Probe</a:Action></s:Header>
-<s:Body><d:Probe><d:Types>dn:NetworkVideoTransmitter</d:Types></d:Probe></s:Body></s:Envelope>"#
-    );
-    socket.send_to(probe.as_bytes(), target)?;
+<s:Body><d:Probe><d:Types>t:{kind}</d:Types></d:Probe></s:Body></s:Envelope>"#
+        );
+        (id, probe)
+    });
+    for (_, probe) in &ids {
+        socket.send_to(probe.as_bytes(), target)?;
+    }
+    let ids = ids.map(|(id, _)| id);
     let deadline = Instant::now() + timeout;
     let mut found = BTreeMap::<_, BTreeSet<_>>::new();
     let mut buffer = vec![0; 65535];
@@ -66,7 +74,7 @@ fn scan(ip: Ipv4Addr, target: SocketAddrV4, timeout: Duration) -> io::Result<Vec
                     if peer == ip {
                         continue;
                     }
-                    for endpoint in probe_matches(&buffer[..len], &id) {
+                    for endpoint in probe_matches(&buffer[..len], &ids) {
                         found.entry(peer).or_default().insert(endpoint);
                     }
                 }
@@ -113,7 +121,7 @@ fn summarize(found: BTreeMap<Ipv4Addr, BTreeSet<Option<String>>>) -> Vec<FoundCa
         .collect()
 }
 
-fn probe_matches(bytes: &[u8], id: &str) -> Vec<Option<String>> {
+fn probe_matches(bytes: &[u8], ids: &[String]) -> Vec<Option<String>> {
     let Ok(xml) = std::str::from_utf8(bytes) else {
         return vec![];
     };
@@ -126,7 +134,11 @@ fn probe_matches(bytes: &[u8], id: &str) -> Vec<Option<String>> {
             .children()
             .filter(|n| n.has_tag_name((SOAP, "Header")))
             .flat_map(|n| n.children())
-            .any(|n| n.has_tag_name((ADDRESS, "RelatesTo")) && n.text().map(str::trim) == Some(id))
+            .any(|n| {
+                n.has_tag_name((ADDRESS, "RelatesTo"))
+                    && n.text()
+                        .is_some_and(|t| ids.iter().any(|id| id == t.trim()))
+            })
     {
         return vec![];
     }
@@ -144,8 +156,9 @@ fn probe_matches(bytes: &[u8], id: &str) -> Vec<Option<String>> {
                         let (prefix, local) = name
                             .split_once(':')
                             .map_or((None, name), |(p, l)| (Some(p), l));
-                        local == "NetworkVideoTransmitter"
-                            && n.lookup_namespace_uri(prefix) == Some(VIDEO)
+                        let ns = n.lookup_namespace_uri(prefix);
+                        (local == "NetworkVideoTransmitter" && ns == Some(VIDEO))
+                            || (local == "Device" && ns == Some(DEVICE))
                     })
                 })
         })
@@ -171,20 +184,29 @@ mod tests {
     use super::*;
 
     fn matches_probe(bytes: &[u8], id: &str) -> bool {
-        !probe_matches(bytes, id).is_empty()
+        !probe_matches(bytes, &[id.to_owned()]).is_empty()
     }
 
     #[test]
     fn endpoint_is_optional_and_scoped_to_the_video_match() {
         let uuid = "aabbccdd-1234-4123-8111-123456789abc";
         let xml = reply("uuid:1").replace("<d:Types>", &format!("<w:EndpointReference><w:Address>urn:uuid:{uuid}</w:Address></w:EndpointReference><d:Types>"));
-        assert_eq!(probe_matches(xml.as_bytes(), "uuid:1"), [Some(uuid.into())]);
         assert_eq!(
-            probe_matches(xml.replace(uuid, "invalid").as_bytes(), "uuid:1"),
+            probe_matches(xml.as_bytes(), &["uuid:1".to_owned()]),
+            [Some(uuid.into())]
+        );
+        assert_eq!(
+            probe_matches(
+                xml.replace(uuid, "invalid").as_bytes(),
+                &["uuid:1".to_owned()]
+            ),
             [None]
         );
         let other = xml.replace("<d:Types>", "</d:ProbeMatch><d:ProbeMatch><d:Types>");
-        assert_eq!(probe_matches(other.as_bytes(), "uuid:1"), [None]);
+        assert_eq!(
+            probe_matches(other.as_bytes(), &["uuid:1".to_owned()]),
+            [None]
+        );
     }
 
     #[test]
@@ -228,6 +250,19 @@ mod tests {
             "uuid:1"
         ));
         assert!(!matches_probe(b"<invalid", "uuid:1"));
+    }
+
+    #[test]
+    fn device_only_replies_are_accepted_for_either_probe() {
+        let xml = reply("uuid:2").replace("cam:Device cam:NetworkVideoTransmitter", "tds:Device");
+        let xml = xml.replace("<s:Body>", &format!(r#"<s:Body xmlns:tds="{DEVICE}">"#));
+        let ids = ["uuid:1".to_owned(), "uuid:2".to_owned()];
+        assert_eq!(probe_matches(xml.as_bytes(), &ids).len(), 1);
+        assert!(probe_matches(xml.as_bytes(), &ids[..1]).is_empty());
+        assert!(!matches_probe(
+            xml.replace(DEVICE, VIDEO).as_bytes(),
+            "uuid:2"
+        ));
     }
 
     #[test]

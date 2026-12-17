@@ -84,7 +84,8 @@ Lựa chọn thứ 14 do dự án bổ sung để thử giao thức. Chưa xác 
 - [x] **F01.7 · Chọn card mạng trên Windows.** Mở [Kiểm tra mạng IPv4](./docs/camera-ip-network.png) khi thêm hoặc sửa camera và APC-R. Chọn card theo tên, IPv4 và độ dài tiền tố. Bấm **Làm mới card mạng** sau khi đổi mạng. Ứng dụng nhớ lựa chọn trong phiên và vẫn cho lưu IP thủ công nếu không có card phù hợp.
 - [x] Đối chiếu IP nhập với mạng con của card đã chọn. Cảnh báo khi trùng IP của card, nhập địa chỉ mạng, địa chỉ quảng bá hoặc khác mạng con. Kết quả chỉ dựa trên cấu hình Windows, chưa xác minh kết nối đến thiết bị.
 - [x] **F01.7–8 · Tìm camera ONVIF qua WS-Discovery.** Mở **Controllers → Cameras → Add by IP… → Kiểm tra mạng IPv4**, chọn card và bấm **Tìm camera ONVIF**. Trong [danh sách kết quả mô phỏng](./docs/camera-onvif.png), bấm **Add this camera** để điền IP. Kiểm tra loại camera rồi bấm **Add** để lưu. Vẫn có thể nhập IP thủ công.
-- [ ] Xác minh phát hiện trên LAN với từng model và firmware thật. Phiên bản này chỉ nhận phản hồi có kiểu `NetworkVideoTransmitter` theo [tài liệu ONVIF](https://www.onvif.org/wp-content/uploads/2026/01/ONVIF_Device_Feature_Discovery_Specification_25.06.pdf#page=51). Thiết bị chỉ khai báo `tds:Device` có thể không xuất hiện.
+- [x] **F01.7–8 · Thiết bị chỉ khai báo `tds:Device`.** WS-Discovery gửi hai probe `dn:NetworkVideoTransmitter` và `tds:Device` theo [tài liệu ONVIF](https://www.onvif.org/wp-content/uploads/2026/01/ONVIF_Device_Feature_Discovery_Specification_25.06.pdf#page=51), nhận phản hồi khớp một trong hai mã truy vấn. Vẫn dùng IP nguồn và gộp theo UUID như trước.
+- [ ] Xác minh phát hiện trên LAN với từng model và firmware thật, ghi kiểu thiết bị mà máy khai báo.
 - [x] Khi sửa IP thủ công của camera hoặc APC-R đang gán CAM, [hiển thị CAM, IP cũ và IP mới](./docs/camera-ip-confirm.png). Hủy giữ nguyên dữ liệu đã lưu. Rust từ chối đổi IP nếu thiếu xác nhận, sai IP cũ hoặc phiên bản danh sách đã thay đổi.
 - [x] **F01.7–8 · Đối chiếu UUID ONVIF khi tìm lại.** Khi chọn **Add this camera**, lưu UUID hợp lệ từ `EndpointReference` cùng IP nguồn. Nếu cùng UUID chuyển sang IP mới hoặc IP đã lưu trả về UUID khác, chọn **Đối chiếu camera** để [xem thông tin cũ và mới](./docs/camera-onvif-uuid.png). Chỉ cập nhật sau khi xác nhận. Giữ nguyên CAM, tăng phiên khi thay IP hoặc UUID. Có thể bổ sung UUID cho camera đã nhập tay tại cùng IP.
 - [x] **F01.7–8 · Kiểm tra lại camera đã lưu.** Mở IP trong **Controllers → Cameras → Kiểm tra mạng IPv4**, chọn card rồi bấm [Kiểm tra lại ONVIF](./docs/camera-onvif-recheck.png). Chỉ hiển thị kết quả liên quan đến IP hoặc UUID đã lưu. Có thể bổ sung UUID hoặc xác nhận đổi IP từ đây. Khi IP cũ vẫn trả lời và UUID xuất hiện ở IP mới, ứng dụng báo xung đột và chặn cập nhật từ kết quả tìm kiếm. Nếu không có phản hồi phù hợp, giữ nguyên bản ghi và CAM.
@@ -161,6 +162,11 @@ Khi gán APC-R qua IP, ứng dụng dừng chuyển động gimbal mô phỏng v
 **Nghiệm thu** — Ngắt gimbal khi APC-R vẫn online phải khóa điều khiển chuyển động và giữ kết nối camera. Bỏ gán APC-R không xóa camera cùng CAM.
 
 ## 5. Kiểm thử và bàn giao
+
+### F01.7–8 · Tìm thiết bị ONVIF chỉ khai báo tds:Device · 17/12/2026
+
+- [x] Rust 105/105, gồm bài nhận phản hồi `tds:Device` cho probe thứ hai, từ chối mã truy vấn lạ và kiểu `Device` sai namespace. Bài UDP loopback cũ vẫn đạt.
+- [ ] Các mục còn lại của kế hoạch đều cần thiết bị thật (camera, switcher ATEM, APC-R). Không còn hạng mục phần mềm mở.
 
 ### Sony Savonar, ATEM hai chiều, Zoom Loop/Shake IP và firmware APC-R · 17/12/2026
 
