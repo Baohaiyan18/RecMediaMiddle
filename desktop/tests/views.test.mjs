@@ -301,3 +301,48 @@ test('WF-P01 labels follow the source across layouts and retain last frame on vi
   await tile.locator('output[data-frame]').filter({hasText:/· [1-9]\d* FPS/}).waitFor()
   assert.doesNotMatch(await tile.locator('output').innerText(),/Frame cuối/)
 })
+
+test('A bound IP camera shows real HTTP frames without enabling simulated control',async t=>{
+  const {page}=await openDesktop(t)
+  const click=name=>page.getByRole('button',{name,exact:true}).click()
+  await click('Add by IP…')
+  const editor=page.locator('.ip-editor')
+  await editor.getByLabel('Camera type').selectOption('canon')
+  await editor.getByLabel('IP address').fill('127.0.0.1')
+  await editor.getByRole('button',{name:'Add',exact:true}).click()
+  await editor.getByLabel('Gán CAM').selectOption('1')
+  await editor.getByRole('button',{name:'Thay camera'}).click()
+  await editor.getByText(/· CAM 1$/).first().waitFor()
+  await editor.getByRole('button',{name:'Đóng',exact:true}).click()
+  const frame=Buffer.from(await page.evaluate(()=>{
+    const c=document.createElement('canvas')
+    c.width=320;c.height=180
+    const ctx=c.getContext('2d')
+    ctx.fillStyle='blue';ctx.fillRect(0,0,320,180)
+    return c.toDataURL('image/jpeg').split(',')[1]
+  }),'base64')
+  const server=createServer((_,res)=>{
+    res.writeHead(200,{'Access-Control-Allow-Origin':'*','Content-Type':'image/jpeg'})
+    res.end(frame)
+  })
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+  t.after(()=>{server.closeAllConnections();server.close()})
+  await click('Live View')
+  const tile=page.locator('.tile[data-cam="1"]')
+  await tile.locator('summary').click()
+  await tile.getByLabel('URL video').fill('http://127.0.0.2/frame')
+  await click('Nhận HTTP')
+  await tile.getByText(/tại IP camera đã gán/).waitFor()
+  await tile.getByLabel('URL video').fill('http://127.0.0.1:'+server.address().port+'/frame')
+  await click('Nhận HTTP')
+  await page.waitForFunction(()=>{
+    const canvas=document.querySelector('.tile[data-cam="1"] canvas')
+    return canvas&&!canvas.hidden&&canvas.getContext('2d').getImageData(32,32,1,1).data[2]>240
+  })
+  const camera=await page.evaluate(async()=> (await window.__TAURI_INTERNALS__.invoke('snapshot')).cameras[0])
+  assert.equal(camera.online,false)
+  assert.equal(camera.video,true)
+  await click('Bỏ nguồn IP')
+  await tile.getByText(/Chưa chọn nguồn/).waitFor()
+  assert.equal(await tile.locator('canvas').count(),0)
+})

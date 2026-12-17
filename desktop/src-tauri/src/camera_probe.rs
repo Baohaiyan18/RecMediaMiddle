@@ -1,8 +1,12 @@
+#[cfg(windows)]
+mod account;
 mod aida;
 mod apcr;
 pub mod apcr_v2;
+mod atem;
 mod bridge;
 pub mod control;
+mod direct;
 mod lens;
 mod p2;
 pub mod sony;
@@ -55,6 +59,11 @@ fn parse(kind: &str, text: &str) -> ReadResult<Report> {
             r.firmware = Some(get("s.firmware")?.ok_or(INVALID)?);
             for (key, label) in [
                 ("c.1.exp", "Phơi sáng"),
+                ("f.rec", "Ghi hình"),
+                ("c.1.me.diaphragm", "Iris"),
+                ("c.1.me.gain", "Gain"),
+                ("c.1.me.shutter", "Shutter"),
+                ("c.1.nd.filter", "ND"),
                 ("c.1.me.fno", "Khẩu độ (×100)"),
                 ("c.1.wb", "WB"),
                 ("c.1.wb.mode", "Chế độ WB"),
@@ -124,7 +133,7 @@ fn parse(kind: &str, text: &str) -> ReadResult<Report> {
             let (model, fw, sn) = match kind {
                 "canon-eos-r" => ("productname", "firmwareversion", "serialnumber"),
                 "blackmagic" => ("productName", "softwareVersion", ""),
-                "z-cam" if json.get("code").is_none_or(|c| c == 0) => ("model", "sw", ""),
+                "z-cam" if json.get("code").is_none_or(|c| c == 0) => ("model", "sw", "sn"),
                 "ptzoptics" => ("device_model", "versioninfo", "serial_num"),
                 "birddog" => ("", "FirmwareVersion", "SerialNumber"),
                 _ => return Err(INVALID),
@@ -150,7 +159,7 @@ async fn get(client: &Client, addr: SocketAddrV4, path: &str) -> ReadResult<Stri
 async fn request_text(request: reqwest::RequestBuilder) -> ReadResult<String> {
     let mut response = request.send().await.map_err(|_| OFFLINE)?;
     match response.status().as_u16() {
-        200 => (),
+        200 | 204 => (),
         401 | 403 => return Err("Cần xác thực hoặc camera từ chối truy cập."),
         404 | 501 => return Err("Camera không hỗ trợ đường dẫn này. Kiểm tra model và giao thức."),
         _ => return Err("Camera từ chối yêu cầu HTTP hoặc chuyển hướng."),
@@ -712,6 +721,97 @@ mod tests {
         });
             run(local, addr)
         })
+    }
+
+    #[test]
+    fn sony_cgi_requires_specific_inquiry_and_checks_readback() {
+        let system = (
+            "/command/inquiry.cgi?inq=system",
+            200,
+            "ModelName=SRG&SoftVersion=1",
+        );
+        let query = "/command/inquiry.cgi?inq=camera";
+        for (before, after, ok) in [
+            ("ZoomMode=full", None, false),
+            ("FocusMode=manual", Some("FocusMode=manual"), false),
+            ("FocusMode=manual", Some("FocusMode=auto"), true),
+        ] {
+            let mut steps = vec![system, (query, 200, before)];
+            if let Some(body) = after {
+                steps.push(("/command/camera.cgi?FocusMode=auto", 204, ""));
+                steps.push((query, 200, body));
+            }
+            let result = http_fixture(steps, |local, addr| {
+                block_on(direct::command(
+                    local,
+                    addr,
+                    "sony-legacy",
+                    "af",
+                    1,
+                    None,
+                    || Ok(()),
+                ))
+            });
+            assert_eq!(result.is_ok(), ok);
+        }
+    }
+
+    #[test]
+    fn xc_save_requires_matching_preset_number() {
+        for (ack, ok) in [("p:=1", true), ("p:=2", false), ("p:=1\np:=1", false)] {
+            let r = http_fixture(
+                vec![
+                    (
+                        "/-wvhttp-01-/info.cgi?item=s&item=c",
+                        200,
+                        "s.hardware:=CR-N500\ns.firmware:=1",
+                    ),
+                    ("/-wvhttp-01-/preset/set?p=1&all=enabled", 200, ack),
+                ],
+                |local, addr| block_on(lens::xc(local, addr, "save", 1, || Ok(()))),
+            );
+            assert_eq!(r.is_ok(), ok);
+        }
+    }
+
+    #[test]
+    fn lumix_requires_ok_and_aw_verifies_gain_in_hex() {
+        for code in ["ok", "err_busy"] {
+            let xml = format!("<camrply><result>{code}</result></camrply>");
+            let r = http_fixture(
+                vec![
+                    (
+                        "/cam.cgi?mode=getstate",
+                        200,
+                        "<camrply><result>ok</result><cammode>rec</cammode></camrply>",
+                    ),
+                    ("/cam.cgi?mode=camcmd&value=video_recstart", 200, &xml),
+                ],
+                |local, addr| {
+                    block_on(direct::command(
+                        local,
+                        addr,
+                        "lumix",
+                        "record",
+                        1,
+                        None,
+                        || Ok(()),
+                    ))
+                },
+            );
+            assert_eq!(r.is_ok(), code == "ok");
+        }
+        let r = http_fixture(
+            vec![
+                ("/cgi-bin/aw_cam?cmd=QID&res=1", 200, "OID:AW-UE160"),
+                ("/cgi-bin/aw_cam?cmd=QSV&res=1", 200, "OSV:1"),
+                ("/cgi-bin/aw_cam?cmd=QGU&res=1", 200, "OGU:08"),
+                ("/cgi-bin/aw_cam?cmd=OGU:0B&res=1", 200, "OGU:0B"),
+                ("/cgi-bin/aw_cam?cmd=QGU&res=1", 200, "OGU:0B"),
+            ],
+            |local, addr| block_on(lens::aw(local, addr, "gain", 3, || Ok(()))),
+        );
+        assert!(r.unwrap().contains("OGU:0B"));
     }
 
     #[test]

@@ -21,7 +21,7 @@ const AIDA_MODELS: [&str; 9] = [
     "PTZ4K12G-FNDI-X30",
 ];
 
-fn profile(kind: &str, r: &mut Report) -> ReadResult<()> {
+pub(super) fn profile(kind: &str, r: &mut Report) -> ReadResult<()> {
     let (brand, iris_max, shutter_base) = match kind {
         "obsbot" => ("OBSBOT", 12, 1),
         "aida" => ("AIDA", 12, 1),

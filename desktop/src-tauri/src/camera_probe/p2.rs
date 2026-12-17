@@ -154,6 +154,7 @@ pub(super) async fn control(
     let key = match op {
         "af" => "AFcSw",
         "auto_iris" => "AIrsSw",
+        "auto_gain" => "AgcSw",
         "shutter_on" => "ShtSw",
         _ => return Err(UNSUPPORTED),
     };

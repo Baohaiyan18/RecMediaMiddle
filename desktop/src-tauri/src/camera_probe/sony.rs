@@ -387,6 +387,10 @@ fn setting(model: &str, id: &str, op: &str, v: i32) -> Option<Value> {
             let mode = if v == 1 { "AFC" } else { "MF" };
             cmd["parameter"] = format!("focus_mode_{mode}{}", if fx { "_FX6" } else { "" }).into()
         }
+        ("iso", 100..=102400) if !fx => {
+            cmd["parameter"] = "iso".into();
+            cmd["value"] = v.into();
+        }
         ("iris", 10..=220) => {
             cmd["parameter"] = "iris".into();
             cmd["value"] = (v * 10).into()
@@ -661,6 +665,9 @@ mod tests {
     }
     #[test]
     fn sdk_actions_are_model_specific() {
+        assert_eq!(setting("ILME-FX3", "id", "iso", 800).unwrap()["value"], 800);
+        assert!(setting("ILME-FX6", "id", "iso", 800).is_none());
+        assert!(setting("ILME-FX3", "id", "iso", 0).is_none());
         assert!(setting("ILME-FX3", "id", "record", 1).is_none());
         assert!(setting("ILME-FX6", "id", "center", 0).is_none());
         assert_eq!(

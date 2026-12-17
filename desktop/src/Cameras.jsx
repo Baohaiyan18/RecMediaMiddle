@@ -263,7 +263,8 @@ function driverLabel(kind) {
 }
 
 export function protocolLabel(device) {
-  return driverLabel(device.kind)+' · Mở Controllers để kiểm tra'
+  const label=driverLabel(device.kind)
+  return label.replace(' · Chỉ đọc',' · Thử nghiệm')+' · Mở Controllers để kiểm tra'
 }
 
 function CameraProbe({id,device,version,nic,busy,setBusy}) {

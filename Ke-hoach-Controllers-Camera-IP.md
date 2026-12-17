@@ -1,6 +1,6 @@
 # Kế hoạch triển khai Controllers và thêm camera bằng IP
 
-**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · F02.1 đã lưu, gán và đọc trạng thái APC-R · Mốc 2 đã có driver VISCA thử nghiệm, chờ kiểm thử thiết bị · Mốc 3 đối chiếu serial ONVIF · Mốc 4 có panel điều khiển thử nghiệm cho sáu nhóm, chờ kiểm thử thiết bị
+**Ngày lập** 14/12/2026 · **Phạm vi** Desktop Windows, React + Rust/Tauri · **Trạng thái** Mốc 1 hoàn thành · F02.1 đã lưu, gán và đọc trạng thái APC-R · Mốc 2 đã có driver VISCA thử nghiệm, chờ kiểm thử thiết bị · Mốc 3 đối chiếu serial ONVIF · Mốc 4 có đường điều khiển thử nghiệm cho 13 nhóm camera và Generic VISCA, chờ nghiệm thu theo model và firmware
 
 Tài liệu này chi tiết hóa [F01 và F02 trong kế hoạch tổng](./Ke-hoach-trien-khai-Middle-Control-Windows.md#L295) theo ba ảnh giao diện Middle Control 4.2.0 do người dùng cung cấp.
 
@@ -122,6 +122,10 @@ Lựa chọn thứ 14 do dự án bổ sung để thử giao thức. Chưa xác 
 - [x] **Sony SDK** · Có thể giữ một phiên theo panel sau lệnh đầu. Kiểm tra lại IP, CAM, card, MAC và model trước khi gửi. Đóng khi bỏ chọn hoặc đổi đích.
 - [x] **Canon XC và Panasonic AW** · Thêm [điều khiển trực tiếp trên HTTP 80](./docs/F01-kiem-thu-camera.md#canon-xc-và-panasonic-aw-trực-tiếp) cho Camera và Motion. AW có thêm Presets. Đọc lại chế độ hoặc vị trí sau khi ghi, kiểm tra serial ONVIF nếu đã lưu.
 - [x] **API Middle Control** · Cho phép chọn TCP 11580 hoặc 11584 cho cả 13 nhóm camera và Generic VISCA. Gửi theo CAM đã gán trong Camera, Motion, Presets và Record Center. Khả năng thực hiện từng lệnh phụ thuộc ứng dụng gốc và thiết bị kết nối.
+- [x] **F01.6 · Điều khiển trực tiếp.** Mở rộng Canon XC, Panasonic AW/P2, Sony, AIDA, Telycam và OBSBOT. Thêm lệnh cho CCAPI, Z CAM E2, LUMIX, BirdDog và Blackmagic REST. Cho phép chọn VISCA 1259 hoặc 52381 với thiết bị hỗ trợ. Xem [phạm vi từng driver](./docs/F01-kiem-thu-camera.md#mở-rộng-driver-ip-và-tích-hợp).
+- [x] **Kết nối.** Cho phép lưu mật khẩu trong Windows Credential Manager với P2, Sony SDK và Telycam. Tùy chọn đọc lại trạng thái khi mất kết nối trên các đường hỗ trợ, không tự gửi lại lệnh ghi.
+- [x] **Tích hợp.** Thêm bước chuyển động bằng tay cầm, chuỗi preset IP, ghi hình theo driver và ATEM Link cho Blackmagic. Live/Multi View nhận nguồn HTTP(S) hoặc RTSP cùng IP với camera đã gán.
+- [ ] Hoàn thiện Sony Savonar độc lập, cấu hình theo firmware đã xác minh, đồng bộ ATEM hai chiều liên tục và Zoom Loop/Shake trên camera IP.
 - [ ] Đối chiếu danh sách lệnh theo từng model và kiểm tra tương thích với ứng dụng gốc trên thiết bị thật.
 - [ ] **F01.6 · Kiểm thử máy thật.** Ưu tiên Canon CR-N và Panasonic AW. Xác minh riêng từng model, phiên bản phần mềm, quyền truy cập và cổng.
 - [x] Lập [bảng kiểm thử theo model và firmware](./docs/F01-kiem-thu-camera.md) cho 13 nhóm camera, có biên bản F01.5 và tách riêng hai đường điều khiển Blackmagic qua IP trực tiếp và input ATEM.
@@ -140,6 +144,7 @@ Lựa chọn thứ 14 do dự án bổ sung để thử giao thức. Chưa xác 
 - [x] **F02.1 · Telemetry V2 trực tiếp.** Trong Motion, chọn **APC-R · Motion và telemetry V2**, chọn card rồi bật **Theo dõi telemetry V2**. Đăng ký unicast UDP 2390 từ 11582, yêu cầu 30 Hz và gia hạn khoảng mỗi giây. Đọc góc, trạng thái CAN, BLE và các trường tùy chọn. Trước khi xác nhận điều khiển, panel chỉ theo dõi.
 - [x] **F02.1 · Chuyển động trực tiếp.** Giữ nút pan, tilt, roll hoặc zoom để gửi vận tốc bằng UDP V2. Nhả nút cuối, bấm Dừng, nhấn Esc, mất tiêu điểm, mất CAN hoặc hết hạn dữ liệu sẽ gửi vận tốc 0. Khi đóng phiên, gửi nốt các gói dừng về IP cũ.
 - [x] **F02.1 · Lệnh riêng của APC-R V2.** Về giữa, đổi ActiveTrack, hiệu chỉnh, ngủ, đánh thức và quét lại BLE qua HTTP 80 theo ứng dụng gốc. Xác nhận trước khi gửi. Không cần mở Middle Control gốc.
+- [x] **Firmware APC-R.** Cho phép đối chiếu phiên bản qua UDP và REST trước khi bật V2. Hiển thị khác biệt khi hai nguồn trả về phiên bản khác nhau. Chưa có chức năng nạp firmware.
 - [ ] [Thử chuyển động và dừng trên thiết bị thật](./docs/F01-kiem-thu-camera.md#điều-khiển-apc-r-v2-trực-tiếp). Đối chiếu chiều và tốc độ từng trục, thời gian dừng thực tế, mức zoom và sáu lệnh HTTP trên từng firmware.
 - [ ] Đối chiếu [định dạng V2 và quy trình thử](./docs/F01-kiem-thu-camera.md#apc-r-telemetry-v2-trực-tiếp) với gói thật. Ghi firmware, nhịp phản hồi, đơn vị góc và trường tùy chọn theo model.
 - [ ] Đọc trạng thái LAN và gimbal từ APC-R thật. Kiểm tra ngắt gimbal khi LAN vẫn kết nối.
@@ -151,6 +156,13 @@ Khi gán APC-R qua IP, ứng dụng dừng chuyển động gimbal mô phỏng v
 **Nghiệm thu** — Ngắt gimbal khi APC-R vẫn online phải khóa điều khiển chuyển động và giữ kết nối camera. Bỏ gán APC-R không xóa camera cùng CAM.
 
 ## 5. Kiểm thử và bàn giao
+
+### F01.6 và F02.1 · Driver trực tiếp và tích hợp · 17/12/2026
+
+- [x] Windows x64 debug · 96/96 test Rust và 79/79 test desktop đạt, không bỏ qua test nào. Kiểm tra định dạng đạt. Clippy còn ba cảnh báo cũ tại rtsp.rs, camera_probe.rs và studio.rs.
+- [x] Live View nhận đúng khung JPEG từ máy chủ thử cùng IP, từ chối URL khác IP, bỏ nguồn và giữ điều khiển mô phỏng ở trạng thái khóa khi CAM đã được gán.
+- [x] Đóng gói NSIS debug. SHA-256 của bộ cài `Middle Control_0.1.0_x64-setup.exe` là `E6CC1FC4C9AD876E43E92A53C8D1F76CB13E637AB220B04D5EA3725FA5043145`.
+- [ ] Thử [từng driver và tích hợp trên thiết bị thật](./docs/F01-kiem-thu-camera.md#mở-rộng-driver-ip-và-tích-hợp). Ghi rõ model, firmware và quyền truy cập. Kiểm tra kết quả trên camera sau khi switcher xác nhận lệnh ATEM.
 
 ### F01.6 · Canon XC, Panasonic AW và API theo CAM · 17/12/2026
 

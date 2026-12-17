@@ -209,6 +209,8 @@ function Tile({ studio, camera, active, select, assign, mode, label, setLabel })
   const { id, name, online, recording, session } = camera
   const unknown = studio.recorders.devices[camera.serial]?.unknown
   const { pgm, pvw, switcher } = studio.lab
+  const registry=studio.lab.settings.registry
+  const bound=registry.devices[registry.bindings[id]]
   const [profile, setProfile] = useState(() => Number(localStorage.getItem('profile/'+camera.serial))===180 ? 180 : 360)
   const [url,setUrl]=useState(camera.feed?.[0]??'')
   const [mjpeg,setMjpeg]=useState(camera.feed?.[1]??false)
@@ -216,7 +218,7 @@ function Tile({ studio, camera, active, select, assign, mode, label, setLabel })
   const [effects, setEffects] = useState({})
   const [slot, setSlot] = useState(1)
   const [refresh, restart] = useState(0)
-  const title = mode==='serial' ? camera.serial : label || name
+  const title = mode==='serial' ? bound?(bound.hardware_id||bound.ip):camera.serial : label || bound?.name || name
   const [error, setError] = useState('')
   async function send(action) {
     setError('')
@@ -227,26 +229,26 @@ function Tile({ studio, camera, active, select, assign, mode, label, setLabel })
     <button className="source secondary" aria-pressed={active} onClick={() => select(id)}>
       CAM {id} · {title} {active && '◇ ACTIVE'}
     </button>
-    <div>{pgm===id && 'PGM '}{pvw===id && 'PVW '}{!switcher && 'Tally cũ '}
+    {bound?<div>{bound.ip} · {profile}p · Điều khiển riêng trong Camera</div>:<div>{pgm===id && 'PGM '}{pvw===id && 'PVW '}{!switcher && 'Tally cũ '}
       {unknown ? 'REC chưa xác nhận ' : recording && '● REC '}
-      {online ? 'Điều khiển OK' : 'Mất điều khiển'} · Iris {camera.iris} · {profile}p</div>
+      {online ? 'Điều khiển OK' : 'Mất điều khiển'} · Iris {camera.iris} · {profile}p</div>}
     <Feed key={JSON.stringify(camera.feed)} camera={camera} profile={profile} effects={effects} refresh={refresh}/>
     <footer>
-      <select aria-label={'Slot CAM '+id} value={slot} onChange={e => setSlot(+e.target.value)}>
+      {!bound&&<><select aria-label={'Slot CAM '+id} value={slot} onChange={e => setSlot(+e.target.value)}>
         {Array.from({length:8},(_,i) => <option key={i} value={i+1}>#{i+1}</option>)}
       </select>
       <button aria-label={'Gọi preset '+slot+' trên CAM '+id} disabled={!online || camera.pending!=null}
-        onClick={() => send({type:'recall',slot,shading:true,position:true})}>◎ Preset</button>
-      <button className="secondary" onClick={() => send({type:'video',on:!camera.video})}>
+        onClick={() => send({type:'recall',slot,shading:true,position:true})}>◎ Preset</button></>}
+      <button className="secondary" disabled={!!bound&&!camera.feed} onClick={() => send({type:'video',on:!camera.video})}>
         {camera.video ? 'Ngắt hình' : 'Nối hình'}</button>
     </footer>
     {error && <p role="alert">{error}</p>}
     <details><summary>Nguồn và OSD</summary><div>
-      <small>{camera.model} · {camera.serial} · {camera.feed?transport(camera.feed[0]) || (camera.feed[1]?'MJPEG':'JPEG'):'SIM'}</small>
-      <input aria-label="URL video" type="url" placeholder="HTTP(S), RTSP, SRT, RTP, UDP" value={url} onChange={e=>setUrl(e.target.value)}/>
+      <small>{bound?bound.name+' · '+bound.ip:camera.model+' · '+camera.serial} · {camera.feed?transport(camera.feed[0]) || (camera.feed[1]?'MJPEG':'JPEG'):bound?'Chưa chọn nguồn':'SIM'}</small>
+      <input aria-label="URL video" type="url" placeholder={bound?`rtsp://${bound.ip}/…`:"HTTP(S), RTSP, SRT, RTP, UDP"} value={url} onChange={e=>setUrl(e.target.value)}/>
       <label><input type="checkbox" disabled={!!transport(url)} checked={mjpeg} onChange={()=>setMjpeg(!mjpeg)}/>MJPEG</label>
       <button disabled={!url} onClick={()=>send({type:'feed',url,mjpeg})}>Nhận {transport(url)||'HTTP'}</button>
-      <button onClick={()=>send({type:'feed',url:'',mjpeg:false})}>Nguồn SIM</button>
+      <button onClick={()=>send({type:'feed',url:'',mjpeg:false})}>{bound?'Bỏ nguồn IP':'Nguồn SIM'}</button>
       {assign && <select aria-label="Nguồn" value={id} onChange={e => assign(+e.target.value)}>
         {studio.cameras.map(c => <option key={c.id} value={c.id}>CAM {c.id}</option>)}
       </select>}

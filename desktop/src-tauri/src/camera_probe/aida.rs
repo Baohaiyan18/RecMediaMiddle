@@ -53,7 +53,30 @@ fn table(script: &str, name: &str, min: u8, max: u8) -> BTreeMap<u8, String> {
     values
 }
 
-fn apply(r: &mut Report, iris: &str, common: &str, fps: Option<i64>) {
+#[derive(Default)]
+pub(super) struct Tables(BTreeMap<&'static str, Vec<u8>>);
+impl Tables {
+    pub(super) fn check(&self, op: &str, value: i32) -> ReadResult<()> {
+        let code = u8::try_from(value).map_err(|_| INVALID)?;
+        let valid = match self.0.get(op) {
+            Some(codes) => codes.contains(&code),
+            None => match op {
+                "iris" => (1..=12).contains(&code),
+                "shutter" => (1..=17).contains(&code),
+                "gain" => code <= 15,
+                _ => false,
+            },
+        };
+        if valid {
+            Ok(())
+        } else {
+            Err("Mã không thuộc bảng AIDA hiện tại. Đọc lại trạng thái camera.")
+        }
+    }
+}
+
+fn apply(r: &mut Report, iris: &str, common: &str, fps: Option<i64>) -> Tables {
+    let mut tables = Tables::default();
     let shutter = match fps {
         Some(25 | 50) => "frameBite25",
         Some(24 | 30 | 60 | 120) => "frameBite30",
@@ -73,6 +96,12 @@ fn apply(r: &mut Report, iris: &str, common: &str, fps: Option<i64>) {
             continue;
         }
         found = true;
+        let op = match field {
+            "Iris" => "iris",
+            "Gain" => "gain",
+            _ => "shutter",
+        };
+        tables.0.insert(op, map.keys().copied().collect());
         for (key, raw) in &mut r.values {
             if *key != field {
                 continue;
@@ -106,9 +135,14 @@ fn apply(r: &mut Report, iris: &str, common: &str, fps: Option<i64>) {
         }
         .into(),
     ));
+    tables
 }
 
-pub(super) async fn read(local: Ipv4Addr, addr: SocketAddrV4, r: &mut Report) -> ReadResult<()> {
+pub(super) async fn read(
+    local: Ipv4Addr,
+    addr: SocketAddrV4,
+    r: &mut Report,
+) -> ReadResult<Tables> {
     let c = http_client(local)?;
     let mut fps = None;
     let query = json!({
@@ -132,8 +166,7 @@ pub(super) async fn read(local: Ipv4Addr, addr: SocketAddrV4, r: &mut Report) ->
     }
     let iris = get(&c, addr, "/js/iris.js").await.unwrap_or_default();
     let common = get(&c, addr, "/js/common.js").await.unwrap_or_default();
-    apply(r, &iris, &common, fps);
-    Ok(())
+    Ok(apply(r, &iris, &common, fps))
 }
 
 #[cfg(test)]
@@ -152,12 +185,15 @@ mod tests {
                 ],
                 ..Default::default()
             };
-            apply(
+            let tables = apply(
                 &mut r,
                 "const irisMap = {13:'F/1.8', 2:'NaN', 14:'F4'}",
                 common,
                 Some(rate),
             );
+            assert!(tables.check("iris", 13).is_ok());
+            assert!(tables.check("iris", 2).is_err());
+            assert!(Tables::default().check("iris", 13).is_err());
             assert_eq!(r.values[0].1, "0x0D · f/1.8");
             assert_eq!(r.values[1].1, "0x05 · -3 dB");
             assert_eq!(r.values[2].1, expected);

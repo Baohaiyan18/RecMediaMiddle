@@ -1,3 +1,4 @@
+import IpControls from './IpControls.jsx'
 import React,{useEffect,useState} from 'react'
 
 const labels={wb:'WB (K)',iris:'Iris',shutter:'Shutter (1/s)'}
@@ -43,8 +44,9 @@ export default function Shading({camera:c,studio,act}){
    return <label key={key}><input ref={ref} type="checkbox" checked={items.includes(key)} onChange={e=>set(e.target.checked?[...items,key]:items.filter(x=>x!==key))}/>{title}</label>
  }
  return <>
- <fieldset id="link" tabIndex={-1}><legend>ATEM Link · ATEM-SIM / input {c.id} ↔ {c.serial}</legend>
- <p>Tally · {!studio.lab.switcher?'Tally cũ':tally.join(' · ')||'—'}</p>
+ <fieldset id="link" tabIndex={-1}><legend>{studio.lab.settings.registry.bindings[c.id]?'ATEM Link · CAM '+c.id:`ATEM Link · ATEM-SIM / input ${c.id} ↔ ${c.serial}`}</legend>
+ <IpControls scope="link" studio={studio} camera={c}/>
+ <p>{studio.lab.settings.registry.bindings[c.id]?'Tally mô phỏng':'Tally'} · {!studio.lab.switcher?'Tally cũ':tally.join(' · ')||'—'}</p>
  {(!studio.lab.switcher || !c.online) && <p role="status">Dữ liệu cũ · mất {!c.online?'CAM '+c.id:'ATEM'}</p>}
  {c.id===9 ? <p>Generic VISCA · thiếu profile shading</p> :
  <button disabled={!studio.lab.switcher||!c.online} onClick={()=>act('link',{on:!c.link})}>{c.link?'Tắt':'Bật'} Link</button>}

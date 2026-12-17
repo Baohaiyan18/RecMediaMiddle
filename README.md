@@ -36,6 +36,8 @@ Trong Overview, chọn CAM rồi mở các điều khiển dưới mục **Thi�
 
 Nút **Mở TCP mô phỏng** hiển thị cổng loopback được cấp cho phiên hiện tại. Mỗi lệnh là một dòng JSON UTF-8 kết thúc bằng LF. Client có thể gửi nhiều lệnh liên tiếp trên cùng kết nối. Gửi `{"command":"snapshot"}` để đọc CAM và session, sau đó dùng ví dụ `{"command":"act","id":1,"session":1,"action":{"type":"record","on":true}}` với session vừa đọc. Các action hỗ trợ là `record`, `recall` (slot, shading, position), `stop`, `start_cue` (bank 1–7), `stop_cue` và `panel_session` (xc, online). Đọc snapshot sau thời gian recall để lấy kết quả xác nhận. Giao thức này phục vụ kiểm thử tích hợp cục bộ.
 
+Khi thử camera thật, xem [hướng dẫn theo driver và firmware](./docs/F01-kiem-thu-camera.md#mở-rộng-driver-ip-và-tích-hợp). ATEM Link cần Node.js trên PATH, video RTSP cần FFmpeg và đường Sony SDK cần các thành phần của Middle Control 4.2.0 cài trên máy.
+
 ### Thử các luồng Pro trên desktop
 
 - **Automations** lưu cue theo CAM và bank. Với Sequence, lưu preset trước rồi nhập thứ tự như 1,2,1. Lưu cue trước khi Start. Nếu Start bị khóa, kiểm tra danh sách slot trống và chế độ Iris Auto cạnh nút. Bảng đánh dấu bước đang chạy khi thứ tự trong bank đang xem khớp với chuỗi đang phát. Dùng **Stop cue CAM** theo số máy để dừng riêng một cue đang chạy, kể cả khi đang chọn máy khác. Stop cue giữ các trục đang do controller khác điều khiển. Khi mở lại ứng dụng cần Start mới.

@@ -16,10 +16,13 @@ pub struct Panel {
     op: String,
     value: i32,
     nic: Option<Nic>,
+    switcher: Option<atem::Switcher>,
     #[serde(default)]
     user: String,
     #[serde(default)]
     password: String,
+    #[serde(default)]
+    saved_password: bool,
     mac: Option<String>,
     model: Option<String>,
     session: Option<String>,
@@ -53,10 +56,11 @@ impl Drop for Busy {
 
 #[tauri::command]
 pub async fn panel_command(
+    app: tauri::AppHandle,
     state: tauri::State<'_, crate::Shared>,
     request: Panel,
 ) -> Result<serde_json::Value, String> {
-    let p = request;
+    let mut p = request;
     let lookup = || {
         let guard = state.lock().unwrap();
         let reg = &guard.lab.settings.registry;
@@ -94,8 +98,36 @@ pub async fn panel_command(
         check()?;
         return Ok(msg.into());
     }
+    #[cfg(windows)]
+    if matches!(
+        (kind.as_str(), p.route.as_str()),
+        ("sony", "sdk") | ("panasonic-aw-cx", "p2") | ("telycam", "tracking")
+    ) {
+        if matches!(op, "remember" | "forget") {
+            return Ok(account::account(&kind, target, p.device, &p.user, &p.password, op)?.into());
+        }
+        if p.saved_password {
+            p.password = account::account(&kind, target, p.device, &p.user, "", "load")?;
+        }
+    }
     let nic = p.nic.as_ref().ok_or("Chọn card mạng.")?;
     let local = nic.ip;
+    if p.route == "atem" && kind == "blackmagic" {
+        let switcher = p.switcher.ok_or(INVALID)?;
+        let verify = || {
+            check()?;
+            crate::identity::check_lan(nic.index, local, nic.prefix, switcher.ip)
+        };
+        verify()?;
+        let result = tokio::time::timeout(
+            Duration::from_secs(10),
+            switcher.execute(app, local, op, v, verify),
+        )
+        .await
+        .map_err(|_| UNCERTAIN)??;
+        verify()?;
+        return Ok(result.into());
+    }
     let validate = || {
         check()?;
         crate::identity::check_lan(nic.index, local, nic.prefix, target)
@@ -125,8 +157,7 @@ pub async fn panel_command(
         return Ok(result);
     }
     if let Some(serial) = expected.as_ref() {
-        if (matches!(kind.as_str(), "aida" | "telycam" | "obsbot")
-            || matches!(p.route.as_str(), "xc" | "aw"))
+        if !matches!(p.route.as_str(), "p2" | "sdk")
             && crate::identity::camera_identity(nic.index, local, nic.prefix, target)
                 .await?
                 .serial
@@ -155,6 +186,28 @@ pub async fn panel_command(
             );
             fields.join(" | ")
         }
+        ("blackmagic", "bmd")
+        | ("z-cam", "zcam")
+        | ("canon-eos-r", "ccapi")
+        | ("lumix", "lumix")
+        | ("birddog", "bird")
+        | ("sony-legacy" | "sony", "legacy") => {
+            let port = if matches!(kind.as_str(), "canon-eos-r" | "birddog") {
+                8080
+            } else {
+                80
+            };
+            direct::command(
+                local,
+                addr(port),
+                &kind,
+                op,
+                v,
+                expected.as_deref(),
+                validate,
+            )
+            .await?
+        }
         ("canon", "xc") => lens::xc(local, addr(80), op, v, validate).await?,
         ("panasonic-aw-cx", "aw") => lens::aw(local, addr(80), op, v, validate).await?,
         ("panasonic-aw-cx", "p2") => {
@@ -168,14 +221,46 @@ pub async fn panel_command(
         ("telycam", "tracking") => {
             web_control::tracking(local, addr(80), &p.user, &p.password, op, v, validate).await?
         }
+        ("obsbot", "rest") if op == "status" => {
+            lens::summary(read(local, addr(80), "obsbot").await?)
+        }
         ("obsbot", "rest") => web_control::obsbot(local, addr(80), op, v, validate).await?,
-        ("aida" | "obsbot" | "telycam", "52381" | "1259") => {
+        (
+            "aida" | "obsbot" | "telycam" | "ptzoptics" | "birddog" | "visca_ip",
+            "52381" | "1259",
+        ) => {
             let raw = p.route == "1259";
+            if op == "status" {
+                let mut report = visca_summary(
+                    local,
+                    addr(if raw { 1259 } else { 52381 }),
+                    raw,
+                    true,
+                    validate,
+                )
+                .await?;
+                if kind == "aida" {
+                    validate()?;
+                    aida::read(local, addr(80), &mut report).await?;
+                }
+                if matches!(kind.as_str(), "aida" | "obsbot" | "telycam") {
+                    vendor::profile(&kind, &mut report)?;
+                }
+                validate()?;
+                return Ok(lens::summary(report).into());
+            }
+            let profile = if kind == "aida" && matches!(op, "iris" | "shutter" | "gain") {
+                let mut info = Report::default();
+                aida::read(local, addr(80), &mut info).await?.check(op, v)?;
+                "aida_table"
+            } else {
+                &kind
+            };
             visca(
                 local,
                 addr(if raw { 1259 } else { 52381 }),
                 raw,
-                &kind,
+                profile,
                 op,
                 v,
                 validate,
@@ -245,6 +330,8 @@ fn visca_packet(kind: &str, op: &str, v: i32) -> ReadResult<ViscaPacket> {
         }
         ("center", 0) => return Ok((vec![129, 1, 6, 4, 255], None)),
         ("stop", 0) => return Ok((vec![129, 1, 6, 1, 1, 1, 3, 3, 255], None)),
+        ("iris", 0..=13) if kind == "aida_table" => 0x4b,
+        ("shutter", 1..=21) if kind == "aida_table" => 0x4a,
         ("iris", 1..=13) if v <= max => 0x4b,
         ("gain", 0..=15) if kind != "obsbot" || v < 8 => 0x4c,
         ("shutter", 1..=17) if kind != "telycam" => 0x4a,

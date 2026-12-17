@@ -92,7 +92,7 @@ Gán camera vào CAM, chọn đúng đường HTTP 80 và card mạng, rồi b�
 |---|---|---|
 | Camera | Bật hoặc tắt AF, đặt vị trí nét khi lấy nét thủ công, chuyển WB sang tự động | Bật hoặc tắt AF và auto iris. Đặt vị trí nét hoặc iris khi chế độ tương ứng đang thủ công |
 | Motion | Đặt vị trí zoom theo khoảng máy công bố | Đặt vị trí zoom theo thang AW |
-| Presets | Chỉ qua ứng dụng gốc | Gọi hoặc xác nhận ghi đè preset 1–8, tương ứng 00–07 trên giao thức |
+| Presets | Gọi hoặc lưu đầy đủ preset 1–8 nếu hỗ trợ preset/set | Gọi hoặc xác nhận ghi đè preset 1–8, tương ứng 00–07 trên giao thức |
 
 1. Với [Canon XC](https://output.nl/u/images/canon-xc-control-protocol-specifications-005.pdf#page=79), đối chiếu danh sách chế độ và giới hạn trả về từ info.cgi. Panel dùng control.cgi không giữ phiên, ưu tiên 0. Giá trị 0–100% nội suy giữa min và max của thông số. Máy chỉ hỗ trợ zoom theo hướng hoặc thiếu giới hạn sẽ không nhận lệnh vị trí. Thử AF, tắt AF, đặt nét và zoom gần giá trị ban đầu. Kiểm tra WB tự động nếu máy hỗ trợ rồi khôi phục WB trên máy.
 2. Với [Panasonic AW-UE160](https://eww.pass.panasonic.co.jp/pro-av/support/content/guide/DEF/UE160/AW-UE160_InterfaceSpecification_E.pdf#page=66), chọn **Panasonic AW** thay cho CX P2 trong Camera. Kiểm tra D1, D3 và ba vị trí AXF, AXI, AXZ. 0–100% tương ứng mã 555–FFF hệ 16. Đây là vị trí điều khiển, không phải trị số khẩu hay độ phóng đại quang học. Dùng ô preset trống, thử hủy trước khi lưu, chừa khoảng trống quanh đầu quay rồi gọi lại. Phản hồi sNN chỉ xác nhận số ô, cần quan sát chuyển động thực tế.
@@ -100,7 +100,37 @@ Gán camera vào CAM, chọn đúng đường HTTP 80 và card mạng, rồi b�
 
 ### Điều khiển qua Middle Control theo CAM
 
-Cả 14 lựa chọn trong danh mục đều có đường TCP 11580 và 11584. Với EOS R, LUMIX, Blackmagic, Sony Legacy, Z CAM, PTZOptics, BirdDog và Generic VISCA, đây là hai lựa chọn của panel. Các phép đọc riêng trong Controllers và thử bù sáng Generic VISCA vẫn độc lập. Đối chiếu số CAM trong cả hai ứng dụng trước khi mở khóa. Đường TCP không kiểm chứng serial hay IP vật lý. Ghi riêng kết quả qua ứng dụng gốc và qua kết nối trực tiếp.
+Cả 14 lựa chọn trong danh mục đều có đường TCP 11580 và 11584. Chọn đường TCP khi cần gửi theo CAM của ứng dụng gốc. Các đường trực tiếp có thể khác nhau theo panel và loại máy. Các phép đọc riêng trong Controllers và thử bù sáng Generic VISCA vẫn độc lập. Đối chiếu số CAM trong cả hai ứng dụng trước khi mở khóa. Đường TCP không kiểm chứng serial hay IP vật lý. Ghi riêng kết quả qua ứng dụng gốc và qua kết nối trực tiếp.
+
+## Mở rộng driver IP và tích hợp
+
+### Kiểm tra từng giao thức
+
+Bắt đầu với một thiết bị ngoài giờ phát sóng. Lưu model, firmware, IP, cổng, card mạng và giá trị ban đầu. Chọn **Đường điều khiển** trên từng panel. Chỉ bật **Đã đối chiếu** sau khi kiểm tra máy đích. Các lệnh dưới đây đang chờ thử trên phần cứng. Dùng ô preset trống, thẻ nhớ thử và để trống vùng chuyển động. Kiểm tra máy trước khi thử lại nếu mất phản hồi.
+
+| Loại | Thao tác trực tiếp cần thử | Kiểm tra sau lệnh |
+|---|---|---|
+| Canon XC | Chọn chế độ phơi sáng và chỉnh iris, gain, shutter hoặc ND có trong danh sách máy. Pan và tilt từng bước 100 đơn vị, chỉ khi có giới hạn. Gọi preset hoặc xác nhận [lưu toàn bộ thông số](https://output.nl/u/images/canon-xc-control-protocol-specifications-005.pdf#page=99). Thử REC nếu máy công bố f.rec.list. | Đối chiếu số ô và tốc độ preset trước khi gọi. Lệnh lưu có thể thay tốc độ gọi. Không suy ra CR-N có ghi hình từ việc đọc được PTZ. |
+| Canon EOS R | [CCAPI v100](https://developercommunity.usa.canon.com/s/article/CCAPI-Function-List) HTTP 8080. Chuyển từng mục Av, Tv, ISO, WB theo thứ tự ability. Record Center gửi recbutton như [Canomate](https://github.com/horshack-dpreview/Canomate/blob/master/canomate.py). | Thử ở đầu và cuối danh sách. Đối chiếu giá trị đọc lại và tệp phim sau khi dừng. |
+| Panasonic AW và CX | [AW-UE160](https://eww.pass.panasonic.co.jp/pro-av/support/content/guide/DEF/UE160/AW-UE160_InterfaceSpecification_E.pdf) dùng APC cho bước PT, OGU cho gain, OSL:2B cho WB, OSG:59 và OSL:2E cho shutter. CX P2 bổ sung AgcSw. | Đọc lại mã. Thử gain 0 dB trên AW và đối chiếu 08. Kiểm tra từng model trước khi dùng bảng của UE160. |
+| LUMIX | Record Center gửi [video_recstart và video_recstop](https://github.com/gphoto/libgphoto2/blob/master/camlibs/lumix/lumix.c) qua CGI sau getstate. | Kiểm tra ghép cặp trên máy và tệp đã ghi. Chưa tự thực hiện bắt tay riêng của từng đời máy. |
+| Blackmagic | [REST v1](https://documents.blackmagicdesign.com/DeveloperManuals/BlackmagicCameraControl.pdf) cho WB, tint, AF một lần, WB tự động, vị trí nét, iris, zoom và REC. | So sánh giá trị đọc lại, đặc biệt khi ống kính làm tròn. Kiểm tra riêng đường ATEM bên dưới. |
+| Sony SDK và Legacy | SDK bổ sung ISO thử nghiệm ngoài FX6. Chỉ thử giá trị có trong menu ISO khi máy hỗ trợ. Hai nhóm có tùy chọn [Sony SRG CGI](https://pro.sony/s3/2018/01/31105634/RCTG001_CGI-Commands_1.0.0.pdf#page=46) cho AF, Auto WB và phơi sáng tự động. Bắt buộc truy vấn được trường tương ứng trước khi gửi. Chưa xác minh CGI này trên FX9, Z280 hay Z190. | Kiểm tra ISO thực trên máy. Driver SonySavonarDriver của bản gốc dùng lớp native, chưa có đủ thông tin để gửi lệnh Savonar độc lập. |
+| Z CAM E2 | [HTTP E2](https://github.com/imaginevision/Z-Camera-Doc/blob/master/E2/protocol/http/http.md) cho AF, bước nét, REC và các mục ISO, iris, WB kiểu danh sách có quyền ghi. | Kiểm tra mã trả về, thứ tự opts và phiên được trả sau lệnh. Không dùng occupy. |
+| PTZOptics, BirdDog và Generic VISCA | Chọn [VISCA](https://docs.ptzoptics.com/resources/guides/visca-api-getting-started/) raw UDP 1259 hoặc có header UDP 52381 theo cấu hình. BirdDog còn hỗ trợ [REST](https://birddog.tv/AV/API/) HTTP 8080, lưu và gọi Preset-1 đến Preset-8. | Thử AF và đọc lại trước khi thử chuyển động. Ghi phạm vi mã được chấp nhận. Xác nhận số preset trên máy. |
+| AIDA | Panel đọc VISCA và bảng HTTP. Trước khi ghi iris, shutter, gain, kiểm tra mã thập phân có trong bảng lấy từ máy nếu đọc được. | Thử hai frame rate. Khi thiếu bảng dùng dải cũ, cần đối chiếu bằng tay. |
+| OBSBOT | Tail 2 REST có thêm theo dõi người và [vùng ưu tiên AF](https://github.com/lxman/obsbot-mcp/blob/main/TAIL2-PROTOCOL.md) toàn cảnh, khuôn mặt, tiền cảnh. | Thử bật AFC trước khi chọn vùng. Kiểm tra đọc lại sau khi mất chủ thể. |
+| Telycam | Trong Record Center chọn web.fcgi. Đọc và giữ sel, timeCnt, mode, loopRec, format như bản 4.2.0. Ghi enable và manual, sau đó đọc lại. | Thiếu trường thiết lập thì dừng. Kiểm tra state và tệp thực trên thẻ. |
+
+### Kết nối, tài khoản và thao tác liên panel
+
+- **Theo dõi trạng thái** trên các đường HTTP không cần mật khẩu, VISCA và ATEM. Chờ 2 giây sau mỗi lần đọc, 5 giây sau lỗi. Rút mạng rồi nối lại. Kiểm tra lệnh cũ không chạy lại và cần xác nhận lại trước khi ghi. Thử với serial ONVIF đã lưu. Không tự đổi IP hay tự mở khóa. Thông tin trên panel là lần đọc gần nhất, không thay thế trạng thái kết nối của toàn bộ ứng dụng.
+- **Windows Credential Manager** cho P2, Sony SDK và Telycam. Nhập tên và mật khẩu rồi chọn **Lưu mật khẩu Windows** nếu muốn. Khi mở lại, nhập cùng tên và chọn **Dùng mật khẩu Windows đã lưu**. Thử xóa trước khi đổi IP hoặc xóa thiết bị. Mục lưu tách theo loại, IP, ID bản ghi và tên tài khoản. Có thể dọn các mục cũ trong Windows dưới RecMediaMiddle. Telycam truyền qua HTTP, chỉ dùng LAN tin cậy.
+- **Motion** trên XC, AW hoặc VISCA. Cắm một tay cầm, tắt theo dõi định kỳ, mở khóa rồi chọn **Nối tay cầm IP**. Đưa hai trục đầu về giữa. Gạt trái hoặc phải, lên hoặc xuống một lần. Giữ cần không được phát thêm bước. Thử mất tiêu điểm, rút tay cầm và đổi CAM.
+- **Automations** trên CAM IP. Lưu bank Preset Sequence rồi chọn đường điều khiển và chạy chuỗi IP. Chạy một lượt theo tốc độ máy, nghỉ ít nhất một giây giữa hai lần gửi. Kiểm tra hủy khi mất tiêu điểm, khi đổi CAM hoặc khi lệnh lỗi. Hủy ngăn các bước kế tiếp, không thu hồi lệnh máy đã nhận. Zoom Loop và Camera Shake chưa xuất tới camera IP.
+- **ATEM Link** cho CAM Blackmagic. Máy Windows cần Node.js trên PATH. Chọn card, nhập IPv4 của switcher cùng mạng và số input vật lý, rồi đọc trạng thái qua UDP 9910. Kiểm tra PGM và PVW của M/E 1, WB, tint, iris nếu switcher gửi về. Đối chiếu kết nối camera với input trước khi gửi. Thử WB kèm tint, iris, focus và zoom. ACK chỉ xác nhận gói tại switcher. Dữ liệu ATEM-SIM vẫn tách biệt. Không dùng IP camera để xác định số input.
+- **Live View hoặc Multi View → Nguồn và OSD**. Nhập URL HTTP(S) JPEG, MJPEG hoặc RTSP cùng IP với camera. Dùng nguồn không chứa thông tin đăng nhập. WebView cần máy chủ cho phép CORS, RTSP cần FFmpeg. Thử URL khác IP, bỏ nguồn, ngắt mạng và đổi thiết bị. Hình ảnh phải độc lập với trạng thái điều khiển. Nguồn được chọn trong phiên.
+- **APC-R V2**. Trước khi theo dõi, chọn **Đối chiếu firmware APC-R**. Ghi phiên bản qua REST và UDP nếu khác nhau. Kiểm tra riêng khung V2, CAN và dừng an toàn theo mục bên dưới. Chưa tự chọn định dạng gói theo tên firmware.
 
 ## Panel điều khiển sáu nhóm
 

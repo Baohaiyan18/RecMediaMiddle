@@ -85,6 +85,41 @@ pub(super) async fn tracking(
         .await?;
         Some(number(&auth["system"]["login"]).ok_or(INVALID)?)
     };
+    if matches!(op, "record" | "record_status") {
+        let read = || fcgi(&c, addr, "get", json!({"record":true}), key, false);
+        let mut data = read().await?;
+        let record = &data["record"];
+        let manual = number(&record["manual"]).ok_or(INVALID)?;
+        if op == "record" {
+            if !matches!(v, 0 | 1) {
+                return Err(UNSUPPORTED.into());
+            }
+            if manual != i64::from(v) || number(&record["enable"]) != Some(v.into()) {
+                let mut body = json!({"enable":v,"manual":v});
+                for field in ["sel", "timeCnt", "mode", "loopRec", "format"] {
+                    body[field] = number(&record[field]).ok_or(UNSUPPORTED)?.into();
+                }
+                check()?;
+                fcgi(&c, addr, "set", json!({"record":body}), key, false)
+                    .await
+                    .map_err(|_| UNCERTAIN)?;
+                data = read().await.map_err(|_| UNCERTAIN)?;
+                if ["enable", "manual"]
+                    .iter()
+                    .any(|field| number(&data["record"][*field]) != Some(v.into()))
+                {
+                    return Err(UNCERTAIN.into());
+                }
+            }
+        }
+        let state = number(&data["record"]["state"])
+            .map(|n| n.to_string())
+            .unwrap_or_else(|| "—".into());
+        return Ok(format!(
+            "Telycam · manual {} · state {state}. Kiểm tra file trên máy.",
+            number(&data["record"]["manual"]).ok_or(INVALID)?
+        ));
+    }
     let read = || fcgi(&c, addr, "get", json!({"ai":true}), key, false);
     let mut state = read().await?;
     if number(&state["ai"]["enable"]).is_none() {
@@ -149,6 +184,20 @@ pub(super) async fn obsbot(
         ),
         ("focus", 0..=100) => ("image/af/motorposition", "position", json!(v)),
         ("zoom", 10..=50) => ("ptz/zoom", "ratio", json!(v as f64 / 10.0)),
+        ("human_track", 0 | 1) => (
+            "ai/workmode",
+            "mode",
+            json!(if v == 1 {
+                "humanTrackingSingleMode"
+            } else {
+                "none"
+            }),
+        ),
+        ("track_mode", 0..=2) => (
+            "image/af/trackmode",
+            "mode",
+            json!(["global", "face", "foreground"][v as usize]),
+        ),
         ("only_me", 0 | 1) => ("ai/human/onlyme", "enable", json!(v == 1)),
         ("stream", 0..=3) => (
             "ndi-rtsp-srt/control",
@@ -209,6 +258,247 @@ mod tests {
         });
         (addr, task)
     }
+    #[test]
+    fn ccapi_birddog_zcam_use_their_own_endpoints() {
+        tauri::async_runtime::block_on(async {
+            let local = Ipv4Addr::LOCALHOST;
+            for (kind, op, v, steps) in [
+                (
+                    "canon-eos-r",
+                    "record",
+                    1,
+                    vec![
+                        (
+                            "GET /ccapi/ver100/deviceinformation",
+                            Value::Null,
+                            json!({"productname":"R5","firmwareversion":"1"}),
+                        ),
+                        (
+                            "POST /ccapi/ver100/shooting/control/recbutton",
+                            json!({"action":"start"}),
+                            json!({}),
+                        ),
+                    ],
+                ),
+                (
+                    "birddog",
+                    "recall",
+                    2,
+                    vec![
+                        (
+                            "GET /about",
+                            Value::Null,
+                            json!({"HostName":"P200","FirmwareVersion":"1"}),
+                        ),
+                        ("POST /recall", json!({"Preset":"Preset-2"}), json!({})),
+                    ],
+                ),
+                (
+                    "z-cam",
+                    "record",
+                    0,
+                    vec![
+                        (
+                            "GET /info",
+                            Value::Null,
+                            json!({"model":"E2","sw":"2","sn":"1"}),
+                        ),
+                        ("GET /ctrl/session", Value::Null, json!({"code":0})),
+                        ("GET /ctrl/rec?action=stop", Value::Null, json!({"code":0})),
+                        (
+                            "GET /ctrl/session?action=quit",
+                            Value::Null,
+                            json!({"code":0}),
+                        ),
+                    ],
+                ),
+            ] {
+                let (addr, peer) = server(steps).await;
+                assert_eq!(
+                    direct::command(local, addr, kind, op, v, None, || Ok(()))
+                        .await
+                        .unwrap(),
+                    SENT
+                );
+                peer.await.unwrap();
+            }
+        });
+    }
+
+    #[test]
+    fn blackmagic_reads_before_record_and_verifies_reply() {
+        tauri::async_runtime::block_on(async {
+            let local = Ipv4Addr::LOCALHOST;
+            for recorded in [true, false] {
+                let path = "GET /control/api/v1/transports/0/record";
+                let (addr, peer) = server(vec![
+                    (
+                        "GET /control/api/v1/system/product",
+                        Value::Null,
+                        json!({"productName":"PYXIS","softwareVersion":"1"}),
+                    ),
+                    (
+                        "GET /control/api/v1/video/whiteBalance",
+                        Value::Null,
+                        json!({"whiteBalance":5600}),
+                    ),
+                    (path, Value::Null, json!({"recording":false})),
+                    (
+                        "PUT /control/api/v1/transports/0/record",
+                        json!({"recording":true}),
+                        json!({}),
+                    ),
+                    (path, Value::Null, json!({"recording":recorded})),
+                ])
+                .await;
+                let r =
+                    direct::command(local, addr, "blackmagic", "record", 1, None, || Ok(())).await;
+                assert_eq!(r.is_ok(), recorded);
+                peer.await.unwrap();
+            }
+        });
+    }
+
+    #[test]
+    fn telycam_record_preserves_settings_and_checks_manual_state() {
+        tauri::async_runtime::block_on(async {
+            let current =
+                json!({"sel":1,"timeCnt":30,"mode":2,"loopRec":0,"format":1,"enable":0,"manual":0});
+            let mut next = current.clone();
+            next["enable"] = 1.into();
+            next["manual"] = 1.into();
+            let (addr, peer) = server(vec![
+                (
+                    "POST /cgi-bin/web.fcgi?func=get",
+                    json!({"system":{"login":"demo:pass"}}),
+                    json!({"status":true,"system":{"login":78}}),
+                ),
+                (
+                    "POST /cgi-bin/web.fcgi?func=get",
+                    json!({"key":78,"record":true}),
+                    json!({"status":true,"record":current}),
+                ),
+                (
+                    "POST /cgi-bin/web.fcgi?func=set",
+                    json!({"key":78,"record":next}),
+                    json!({"status":true}),
+                ),
+                (
+                    "POST /cgi-bin/web.fcgi?func=get",
+                    json!({"key":78,"record":true}),
+                    json!({"status":true,"record":next}),
+                ),
+            ])
+            .await;
+            let r = tracking(
+                Ipv4Addr::LOCALHOST,
+                addr,
+                "demo",
+                "pass",
+                "record",
+                1,
+                || Ok(()),
+            )
+            .await
+            .unwrap();
+            assert!(r.contains("manual 1"));
+            peer.await.unwrap();
+        });
+    }
+
+    #[test]
+    fn zcam_releases_session_even_when_read_only_and_encodes_choices() {
+        tauri::async_runtime::block_on(async {
+            for read_only in [0, 1] {
+                let get = "GET /ctrl/get?k=iris";
+                let mut steps = vec![
+                    ("GET /info", Value::Null, json!({"model":"E2","sw":"2"})),
+                    ("GET /ctrl/session", Value::Null, json!({"code":0})),
+                    (
+                        get,
+                        Value::Null,
+                        json!({"code":0,"key":"iris","ro":read_only,"type":1,"opts":["f/2","f/2.8"],"value":"f/2"}),
+                    ),
+                ];
+                if read_only == 0 {
+                    steps.push(("GET /ctrl/set?iris=f%2F2.8", Value::Null, json!({"code":0})));
+                    steps.push((
+                        get,
+                        Value::Null,
+                        json!({"code":0,"key":"iris","value":"f/2.8"}),
+                    ));
+                }
+                steps.push((
+                    "GET /ctrl/session?action=quit",
+                    Value::Null,
+                    json!({"code":0}),
+                ));
+                let (addr, peer) = server(steps).await;
+                let result =
+                    direct::command(Ipv4Addr::LOCALHOST, addr, "z-cam", "iris", 1, None, || {
+                        Ok(())
+                    })
+                    .await;
+                assert_eq!(result.is_ok(), read_only == 0);
+                peer.await.unwrap();
+            }
+        });
+    }
+
+    #[test]
+    fn ccapi_steps_only_through_reported_abilities() {
+        tauri::async_runtime::block_on(async {
+            let info = (
+                "GET /ccapi/ver100/deviceinformation",
+                Value::Null,
+                json!({"productname":"R5","firmwareversion":"1"}),
+            );
+            let get = "GET /ccapi/ver100/shooting/settings/iso";
+            let setting = (
+                get,
+                Value::Null,
+                json!({"value":"400","ability":["400","640"]}),
+            );
+            let (addr, peer) = server(vec![
+                info.clone(),
+                setting.clone(),
+                (
+                    "PUT /ccapi/ver100/shooting/settings/iso",
+                    json!({"value":"640"}),
+                    json!({}),
+                ),
+                (get, Value::Null, json!({"value":"640"})),
+            ])
+            .await;
+            let result = direct::command(
+                Ipv4Addr::LOCALHOST,
+                addr,
+                "canon-eos-r",
+                "iso",
+                1,
+                None,
+                || Ok(()),
+            )
+            .await
+            .unwrap();
+            assert!(result.contains("640"));
+            peer.await.unwrap();
+            let (addr, peer) = server(vec![info, setting]).await;
+            assert!(direct::command(
+                Ipv4Addr::LOCALHOST,
+                addr,
+                "canon-eos-r",
+                "iso",
+                -1,
+                None,
+                || Ok(())
+            )
+            .await
+            .is_err());
+            peer.await.unwrap();
+        });
+    }
+
     #[test]
     fn telycam_login_minimal_write_then_verify() {
         tauri::async_runtime::block_on(async {

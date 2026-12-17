@@ -556,13 +556,31 @@ impl Studio {
         {
             return Err("Chưa hỗ trợ giao thức APC-R qua IP".into());
         }
-        if self.lab.settings.registry.bindings.contains_key(&id)
-            && matches!(action, Action::Feed { .. } | Action::Video { .. })
-        {
-            return Err("Chưa hỗ trợ giao thức".into());
+        let bound = self.lab.settings.registry.at(id).map(|(_, ip, _, _)| ip);
+        if let Some(ip) = bound {
+            match &action {
+                Action::Feed { url, .. } if !url.is_empty() => {
+                    let source = tauri::Url::parse(url).map_err(|_| "URL không hợp lệ")?;
+                    if !matches!(source.scheme(), "rtsp" | "http" | "https")
+                        || source.host_str().and_then(|s| s.parse().ok()) != Some(ip)
+                    {
+                        return Err("Dùng URL HTTP(S) hoặc RTSP tại IP camera đã gán.".into());
+                    }
+                }
+                Action::Video { on: true } if self.camera(id, session)?.feed.is_none() => {
+                    return Err("Chọn nguồn video của camera trước.".into())
+                }
+                _ => (),
+            }
         }
         match action {
             Action::Devices { version, change } => self.change_devices(version, change)?,
+            Action::SaveCue { bank, cue }
+                if bound.is_some() && matches!(cue, super::cue::Cue::Sequence { .. }) =>
+            {
+                cue.validate(bank)?;
+                self.lab.settings.cues.insert(format!("{id}/{bank}"), cue);
+            }
             Action::PanelSession { xc, online } => {
                 self.release_device(3 + u8::from(xc));
                 let p = &mut self.panels[usize::from(xc)];
@@ -607,11 +625,14 @@ impl Studio {
             Action::Query { serial } => self.query(&serial)?,
             Action::Feed { url, mjpeg } => {
                 let c = self.camera(id, session)?;
+                let direct = !url.is_empty() && !super::video::input(&url)?.is_empty();
                 c.receiver = None;
+                if bound.is_some() {
+                    c.video = !url.is_empty();
+                }
                 if url.is_empty() {
                     c.feed = None;
                 } else {
-                    let direct = !super::video::input(&url)?.is_empty();
                     c.feed = Some((url, !direct && mjpeg));
                 }
             }

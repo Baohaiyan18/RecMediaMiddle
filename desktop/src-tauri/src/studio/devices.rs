@@ -143,7 +143,7 @@ impl Registry {
         Ok(())
     }
 
-    fn at(&self, cam: u8) -> Option<(u64, Ipv4Addr, &str, Option<&str>)> {
+    pub(super) fn at(&self, cam: u8) -> Option<(u64, Ipv4Addr, &str, Option<&str>)> {
         let id = *self.bindings.get(&cam)?;
         let d = &self.devices[&id];
         Some((id, d.ip, &d.kind, d.onvif_uuid.as_deref()))
@@ -588,6 +588,39 @@ mod tests {
         assert!(s.cameras[0].apcr_lan && s.cameras[0].gimbal);
     }
 
+    #[test]
+    fn video_requires_the_bound_ip_and_never_enables_simulated_control() {
+        use crate::studio::lab::Action;
+        let mut s = Studio::default();
+        s.change_devices(0, save("192.0.2.4", "canon")).unwrap();
+        s.change_devices(
+            1,
+            Change::Bind {
+                device: 1,
+                cam: Some(3),
+            },
+        )
+        .unwrap();
+        let session = s.cameras[2].session;
+        let feed = |url: &str| Action::Feed {
+            url: url.into(),
+            mjpeg: false,
+        };
+        assert!(s.act(3, session, Action::Video { on: true }).is_err());
+        assert!(s.act(3, session, feed("rtsp://192.0.2.5/live")).is_err());
+        assert!(s
+            .act(3, session, feed("http://user:pass@192.0.2.4/"))
+            .is_err());
+        s.act(3, session, feed("rtsp://192.0.2.4/live")).unwrap();
+        assert!(s.cameras[2].video && !s.cameras[2].online);
+        assert!(s.begin(3, session, 3200).is_err());
+        s.act(3, session, feed("")).unwrap();
+        assert!(!s.cameras[2].video);
+        s.act(3, session, feed("http://192.0.2.4/frame")).unwrap();
+        s.change_devices(2, Change::Remove { device: 1 }).unwrap();
+        assert!(s.cameras[2].feed.is_none());
+        assert!(s.act(3, session, feed("http://192.0.2.4/frame")).is_err());
+    }
     #[test]
     fn binding_invalidates_pending_simulator_work() {
         let mut s = Studio::default();

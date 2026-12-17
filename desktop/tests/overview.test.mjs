@@ -1201,7 +1201,7 @@ test('Bound IP panels send CX, AIDA, Sony SDK, Tail 2, XC and AW commands on the
     await p.getByLabel('Card gửi lệnh').selectOption('7@192.0.2.1/24')
     if(cam===1){
       await p.getByLabel('Tài khoản').fill('demo')
-      await p.getByLabel('Mật khẩu').fill('demo')
+      await p.getByLabel('Mật khẩu',{exact:true}).fill('demo')
     }
     await p.getByLabel(/Đã đối chiếu/).check()
     if(cam===3)await p.getByLabel(/Giữ phiên Sony/).check()
@@ -1209,7 +1209,7 @@ test('Bound IP panels send CX, AIDA, Sony SDK, Tail 2, XC and AW commands on the
     await p.getByText('Phản hồi thử nghiệm').waitFor()
     const request=await page.evaluate(()=>window.requests.at(-1))
     assert.deepEqual([request.cam,request.route,request.op,request.nic.index],[cam,route,op,7])
-    if(cam===1)assert.equal(await p.getByLabel('Mật khẩu').inputValue(),'')
+    if(cam===1)assert.equal(await p.getByLabel('Mật khẩu',{exact:true}).inputValue(),'')
     if(cam===3){
       assert.equal(request.mac,'AA:BB:CC:DD:EE:FF')
       assert.match(request.session,/^[0-9a-f-]{36}$/)
@@ -1250,6 +1250,7 @@ test('Remaining IP camera types route by CAM through Middle Control and relock o
     await button(editor,'Đóng').click()
     await button(page.locator('#cameras .ids'),String(cam)).click()
     const route=panel.getByLabel('Đường điều khiển')
+    await route.selectOption('companion')
     assert.equal(await route.inputValue(),'companion')
     const send=button(panel,'Gửi WB · K')
     assert.ok(await send.isDisabled())
@@ -1264,4 +1265,120 @@ test('Remaining IP camera types route by CAM through Middle Control and relock o
     await panel.getByText('Phản hồi CAM '+cam).waitFor()
     assert.equal(await page.evaluate(()=>window.relayRequest.route),'external')
   }
+})
+
+test('Direct recording, Blackmagic ATEM Link and IP sequences are isolated by device',async t=>{
+  const {page}=await openDesktop(t)
+  await page.locator('.camera').first().waitFor()
+  await mockDiscovery(page)
+  const button=(p,name)=>p.getByRole('button',{name,exact:true})
+  const editor=page.locator('.ip-editor')
+  await page.evaluate(()=>{
+    const original=window.fetch.bind(window)
+    window.direct=[]
+    window.fetch=async(url,init)=>{
+      if(!String(url).endsWith('/panel_command'))return original(url,init)
+      const r=JSON.parse(init.body).request
+      window.direct.push(r)
+      return Response.json('Phản hồi '+r.route+' '+r.op,{headers:{'Tauri-Response':'ok'}})
+    }
+  })
+  async function enable(p,route){
+    await p.getByLabel('Đường điều khiển').selectOption(route)
+    await button(p,'Đọc card mạng').click()
+    await p.getByLabel('Card gửi lệnh').selectOption('7@192.0.2.1/24')
+    if(route==='atem'){
+      await p.getByLabel('IPv4 ATEM').fill('192.0.2.95')
+      await p.getByLabel('Input vật lý').fill('4')
+    }
+    await p.getByLabel(/Đã đối chiếu/).check()
+  }
+  const pairs=[['canon-eos-r','ccapi'],['lumix','lumix'],['z-cam','zcam'],['canon','xc'],['blackmagic','bmd']]
+  for(const [i,[kind,route]] of pairs.entries()){
+    const cam=i+1
+    await button(page,'Add by IP…').click()
+    await editor.getByLabel('Camera type').selectOption(kind)
+    await editor.getByLabel('IP address').fill('192.0.2.'+(100+cam))
+    await button(editor,'Add').click()
+    await editor.getByLabel('Gán CAM').selectOption(String(cam))
+    await button(editor,'Thay camera').click()
+    await editor.getByText(new RegExp('· CAM '+cam+'$')).first().waitFor()
+    await button(editor,'Đóng').click()
+    await button(page.locator('#cameras .ids'),String(cam)).click()
+    const p=page.locator('#recording .ip-panel')
+    await enable(p,route)
+    await button(p,'Bắt đầu ghi IP').click()
+    await p.getByText('Phản hồi '+route+' record').waitFor()
+    const r=await page.evaluate(()=>window.direct.at(-1))
+    assert.deepEqual([r.cam,r.route,r.value,r.op],[cam,route,1,'record'])
+    if(route==='xc'){
+      const cues=page.locator('#cues')
+      await cues.getByLabel('Thứ tự preset',{exact:true}).fill('1,2')
+      await button(cues,'Lưu cue').click()
+      const sequence=cues.locator('.ip-panel')
+      await enable(sequence,'xc')
+      await button(sequence,'Chạy chuỗi preset IP').click()
+      await page.waitForFunction(()=>window.direct.filter(r=>r.op==='recall').length===2)
+      assert.deepEqual(await page.evaluate(()=>window.direct.filter(r=>r.op==='recall').map(r=>r.value)),[1,2])
+    }
+  }
+  const link=page.locator('#link .ip-panel')
+  await enable(link,'atem')
+  await link.getByLabel('Tint').fill('-3')
+  await button(link,'Gửi WB · K').click()
+  await link.getByText('Phản hồi atem wb').waitFor()
+  assert.deepEqual(await page.evaluate(()=>window.direct.at(-1).switcher),{ip:'192.0.2.95',input:4,tint:-3})
+  await link.getByLabel('Input vật lý').fill('5')
+  assert.ok(await button(link,'Gửi WB · K').isDisabled())
+})
+
+test('IP stick waits for neutral and a status reconnect never repeats an earlier move',async t=>{
+  const {page}=await openDesktop(t)
+  await page.locator('.camera').first().waitFor()
+  await mockDiscovery(page)
+  const button=(p,name)=>p.getByRole('button',{name,exact:true})
+  const editor=page.locator('.ip-editor')
+  await button(page,'Add by IP…').click()
+  await editor.getByLabel('Camera type').selectOption('visca_ip')
+  await editor.getByLabel('IP address').fill('192.0.2.120')
+  await button(editor,'Add').click()
+  await editor.getByLabel('Gán CAM').selectOption('1')
+  await button(editor,'Thay camera').click()
+  await editor.getByText(/· CAM 1$/).first().waitFor()
+  await button(editor,'Đóng').click()
+  await page.evaluate(()=>{
+    window.pad={id:'Stick',index:0,connected:true,axes:[0.9,0],buttons:[]}
+    Object.defineProperty(navigator,'getGamepads',{value:()=>[window.pad]})
+    document.hasFocus=()=>true
+    const original=window.fetch.bind(window)
+    window.stick=[]
+    window.fetch=async(url,init)=>{
+      if(!String(url).endsWith('/panel_command'))return original(url,init)
+      const r=JSON.parse(init.body).request
+      window.stick.push([r.op,r.value])
+      if(r.op==='status'&&window.stick.length===2)return Response.json('Mất LAN',{headers:{'Tauri-Response':'error'}})
+      return Response.json('Đã đọc IP',{headers:{'Tauri-Response':'ok'}})
+    }
+  })
+  const panel=page.locator('#controllers .ip-panel')
+  await panel.getByLabel('Đường điều khiển').selectOption('1259')
+  await button(panel,'Đọc card mạng').click()
+  await panel.getByLabel('Card gửi lệnh').selectOption('7@192.0.2.1/24')
+  const arm=panel.getByLabel(/Đã đối chiếu/)
+  await arm.check()
+  await button(panel,'Nối tay cầm IP').click()
+  await page.waitForTimeout(250)
+  assert.deepEqual(await page.evaluate(()=>window.stick),[])
+  await page.evaluate(()=>window.pad.axes=[0,0])
+  await panel.getByText(/Sẵn sàng · trục/).waitFor()
+  await page.evaluate(()=>window.pad.axes=[-1,0])
+  await panel.getByText('Đã đọc IP').waitFor()
+  await page.waitForTimeout(300)
+  assert.deepEqual(await page.evaluate(()=>window.stick),[['step_pan',-16]])
+  await panel.getByLabel(/Theo dõi trạng thái/).check()
+  await panel.getByText('Mất LAN').waitFor()
+  assert.ok(!await arm.isChecked())
+  await panel.getByText('Đã đọc IP').waitFor()
+  assert.ok(!await arm.isChecked())
+  assert.deepEqual(await page.evaluate(()=>window.stick),[['step_pan',-16],['status',0],['status',0]])
 })

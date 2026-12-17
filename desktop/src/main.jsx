@@ -119,6 +119,7 @@ function Controls({ camera, studio, select, command, cameraIds }) {
     {cameraIds}
     <div className="card"><h2>CAM {camera.id} · {device.name}</h2>
       <p>{device.ip} · {protocolLabel(device)}</p>
+      <Views studio={studio} selected={camera.id} select={select}/>
     </div>
     <IpControls studio={studio} camera={camera} scope="camera"/>
   </section>

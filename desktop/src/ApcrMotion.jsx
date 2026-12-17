@@ -9,6 +9,15 @@ const holdKey = e => e.key===' ' || e.key==='Enter'
 
 export default function ApcrMotion({nic,target}) {
   const [session,connect]=useState(null)
+  const [identity,identify]=useState('')
+  const [checking,check]=useState(false)
+  async function firmware(){
+    check(true)
+    identify('')
+    try{identify(await invoke('panel_command',{request:{...target,nic,route:'apcr_status',op:'status',value:0}}))}
+    catch(e){identify(String(e))}
+    finally{check(false)}
+  }
   const [sample,report]=useState(null)
   const [error,fail]=useState('')
   const [notice,notify]=useState('')
@@ -137,7 +146,9 @@ export default function ApcrMotion({nic,target}) {
   }
   return <>
     <div>
-      <label><input type="checkbox" disabled={!nic} checked={!!session} onChange={e=>{
+      <button disabled={!nic||checking||!!session} onClick={firmware}>Đối chiếu firmware APC-R</button>
+      {identity&&<small>{identity}</small>}
+      <label><input type="checkbox" disabled={!nic||checking} checked={!!session} onChange={e=>{
         fail('');connect(e.target.checked?crypto.randomUUID():null)
       }}/>Theo dõi telemetry V2</label>
       <small>UDP 2390 · nhận tại 11582 · 30 Hz</small>

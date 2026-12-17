@@ -150,6 +150,15 @@ fn merge(rest: ReadResult<Report>, legacy: ReadResult<Report>) -> ReadResult<Rep
             {
                 return Err("Serial APC-R qua HTTP và UDP không khớp.");
             }
+            if let Some(version) = u.firmware.take() {
+                if Some(&version) != r.firmware.as_ref() {
+                    r.values.push(("Firmware UDP", version));
+                    r.values.push((
+                        "Đối chiếu",
+                        "Phiên bản UDP và REST khác nhau. Kiểm tra trước khi bật V2.".into(),
+                    ));
+                }
+            }
             r.serial = u.serial.take();
             r.model = u.model.take();
             r.values
@@ -182,6 +191,10 @@ mod tests {
             || status(r#"{"interface":"ethernet","ble":1,"version":"2.0","serial":"APCR2"}"#);
         let udp = || legacy("APCR1|A|ETH|127.0.0.1|2.0|1|1|0", Ipv4Addr::LOCALHOST);
         assert!(merge(rest(), udp()).unwrap_err().contains("Serial"));
+        let old = legacy("APCR2|A|ETH|127.0.0.1|1.9|1|1|0", Ipv4Addr::LOCALHOST);
+        let info = merge(rest(), old).unwrap();
+        assert_eq!(info.firmware.as_deref(), Some("2.0"));
+        assert!(info.values.contains(&("Firmware UDP", "1.9".to_string())));
         assert!(merge(rest(), Err(INVALID))
             .unwrap()
             .values
