@@ -163,6 +163,17 @@ Khi gán APC-R qua IP, ứng dụng dừng chuyển động gimbal mô phỏng v
 
 ## 5. Kiểm thử và bàn giao
 
+### Bộ cài phát hành, ghi log và chẩn đoán lỗi · 17/12/2026
+
+- [x] Giai đoạn 1–6 (commit `de7d1e6` → `f39ded5`): log xoay vòng và file crash tại `%LOCALAPPDATA%\studio.recmedia.middlecontrol\logs`, che mật khẩu/token; log lỗi giao diện và ErrorBoundary; mục Hỗ trợ xuất gói chẩn đoán .zip; bộ cài kèm Node.js và tự kiểm tra thành phần; NSIS cài cho cả máy, bootstrapper WebView2, rule firewall Private/Domain; ký số qua `scripts/sign.mjs`; `--symbolize` giải mã crash bằng PDB; workflow `release-windows.yml`.
+- [x] Windows x64 · Rust 120/120, unit Node 8/8, desktop 82/82. Cargo fmt đạt. Clippy giữ ba cảnh báo cũ.
+- [x] Cài thử trên máy dev (Windows 11 Pro 26H2, en-US) bằng [install-check.ps1](./desktop/tests/install-check.ps1): bộ cài release build `f39ded5`, ký bằng chứng chỉ thử nghiệm, SHA-256 `b41147437c586e6d5a396cac4d591b89e49462cfacbb2ec2d1f8904935d61a1b`. Đạt toàn bộ 28 mục: cài im lặng 5 s, mục gỡ trong HKLM, exe và uninstall.exe có chữ ký, shortcut Start menu, một rule firewall trỏ đúng exe kể cả khi cài đè, app mở không crash, Node.js chạy từ `runtime\node` của bộ cài; gỡ xóa exe, runtime và rule firewall, giữ log. Sau khi gỡ còn khóa `HKLM\Software\RecMedia\Middle Control` lưu thư mục cài (mặc định của Tauri, xóa khi chọn xóa dữ liệu).
+- [x] Crash bản release không có PDB giải mã được bằng `middle-control.exe --symbolize` ra hàm và file:dòng.
+- [ ] Chờ chứng chỉ code signing thật (secret `WINDOWS_PFX_BASE64`, `WINDOWS_PFX_PASSWORD`) và kiểm SmartScreen.
+- [ ] Chờ chọn gói FFmpeg LGPL (`vars.FFMPEG_ZIP_URL`, `vars.FFMPEG_ZIP_SHA256`). Bản LGPL không có DeckLink/SDI.
+- [ ] Chờ chạy workflow `release-windows.yml` lần đầu trên GitHub (chưa push).
+- [ ] Chờ cài thử trên máy sạch hoặc Windows Sandbox (đã bật, cần khởi động lại máy dev): máy không có Node.js và WebView2, giao diện bộ cài tiếng Việt trên Windows tiếng Việt, mạng camera Public/Private.
+
 ### F01.7–8 · Tìm thiết bị ONVIF chỉ khai báo tds:Device · 17/12/2026
 
 - [x] Rust 105/105, gồm bài nhận phản hồi `tds:Device` cho probe thứ hai, từ chối mã truy vấn lạ và kiểu `Device` sai namespace. Bài UDP loopback cũ vẫn đạt.
