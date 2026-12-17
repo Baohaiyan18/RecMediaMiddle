@@ -106,7 +106,7 @@ async fn open_output(app: AppHandle, display: String) -> Result<(), String> {
         "output",
         tauri::WebviewUrl::App("index.html".into()),
     )
-    .title("Middle Control · Output")
+    .title("RecMedia · Output")
     .visible(false)
     .decorations(false)
     .build()
@@ -128,7 +128,7 @@ async fn open_monitor(app: AppHandle) -> Result<(), String> {
         return window.set_focus().map_err(|e| e.to_string());
     }
     tauri::WebviewWindowBuilder::new(&app, "monitor", tauri::WebviewUrl::App("index.html".into()))
-        .title("Middle Control · Monitor")
+        .title("RecMedia · Monitor")
         .inner_size(760.0, 680.0)
         .build()
         .map(|_| ())
@@ -304,10 +304,10 @@ fn main() {
             runtime::runtime_check
         ])
         .build(tauri::generate_context!())
-        .expect("Middle Control startup failed")
+        .expect("RecMedia startup failed")
         .run(|_, event| {
             if let tauri::RunEvent::Exit = event {
-                log::info!("===== Middle Control thoát bình thường =====");
+                log::info!("===== RecMedia thoát bình thường =====");
                 log::logger().flush();
             }
         });

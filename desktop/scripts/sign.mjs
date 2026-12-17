@@ -43,7 +43,7 @@ function signtool() {
 }
 
 const timestamp = env.MIDDLE_SIGN_TIMESTAMP ?? 'http://timestamp.digicert.com'
-const args = ['sign', '/fd', 'sha256', '/tr', timestamp, '/td', 'sha256', '/d', 'Middle Control', ...credential, file]
+const args = ['sign', '/fd', 'sha256', '/tr', timestamp, '/td', 'sha256', '/d', 'RecMedia', ...credential, file]
 try {
   // Không in tham số: có mật khẩu .pfx.
   execFileSync(signtool(), args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })

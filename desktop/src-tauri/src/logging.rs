@@ -166,7 +166,7 @@ pub fn install_panic_hook(dir: Option<PathBuf>) {
                 "crash-[year][month][day]-[hour][minute][second]-[subsecond digits:3].txt"
             ));
             let report = format!(
-                "Middle Control {VERSION} (build {BUILD})\n\
+                "RecMedia {VERSION} (build {BUILD})\n\
                  Thời điểm: {when}\n\
                  Tiến trình: {:?}\n\
                  Thread: {thread}\n\
@@ -212,7 +212,7 @@ pub fn system_report<R: Runtime>(
 ) -> Vec<(log::Level, String)> {
     use log::Level::{Info, Warn};
     let mut lines = vec![
-        (Info, format!("Middle Control {VERSION} (build {BUILD})")),
+        (Info, format!("RecMedia {VERSION} (build {BUILD})")),
         (Info, format!("Hệ điều hành: {}", os_version())),
         (
             Info,
@@ -250,7 +250,7 @@ pub fn system_report<R: Runtime>(
 
 /// Dòng đầu mỗi phiên log.
 pub fn startup<R: Runtime>(app: &tauri::AppHandle<R>, config: &Path) {
-    log::info!("===== Middle Control khởi động =====");
+    log::info!("===== RecMedia khởi động =====");
     for (level, line) in system_report(app, config) {
         log::log!(level, "{line}");
     }

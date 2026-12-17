@@ -67,7 +67,7 @@ function Sidebar({ studio, monitor, isMain, theme, toggleTheme }) {
   const themeLabel = isLight ? 'Chế độ tối' : 'Chế độ sáng'
   return <aside className={collapsed?'compact':''}>
     <div className="sidebar-top">
-      <a className="brand-link" href="#cameras" aria-label="RecMedia Middle Control">
+      <a className="brand-link" href="#cameras" aria-label="RecMedia">
         <img className="brand-logo" src={isLight ? '/recmedia-logo-light.png' : '/recmedia-logo-dark.png'} alt="RecMedia" />
         <img className="brand-mark" src="/recmedia-mark.png" alt="RecMedia" />
       </a>
@@ -235,4 +235,4 @@ function Overview() {
   </main></div>
 }
 installGlobalHandlers(getCurrentWindow().label)
-createRoot(document.getElementById('root')).render(<Guard name="Middle Control"><Overview/></Guard>)
+createRoot(document.getElementById('root')).render(<Guard name="RecMedia"><Overview/></Guard>)

@@ -1,5 +1,5 @@
 ﻿<#
-Kiểm thử bộ cài Middle Control trên máy thật / Windows Sandbox / máy sạch.
+Kiểm thử bộ cài RecMedia trên máy thật / Windows Sandbox / máy sạch.
 Chạy trong PowerShell "Run as administrator":
 
   powershell -ExecutionPolicy Bypass -File install-check.ps1 -Installer "<...>-setup.exe" -Out "<thư mục kết quả>"
@@ -15,8 +15,8 @@ param(
   [switch] $KeepInstalled
 )
 $ErrorActionPreference = 'Stop'
-$Rule = 'Middle Control (RecMedia)'
-$UninstallKey = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Middle Control'
+$Rule = 'RecMedia'
+$UninstallKey = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\RecMedia'
 $LogDir = Join-Path $env:LOCALAPPDATA 'studio.recmedia.middlecontrol\logs'
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Report = Join-Path $Out 'install-check.txt'
@@ -54,7 +54,7 @@ $Installer = (Resolve-Path $Installer).Path
 
 # 1. Môi trường
 $os = Get-CimInstance Win32_OperatingSystem
-Note "Middle Control install-check · $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss zzz')"
+Note "RecMedia install-check · $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss zzz')"
 Note "Máy: $env:COMPUTERNAME · $($os.Caption) $($os.Version) · user $env:USERNAME"
 Note "Bộ cài: $Installer"
 Note "SHA-256: $((Get-FileHash $Installer -Algorithm SHA256).Hash.ToLower())"
@@ -72,7 +72,7 @@ $p = Start-Process $Installer -ArgumentList '/S' -Wait -PassThru
 Check 'Bộ cài thoát mã 0' ($p.ExitCode -eq 0) "mã $($p.ExitCode), $([int]((Get-Date) - $started).TotalSeconds) s"
 $reg = Get-ItemProperty $UninstallKey -ErrorAction SilentlyContinue
 Check 'Có mục gỡ cài đặt trong HKLM (cài cho cả máy)' ($null -ne $reg) "$($reg.DisplayName) $($reg.DisplayVersion) · $($reg.Publisher)"
-$dir = if ($reg -and $reg.InstallLocation) { $reg.InstallLocation.Trim('"') } else { Join-Path $env:ProgramFiles 'Middle Control' }
+$dir = if ($reg -and $reg.InstallLocation) { $reg.InstallLocation.Trim('"') } else { Join-Path $env:ProgramFiles 'RecMedia' }
 Note "Thư mục cài: $dir"
 foreach ($f in 'middle-control.exe', 'uninstall.exe', 'runtime\node\node.exe', 'runtime\manifest.json',
                'atem\atem.cjs', 'atem\atem-link.cjs', 'atem\atemSocketChild.cjs') {
@@ -85,8 +85,8 @@ foreach ($f in $exe, (Join-Path $dir 'uninstall.exe')) {
     Check "Chữ ký $(Split-Path $f -Leaf)" ($s.Status -ne 'NotSigned') "$($s.Status) · $($s.SignerCertificate.Subject)"
   }
 }
-$links = @("$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Middle Control.lnk",
-           "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Middle Control\Middle Control.lnk")
+$links = @("$env:ProgramData\Microsoft\Windows\Start Menu\Programs\RecMedia.lnk",
+           "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\RecMedia\RecMedia.lnk")
 Check 'Có shortcut Start menu' ([bool]($links | Where-Object { Test-Path $_ })) (($links | Where-Object { Test-Path $_ }) -join ', ')
 $fw = Get-NetFirewallRule -DisplayName $Rule -ErrorAction SilentlyContinue
 if ($fw) {
@@ -110,7 +110,7 @@ $ready = Wait-Until { (Read-Since $logFile $offset) -match 'Thành phần: Middl
 Start-Sleep -Seconds 3
 Check 'Ứng dụng còn chạy sau khi mở' (-not $app.HasExited) "PID $($app.Id)"
 $session = Read-Since $logFile $offset
-Check 'Log phiên mới có dòng khởi động' ($session -match 'Middle Control khởi động')
+Check 'Log phiên mới có dòng khởi động' ($session -match 'RecMedia khởi động')
 Check 'Có kết quả tự kiểm tra thành phần' $ready
 $node = ($session -split "`r?`n" | Where-Object { $_ -match 'Thành phần: Node\.js' }) -join ''
 Check 'Node.js dùng bản trong bộ cài' ($node -match '\[OK\]' -and $node -match [regex]::Escape((Join-Path $dir 'runtime\node\node.exe'))) $node.Trim()

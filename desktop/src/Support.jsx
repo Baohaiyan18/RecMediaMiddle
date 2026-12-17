@@ -27,7 +27,7 @@ export default function Support() {
       <button className="secondary" onClick={() => { setError(''); run('open_log_folder') }}>Mở thư mục log</button>
     </div>
     <h3>Thành phần</h3>
-    {broken.length > 0 && <p role="alert">Bộ cài thiếu {broken.map(c => c.name).join(', ')}. Cài lại Middle Control.</p>}
+    {broken.length > 0 && <p role="alert">Bộ cài thiếu {broken.map(c => c.name).join(', ')}. Cài lại RecMedia.</p>}
     {!parts ? <p><small>Đang kiểm tra…</small></p> : <ul className="components" aria-label="Thành phần">
       {parts.map(c => <li key={c.name}><b>{c.name}</b> · {c.ok ? 'Sẵn sàng' : 'Thiếu'} · {c.purpose}{c.required && ' · đóng gói'}
         {(c.path || c.detail) && <small>{[c.path, c.detail].filter(Boolean).join(' · ')}</small>}</li>)}

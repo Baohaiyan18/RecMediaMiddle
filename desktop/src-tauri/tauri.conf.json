@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Middle Control",
+  "productName": "RecMedia",
   "version": "../package.json",
   "identifier": "studio.recmedia.middlecontrol",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Middle Control",
+        "title": "RecMedia",
         "theme": "Dark",
         "width": 1424,
         "height": 726,
@@ -41,7 +41,7 @@
     "publisher": "RecMedia",
     "copyright": "© 2026 RecMedia",
     "shortDescription": "Điều khiển giàn camera nhiều máy",
-    "longDescription": "Middle Control cho Windows: điều khiển camera IP, APC-R, ATEM, ghi hình và xem trực tiếp.",
+    "longDescription": "RecMedia cho Windows: điều khiển camera IP, APC-R, ATEM, ghi hình và xem trực tiếp.",
     "windows": {
       "webviewInstallMode": {
         "type": "embedBootstrapper",

@@ -121,7 +121,7 @@ jobs:
           Copy-Item $setup.FullName $out
           # exe + PDB cùng build để giải mã crash: middle-control.exe --symbolize crash-*.txt
           Compress-Archive -Path src-tauri/target/release/middle-control.exe, src-tauri/target/release/middle_control.pdb `
-            -DestinationPath "$out\Middle-Control_${version}_symbols_$build.zip"
+            -DestinationPath "$out\RecMedia_${version}_symbols_$build.zip"
           Copy-Item src-tauri/runtime/manifest.json "$out\runtime-manifest.json"
           Get-ChildItem $out -File | Where-Object Name -ne SHA256SUMS.txt | ForEach-Object {
             "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
@@ -143,5 +143,5 @@ jobs:
           DIST: ${{ steps.collect.outputs.dir }}
         run: |
           gh release create $env:GITHUB_REF_NAME --repo $env:GITHUB_REPOSITORY --draft `
-            --title "Middle Control $env:GITHUB_REF_NAME" --notes "Bộ cài Windows. Kiểm tra SHA256SUMS.txt trước khi gửi khách." `
+            --title "RecMedia $env:GITHUB_REF_NAME" --notes "Bộ cài Windows. Kiểm tra SHA256SUMS.txt trước khi gửi khách." `
             (Get-ChildItem $env:DIST -File).FullName
