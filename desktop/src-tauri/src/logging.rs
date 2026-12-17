@@ -135,7 +135,7 @@ pub fn redact(text: &str) -> String {
     out.into_owned()
 }
 
-fn now_stamp(pattern: &[time::format_description::BorrowedFormatItem<'_>]) -> String {
+pub(crate) fn now_stamp(pattern: &[time::format_description::BorrowedFormatItem<'_>]) -> String {
     TimezoneStrategy::UseLocal
         .get_now()
         .format(pattern)
@@ -203,33 +203,55 @@ fn prune_crashes(dir: &Path, keep: usize) {
     }
 }
 
-/// Dòng đầu mỗi phiên: phiên bản, hệ điều hành, WebView2, đường dẫn, card mạng.
-pub fn startup<R: Runtime>(app: &tauri::AppHandle<R>, config: &Path) {
-    log::info!("===== Middle Control {VERSION} (build {BUILD}) khởi động =====");
-    log::info!("Hệ điều hành: {}", os_version());
-    log::info!(
-        "WebView2: {}",
-        tauri::webview_version().unwrap_or_else(|e| format!("không đọc được ({e})"))
-    );
-    log::info!("Exe: {:?}", std::env::current_exe().unwrap_or_default());
-    log::info!("Cấu hình: {}", config.display());
+/// Thông tin hệ thống: phiên bản, hệ điều hành, WebView2, đường dẫn, card mạng.
+/// Dùng cho dòng đầu mỗi phiên log và `system.txt` trong gói chẩn đoán.
+pub fn system_report<R: Runtime>(
+    app: &tauri::AppHandle<R>,
+    config: &Path,
+) -> Vec<(log::Level, String)> {
+    use log::Level::{Info, Warn};
+    let mut lines = vec![
+        (Info, format!("Middle Control {VERSION} (build {BUILD})")),
+        (Info, format!("Hệ điều hành: {}", os_version())),
+        (
+            Info,
+            format!(
+                "WebView2: {}",
+                tauri::webview_version().unwrap_or_else(|e| format!("không đọc được ({e})"))
+            ),
+        ),
+        (
+            Info,
+            format!("Exe: {:?}", std::env::current_exe().unwrap_or_default()),
+        ),
+        (Info, format!("Cấu hình: {}", config.display())),
+    ];
     if let Some(dir) = app_dir(app) {
-        log::info!("Log: {}", dir.display());
+        lines.push((Info, format!("Log: {}", dir.display())));
     }
     match crate::interfaces::camera_interfaces() {
-        Ok(list) if list.is_empty() => log::warn!("Không có card mạng IPv4 dùng được"),
-        Ok(list) => {
-            for nic in list {
-                log::info!(
-                    "Card mạng #{} {} {}/{}",
-                    nic.index,
-                    nic.name,
-                    nic.ip,
-                    nic.prefix
-                );
-            }
+        Ok(list) if list.is_empty() => {
+            lines.push((Warn, "Không có card mạng IPv4 dùng được".into()))
         }
-        Err(e) => log::warn!("Không liệt kê được card mạng: {e}"),
+        Ok(list) => lines.extend(list.into_iter().map(|nic| {
+            (
+                Info,
+                format!(
+                    "Card mạng #{} {} {}/{}",
+                    nic.index, nic.name, nic.ip, nic.prefix
+                ),
+            )
+        })),
+        Err(e) => lines.push((Warn, format!("Không liệt kê được card mạng: {e}"))),
+    }
+    lines
+}
+
+/// Dòng đầu mỗi phiên log.
+pub fn startup<R: Runtime>(app: &tauri::AppHandle<R>, config: &Path) {
+    log::info!("===== Middle Control khởi động =====");
+    for (level, line) in system_report(app, config) {
+        log::log!(level, "{line}");
     }
 }
 

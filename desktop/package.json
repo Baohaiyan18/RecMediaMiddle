@@ -16,7 +16,7 @@
     "dev": "vite --host 127.0.0.1 --port 1420 --strictPort",
     "build": "vite build",
     "tauri": "tauri",
-    "test:desktop": "node --test --test-concurrency=1 tests/overview.test.mjs tests/lab.test.mjs tests/views.test.mjs tests/pro.test.mjs tests/hardware.test.mjs tests/atem.test.mjs",
+    "test:desktop": "node --test --test-concurrency=1 tests/overview.test.mjs tests/lab.test.mjs tests/views.test.mjs tests/pro.test.mjs tests/hardware.test.mjs tests/atem.test.mjs tests/support.test.mjs",
     "test:unit": "node --test tests/unit-ip.test.mjs tests/unit-log.test.mjs"
   },
   "private": true

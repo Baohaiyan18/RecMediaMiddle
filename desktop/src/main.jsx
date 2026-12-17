@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { invoke, installGlobalHandlers } from './log.mjs'
 import Guard from './Guard'
+import Support from './Support'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import './style.css'
@@ -93,6 +94,7 @@ function Sidebar({ studio, monitor, isMain, theme, toggleTheme }) {
         {link('copy','Replicate Settings',0xe8c8)}
         {isMain && link('video-output','Video Output',0xe7f4)}
       </>}
+      {isMain && link('support','Hỗ trợ',0xe897)}
       {monitor}
     </nav>
     <div className="sidebar-footer">
@@ -229,7 +231,7 @@ function Overview() {
     {studio.pro&&window.label==='main'&&<Guard name="Output Controls"><OutputControls selected={selected} studio={studio}/></Guard>}
     <section><h2>Nhật ký thao tác</h2>{studio.log.length === 0 ? <p>Chưa có lệnh nào được gửi.</p> :
       <ol>{studio.log.map((entry, i) => <li key={studio.revision + '-' + i}><b>#{entry.operation}</b><span>CAM {entry.camera} · Phiên {entry.session}</span><span>{entry.message}</span></li>)}</ol>}
-    </section><Guard name="Media Probe"><MediaProbe/></Guard>{window.label==='main'&&<Guard name="Gamepad"><GamepadInput studio={studio} camera={camera}/></Guard>}<Guard name="Lab" key={camera.id}><Lab cameraIds={cameraIds} camera={camera} studio={studio}/></Guard></>}
+    </section><Guard name="Media Probe"><MediaProbe/></Guard>{window.label==='main'&&<Guard name="Gamepad"><GamepadInput studio={studio} camera={camera}/></Guard>}<Guard name="Lab" key={camera.id}><Lab cameraIds={cameraIds} camera={camera} studio={studio}/></Guard>{window.label==='main'&&<Guard name="Hỗ trợ"><Support/></Guard>}</>}
   </main></div>
 }
 installGlobalHandlers(getCurrentWindow().label)

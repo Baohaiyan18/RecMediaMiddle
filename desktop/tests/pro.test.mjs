@@ -456,7 +456,7 @@ test('UI-05 keyboard navigation, panel accessibility tree and narrow tables',asy
  const session=await context.newCDPSession(page)
  const links=page.getByRole('navigation').getByRole('link')
  await links.first().waitFor()
- assert.equal(await links.count(),12)
+ assert.equal(await links.count(),13)
  await page.getByLabel('Thứ tự preset').fill('1,2,1')
  await page.getByLabel('Đầy HyperDeck A').press('Space')
  await page.getByLabel('Đích 9').click()

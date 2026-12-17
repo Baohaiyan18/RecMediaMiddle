@@ -7,6 +7,7 @@ mod identity;
 mod interfaces;
 mod logging;
 mod studio;
+mod support;
 
 use std::path::PathBuf;
 use std::{sync::Mutex, time::Duration};
@@ -288,7 +289,11 @@ fn main() {
             studio::rtsp::sdi_probe,
             studio::visca::visca_listener,
             companion::open_companion,
-            logging::frontend_log
+            logging::frontend_log,
+            support::support_info,
+            support::open_log_folder,
+            support::reveal_export,
+            support::export_diagnostics
         ])
         .build(tauri::generate_context!())
         .expect("Middle Control startup failed")
