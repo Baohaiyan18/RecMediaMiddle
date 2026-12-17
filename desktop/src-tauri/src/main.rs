@@ -5,6 +5,7 @@ mod companion;
 mod discovery;
 mod identity;
 mod interfaces;
+mod logging;
 mod studio;
 
 use std::path::PathBuf;
@@ -176,16 +177,71 @@ fn schedule(app: AppHandle, request: studio::Request, delay_ms: u64) {
         let mut studio = state.lock().unwrap();
         studio.finish(request);
         if let Err(err) = app.emit("studio", &*studio) {
-            eprintln!("{err}");
+            log::error!("Không gửi được sự kiện studio: {err}");
         }
     });
 }
 
+fn init(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let dir = match std::env::var_os("MIDDLE_CONTROL_SIM_DIR") {
+        Some(path) => PathBuf::from(path),
+        None => app.path().app_config_dir()?,
+    };
+    std::fs::create_dir_all(&dir)?;
+    let path = dir.join("simulation-v1.json");
+    logging::startup(app.handle(), &path);
+    let mut studio = Studio::default();
+    studio.pro = std::env::var("MIDDLE_CONTROL_PRO").as_deref() != Ok("0");
+    match std::fs::File::open(&path) {
+        Ok(file) => {
+            let mut settings = serde_json::from_reader::<_, Settings>(file)?;
+            if settings.mappings.iter().any(|m| {
+                !(1..=studio::CAMERA_COUNT).contains(&m.cam)
+                    || m.operator > 2
+                    || m.deadband > 99
+                    || m.center.unsigned_abs() > 50
+                    || m.button_slot > 8
+            }) {
+                return Err("Mapping mô phỏng không hợp lệ".into());
+            }
+            if settings.swapped {
+                studio.act(1, 1, Action::SwapBindings)?;
+            }
+            let registry = std::mem::take(&mut settings.registry);
+            studio.lab.settings = settings;
+            studio.install_registry(registry)?;
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            log::info!("Chưa có cấu hình, dùng mặc định");
+        }
+        Err(e) => return Err(e.into()),
+    }
+    app.manage(ConfigFile(path));
+    app.manage(Shared::new(studio));
+    app.manage(studio::rtsp::Output::default());
+    app.manage(studio::rtsp::Sdi(Default::default()));
+    let handle = app.handle().clone();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            let state = handle.state::<Shared>();
+            let mut studio = state.lock().unwrap();
+            if studio.tick(std::time::Instant::now()) {
+                let _ = handle.emit("studio", &*studio);
+            }
+        }
+    });
+    app.manage(companion::Endpoint::default());
+    Ok(())
+}
+
 fn main() {
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--sony-probe")) {
+        logging::install_panic_hook(logging::fallback_dir());
         std::process::exit(camera_probe::sony::worker());
     }
     tauri::Builder::default()
+        .plugin(logging::plugin())
         .on_window_event(|window, event| {
             if window.label() == "main"
                 && matches!(event, tauri::WindowEvent::CloseRequested { .. })
@@ -194,53 +250,8 @@ fn main() {
             }
         })
         .setup(|app| {
-            let dir = match std::env::var_os("MIDDLE_CONTROL_SIM_DIR") {
-                Some(path) => PathBuf::from(path),
-                None => app.path().app_config_dir()?,
-            };
-            std::fs::create_dir_all(&dir)?;
-            let path = dir.join("simulation-v1.json");
-            let mut studio = Studio::default();
-            studio.pro = std::env::var("MIDDLE_CONTROL_PRO").as_deref() != Ok("0");
-            match std::fs::File::open(&path) {
-                Ok(file) => {
-                    let mut settings = serde_json::from_reader::<_, Settings>(file)?;
-                    if settings.mappings.iter().any(|m| {
-                        !(1..=studio::CAMERA_COUNT).contains(&m.cam)
-                            || m.operator > 2
-                            || m.deadband > 99
-                            || m.center.unsigned_abs() > 50
-                            || m.button_slot > 8
-                    }) {
-                        return Err("Mapping mô phỏng không hợp lệ".into());
-                    }
-                    if settings.swapped {
-                        studio.act(1, 1, Action::SwapBindings)?;
-                    }
-                    let registry = std::mem::take(&mut settings.registry);
-                    studio.lab.settings = settings;
-                    studio.install_registry(registry)?;
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
-                Err(e) => return Err(e.into()),
-            }
-            app.manage(ConfigFile(path));
-            app.manage(Shared::new(studio));
-            app.manage(studio::rtsp::Output::default());
-            app.manage(studio::rtsp::Sdi(Default::default()));
-            let handle = app.handle().clone();
-            tauri::async_runtime::spawn(async move {
-                loop {
-                    tokio::time::sleep(Duration::from_millis(100)).await;
-                    let state = handle.state::<Shared>();
-                    let mut studio = state.lock().unwrap();
-                    if studio.tick(std::time::Instant::now()) {
-                        let _ = handle.emit("studio", &*studio);
-                    }
-                }
-            });
-            app.manage(companion::Endpoint::default());
-            Ok(())
+            logging::install_panic_hook(logging::app_dir(app.handle()));
+            init(app).inspect_err(|e| log::error!("Khởi động thất bại: {e}"))
         })
         .invoke_handler(tauri::generate_handler![
             snapshot,
@@ -278,6 +289,12 @@ fn main() {
             studio::visca::visca_listener,
             companion::open_companion
         ])
-        .run(tauri::generate_context!())
-        .expect("Middle Control startup failed");
+        .build(tauri::generate_context!())
+        .expect("Middle Control startup failed")
+        .run(|_, event| {
+            if let tauri::RunEvent::Exit = event {
+                log::info!("===== Middle Control thoát bình thường =====");
+                log::logger().flush();
+            }
+        });
 }

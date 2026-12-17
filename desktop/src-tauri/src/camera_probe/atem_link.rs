@@ -121,7 +121,13 @@ pub async fn atem_link_start(
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
-        .map_err(|_| DOWN)?;
+        .map_err(|e| {
+            log::error!(
+                "Không chạy được node cho ATEM Link ({}): {e}",
+                dir.display()
+            );
+            DOWN
+        })?;
     let stdin = child.stdin.take().ok_or(DOWN)?;
     let mut lines = BufReader::new(child.stdout.take().ok_or(DOWN)?).lines();
     let first = tokio::time::timeout(Duration::from_secs(9), lines.next_line())

@@ -54,8 +54,86 @@ impl Drop for Busy {
     }
 }
 
+// Telemetry and continuous motion repeat many times per second.
+fn frequent(op: &str) -> bool {
+    matches!(op, "status" | "velocity" | "subscribe")
+}
+
+// Last error per (device, op) of frequent commands, so an offline device logs once.
+static LAST_ERROR: Mutex<Vec<(u64, String, String)>> = Mutex::new(Vec::new());
+
+/// Returns whether this outcome should be logged, updating the dedupe table.
+fn changed(device: u64, op: &str, error: Option<&str>) -> bool {
+    let mut last = LAST_ERROR.lock().unwrap_or_else(|e| e.into_inner());
+    let at = last.iter().position(|(d, o, _)| *d == device && o == op);
+    match (at, error) {
+        (Some(i), Some(e)) if last[i].2 == e => false,
+        (Some(i), Some(e)) => {
+            last[i].2 = e.to_owned();
+            true
+        }
+        (None, Some(e)) => {
+            last.push((device, op.to_owned(), e.to_owned()));
+            true
+        }
+        (Some(i), None) => {
+            last.swap_remove(i);
+            true
+        }
+        (None, None) => false,
+    }
+}
+
+fn short(value: &serde_json::Value) -> String {
+    let text = match value {
+        serde_json::Value::String(s) => s.clone(),
+        other => other.to_string(),
+    };
+    match text.char_indices().nth(200) {
+        Some((cut, _)) => format!("{}…", &text[..cut]),
+        None => text,
+    }
+}
+
 #[tauri::command]
 pub async fn panel_command(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, crate::Shared>,
+    request: Panel,
+) -> Result<serde_json::Value, String> {
+    // Never include user/password/session in the summary.
+    let summary = format!(
+        "CAM{} thiết bị {}{} route={} op={} value={}",
+        request.cam,
+        request.device,
+        if request.gimbal { " (APC-R)" } else { "" },
+        request.route,
+        request.op,
+        request.value
+    );
+    let (device, op) = (request.device, request.op.clone());
+    let started = std::time::Instant::now();
+    let result = execute(app, state, request).await;
+    let ms = started.elapsed().as_millis();
+    match &result {
+        Ok(v) if frequent(&op) => {
+            if changed(device, &op, None) {
+                log::info!("{summary} → phục hồi ({ms} ms)");
+            }
+            log::trace!("{summary} → {} ({ms} ms)", short(v));
+        }
+        Ok(v) => log::info!("{summary} → {} ({ms} ms)", short(v)),
+        Err(e) if frequent(&op) => {
+            if changed(device, &op, Some(e)) {
+                log::warn!("{summary} → LỖI: {e} ({ms} ms)");
+            }
+        }
+        Err(e) => log::warn!("{summary} → LỖI: {e} ({ms} ms)"),
+    }
+    result
+}
+
+async fn execute(
     app: tauri::AppHandle,
     state: tauri::State<'_, crate::Shared>,
     request: Panel,
@@ -430,6 +508,35 @@ async fn visca(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn frequent_errors_log_once_until_recovery() {
+        // Device ids are unique to this test because LAST_ERROR is process-wide.
+        let (a, b) = (9_000_001, 9_000_002);
+        assert!(!changed(a, "status", None), "first success is quiet");
+        assert!(changed(a, "status", Some("timeout")));
+        assert!(
+            !changed(a, "status", Some("timeout")),
+            "same error repeats quietly"
+        );
+        assert!(
+            changed(a, "status", Some("refused")),
+            "a different error logs"
+        );
+        assert!(
+            changed(b, "status", Some("timeout")),
+            "devices are independent"
+        );
+        assert!(
+            changed(a, "velocity", Some("timeout")),
+            "ops are independent"
+        );
+        assert!(changed(a, "status", None), "recovery logs once");
+        assert!(!changed(a, "status", None));
+        assert!(
+            changed(a, "status", Some("timeout")),
+            "fresh failure logs again"
+        );
+    }
     #[test]
     fn telycam_tracking_is_separate_from_normal_presets() {
         for (v, direction) in [(0, 3), (1, 2)] {

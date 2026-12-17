@@ -20,6 +20,9 @@ reqwest = { version = "0.13", default-features = false }
 roxmltree = "0.21"
 socket2 = "0.6"
 uuid = { version = "1", features = ["v4"] }
+tauri-plugin-log = "2"
+time = { version = "0.3", features = ["formatting", "local-offset", "macros"] }
+log = "0.4"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Security", "Win32_Security_Credentials", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock"] }
+windows-sys = { version = "0.61", features = ["Win32_Security", "Win32_Security_Credentials", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_System_Registry"] }

@@ -120,9 +120,10 @@ pub async fn sdi_probe(state: State<'_, Shared>, device: String) -> Result<Strin
             &device,
         ]);
     }
-    let result = cmd
-        .output()
-        .map_err(|e| format!("Không mở được FFmpeg ({e})"))?;
+    let result = cmd.output().map_err(|e| {
+        log::error!("Không mở được FFmpeg cho SDI probe: {e}");
+        format!("Không mở được FFmpeg ({e})")
+    })?;
     let report = format!(
         "{}{}",
         String::from_utf8_lossy(&result.stdout),
@@ -189,7 +190,10 @@ fn start(output: &Output, args: &[&str]) -> Result<(), String> {
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .spawn()
-        .map_err(|e| format!("Không mở được FFmpeg. Kiểm tra MIDDLE_FFMPEG hoặc PATH ({e})"))?;
+        .map_err(|e| {
+            log::error!("Không mở được FFmpeg cho đầu ra: {e}");
+            format!("Không mở được FFmpeg. Kiểm tra MIDDLE_FFMPEG hoặc PATH ({e})")
+        })?;
     #[cfg(windows)]
     let job = super::video::decoder_job(&child).map_err(|e| {
         let _ = child.kill();

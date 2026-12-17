@@ -98,6 +98,7 @@ impl Receiver {
                 let mut child = match result {
                     Ok(child) => child,
                     Err(e) => {
+                        log::error!("Không mở được FFmpeg để giải mã video: {e}");
                         if let Some(frame) = target.upgrade() {
                             frame.lock().unwrap().error = Some(format!(
                                 "Không mở được FFmpeg. Kiểm tra MIDDLE_FFMPEG hoặc PATH ({e})"

@@ -48,7 +48,10 @@ impl Switcher {
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
-            .map_err(|_| DOWN)?;
+            .map_err(|e| {
+                log::error!("Không chạy được node cho ATEM ({}): {e}", dir.display());
+                DOWN
+            })?;
         let mut lines = BufReader::new(child.stdout.take().ok_or(DOWN)?).lines();
         let line = lines.next_line().await.map_err(|_| DOWN)?.ok_or(DOWN)?;
         let state: serde_json::Value = serde_json::from_str(&line).map_err(|_| DOWN)?;

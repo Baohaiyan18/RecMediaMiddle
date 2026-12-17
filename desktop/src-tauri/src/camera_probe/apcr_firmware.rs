@@ -188,9 +188,10 @@ pub fn open_middle_updater() -> Result<String, String> {
     let exe =
         updater().ok_or("Chưa tìm thấy Middle Updater. Cài từ trang hỗ trợ của Middle Things.")?;
     super::apcr_v2::shutdown();
-    std::process::Command::new(&exe)
-        .spawn()
-        .map_err(|_| "Không mở được Middle Updater.")?;
+    std::process::Command::new(&exe).spawn().map_err(|e| {
+        log::error!("Không mở được Middle Updater {}: {e}", exe.display());
+        "Không mở được Middle Updater."
+    })?;
     Ok(format!(
         "Đã mở {}. Đã dừng telemetry và điều khiển APC-R V2. Làm theo quy trình F06.",
         exe.display()

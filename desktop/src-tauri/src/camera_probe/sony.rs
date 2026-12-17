@@ -243,7 +243,10 @@ impl Worker {
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
-            .map_err(|_| FAILED)?;
+            .map_err(|e| {
+                log::error!("Không chạy được tiến trình Sony SDK: {e}");
+                FAILED
+            })?;
         write_line(&mut child, session).await?;
         let output = tokio::io::BufReader::new(child.stdout.take().ok_or(FAILED)?);
         Ok(Self { child, output })

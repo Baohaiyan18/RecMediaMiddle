@@ -3,7 +3,7 @@ use std::net::Ipv4Addr;
 #[derive(serde::Serialize)]
 pub struct Interface {
     pub(crate) index: u32,
-    name: String,
+    pub(crate) name: String,
     pub(crate) ip: Ipv4Addr,
     pub(crate) prefix: u8,
 }
