@@ -39,7 +39,7 @@ npm run test:desktop                                # WebView2, chạy tuần t�
 npm run release                                     # bộ cài phát hành, kèm node.exe; FFmpeg qua MIDDLE_FFMPEG_BUNDLE=<ffmpeg.exe>
 ```
 
-Bộ cài phát hành: `scripts/prepare-runtime.mjs` chép node (và FFmpeg nếu có) vào `src-tauri/runtime/` (không commit), `tauri.release.conf.json` đóng gói thư mục đó; `runtime.rs` tìm theo thứ tự biến môi trường → bản đóng gói → PATH. Log ở `%LOCALAPPDATA%\studio.recmedia.middlecontrol\logs`, mức log qua `MIDDLE_LOG`.
+Bộ cài phát hành: `scripts/prepare-runtime.mjs` chép node (và FFmpeg nếu có) vào `src-tauri/runtime/` (không commit), `tauri.release.conf.json` đóng gói thư mục đó; `runtime.rs` tìm theo thứ tự biến môi trường → bản đóng gói → PATH. Bộ cài cài cho cả máy (cần admin), tự thêm/xóa rule Windows Firewall "Middle Control (RecMedia)" cho mạng Private/Domain qua `src-tauri/windows/installer-hooks.nsh`. Phiên bản chỉ sửa ở `desktop/package.json` (`npm version`); `tauri.conf.json` và log đọc từ đó. Log ở `%LOCALAPPDATA%\studio.recmedia.middlecontrol\logs`, mức log qua `MIDDLE_LOG`.
 
 Clippy hiện còn ba cảnh báo cũ (rtsp.rs, camera_probe.rs, studio.rs); không thêm cảnh báo mới.
 

@@ -15,7 +15,7 @@ use regex::Regex;
 use tauri::{Manager, Runtime};
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind, TimezoneStrategy};
 
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const VERSION: &str = env!("MIDDLE_VERSION");
 pub const BUILD: &str = env!("MIDDLE_BUILD");
 const IDENTIFIER: &str = "studio.recmedia.middlecontrol";
 const MAX_FILE_SIZE: u128 = 5 * 1024 * 1024;

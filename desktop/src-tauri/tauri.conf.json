@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Middle Control",
-  "version": "0.1.0",
+  "version": "../package.json",
   "identifier": "studio.recmedia.middlecontrol",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -10,13 +10,52 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [{"title":"Middle Control","theme":"Dark","width":1424,"height":726,"minWidth":480,"minHeight":480}],
-    "security": {"csp":"default-src 'self'; connect-src 'self' ipc: http://ipc.localhost http: https:; style-src 'self'"}
+    "windows": [
+      {
+        "title": "Middle Control",
+        "theme": "Dark",
+        "width": 1424,
+        "height": 726,
+        "minWidth": 480,
+        "minHeight": 480
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost http: https:; style-src 'self'"
+    }
   },
-  "bundle": {"active":true,"resources":{
-    "../atem.cjs":"atem/atem.cjs",
-    "../atem-link.cjs":"atem/atem-link.cjs",
-    "../node_modules/atem-connection/dist/lib/atemSocketChild.js":"atem/atemSocketChild.cjs",
-    "../node_modules/atem-connection/LICENSE":"atem/LICENSE"
-  },"targets":["nsis"],"icon":["icons/icon.ico"]}
+  "bundle": {
+    "active": true,
+    "resources": {
+      "../atem.cjs": "atem/atem.cjs",
+      "../atem-link.cjs": "atem/atem-link.cjs",
+      "../node_modules/atem-connection/dist/lib/atemSocketChild.js": "atem/atemSocketChild.cjs",
+      "../node_modules/atem-connection/LICENSE": "atem/LICENSE"
+    },
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.ico"
+    ],
+    "publisher": "RecMedia",
+    "copyright": "© 2026 RecMedia",
+    "shortDescription": "Điều khiển giàn camera nhiều máy",
+    "longDescription": "Middle Control cho Windows: điều khiển camera IP, APC-R, ATEM, ghi hình và xem trực tiếp.",
+    "windows": {
+      "webviewInstallMode": {
+        "type": "embedBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "perMachine",
+        "languages": [
+          "Vietnamese",
+          "English"
+        ],
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "windows/installer-hooks.nsh"
+      }
+    }
+  }
 }
