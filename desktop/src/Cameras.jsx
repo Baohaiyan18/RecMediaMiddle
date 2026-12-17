@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './log.mjs'
 import types from './camera-types.json'
 import { networkHint, parseIPv4 } from './ipv4.mjs'
 

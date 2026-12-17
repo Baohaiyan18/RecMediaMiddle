@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './log.mjs'
 
 export default function GamepadInput({studio,camera}){
   const [pads,list]=useState([])

@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './log.mjs'
 import RouteDetails from './RouteDetails'
 
 function ViscaUdp({listener,online}){

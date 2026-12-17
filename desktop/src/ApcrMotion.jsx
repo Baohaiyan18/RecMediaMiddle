@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './log.mjs'
 
 const actions = [
   ['center','Về giữa'],['track','Đổi ActiveTrack'],['calibrate','Hiệu chỉnh gimbal'],

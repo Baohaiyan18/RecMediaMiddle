@@ -1,7 +1,8 @@
 import IpControls from './IpControls'
 import React, { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke, installGlobalHandlers } from './log.mjs'
+import Guard from './Guard'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import './style.css'
@@ -197,7 +198,7 @@ function Overview() {
     return () => { active = false; stop?.() }
   }, [])
   const camera = studio?.cameras.find(c => c.id === selected)
-  if(window.label==='output')return studio && <Output studio={studio}/>
+  if(window.label==='output')return studio && <Guard name="Output"><Output studio={studio}/></Guard>
   const cameraIds = studio && (
     <div className="card ids"><small>Camera ID</small><div>
       {studio.cameras.map(c=><button key={c.id} title={c.name} aria-pressed={camera.id===c.id} onClick={()=>select(c.id)}>{c.id}</button>)}
@@ -211,7 +212,7 @@ function Overview() {
     <main>
     {error && <p role="alert">{error}</p>}
     {!studio && !error && <p>Đang đọc trạng thái trạm…</p>}
-    {studio && <><Controls cameraIds={cameraIds} camera={camera} studio={studio} select={select} command={invoke}/>
+    {studio && <><Guard name="Controls"><Controls cameraIds={cameraIds} camera={camera} studio={studio} select={select} command={invoke}/></Guard>
     <section id="overview" tabIndex={-1}><h1>Overview</h1><p>Every paired device at a glance</p><div className="rack" role="group" aria-label="Danh sách camera">
       {studio.cameras.map(c => <button className="camera" key={c.id} aria-pressed={c.id === selected} onClick={() => { select(c.id); location.hash="cameras"; document.getElementById("cameras").scrollIntoView() }}>
         <span className="camname">CAM {c.id} · {deviceAt(studio,c.id)?.name ?? c.name}</span>
@@ -225,10 +226,11 @@ function Overview() {
         {c.pending != null && <span>Chờ phản hồi #{c.pending}</span>}
       </button>)}
     </div></section>
-    {studio.pro&&window.label==='main'&&<OutputControls selected={selected} studio={studio}/>}
+    {studio.pro&&window.label==='main'&&<Guard name="Output Controls"><OutputControls selected={selected} studio={studio}/></Guard>}
     <section><h2>Nhật ký thao tác</h2>{studio.log.length === 0 ? <p>Chưa có lệnh nào được gửi.</p> :
       <ol>{studio.log.map((entry, i) => <li key={studio.revision + '-' + i}><b>#{entry.operation}</b><span>CAM {entry.camera} · Phiên {entry.session}</span><span>{entry.message}</span></li>)}</ol>}
-    </section><MediaProbe/>{window.label==='main'&&<GamepadInput studio={studio} camera={camera}/>}<Lab cameraIds={cameraIds} key={camera.id} camera={camera} studio={studio}/></>}
+    </section><Guard name="Media Probe"><MediaProbe/></Guard>{window.label==='main'&&<Guard name="Gamepad"><GamepadInput studio={studio} camera={camera}/></Guard>}<Guard name="Lab" key={camera.id}><Lab cameraIds={cameraIds} camera={camera} studio={studio}/></Guard></>}
   </main></div>
 }
-createRoot(document.getElementById('root')).render(<Overview/>)
+installGlobalHandlers(getCurrentWindow().label)
+createRoot(document.getElementById('root')).render(<Guard name="Middle Control"><Overview/></Guard>)

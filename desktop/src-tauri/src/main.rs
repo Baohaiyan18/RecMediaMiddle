@@ -287,7 +287,8 @@ fn main() {
             studio::rtsp::sdi_output,
             studio::rtsp::sdi_probe,
             studio::visca::visca_listener,
-            companion::open_companion
+            companion::open_companion,
+            logging::frontend_log
         ])
         .build(tauri::generate_context!())
         .expect("Middle Control startup failed")

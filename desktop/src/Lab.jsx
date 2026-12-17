@@ -5,7 +5,7 @@ import Shading from './Shading'
 import RecordCenter from './RecordCenter'
 import Automations from './Automations'
 import React, { useEffect, useState } from 'react'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './log.mjs'
 
 const devices = ['Gamepad','Middle Remote · Direct','Remote Pro · Glue']
 

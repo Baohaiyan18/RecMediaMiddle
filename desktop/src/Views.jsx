@@ -1,6 +1,6 @@
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import React, { useEffect, useRef, useState } from 'react'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './log.mjs'
 import RouteDetails from './RouteDetails'
 
 // Inspect the original pixels before applying any display-only adjustments.

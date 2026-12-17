@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from 'react'
-import {invoke} from '@tauri-apps/api/core'
+import { invoke } from './log.mjs'
 
 // Sony Savonar over the Sony SDK route. Every move has an explicit stop because a pending
 // command blocks the next one; a held button could otherwise leave the lens moving.

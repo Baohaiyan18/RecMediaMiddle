@@ -72,6 +72,25 @@ pub fn plugin<R: Runtime>() -> tauri::plugin::TauriPlugin<R> {
         .build()
 }
 
+/// Ghi log từ giao diện (window.onerror, ErrorBoundary, invoke thất bại).
+/// Target `webview:<cửa sổ>` để biết lỗi xảy ra ở main, monitor hay output.
+#[tauri::command]
+pub fn frontend_log<R: Runtime>(window: tauri::WebviewWindow<R>, level: String, message: String) {
+    const MAX_CHARS: usize = 8000;
+    let level = match level.as_str() {
+        "error" => log::Level::Error,
+        "warn" => log::Level::Warn,
+        "debug" => log::Level::Debug,
+        _ => log::Level::Info,
+    };
+    let message = match message.char_indices().nth(MAX_CHARS) {
+        Some((cut, _)) => format!("{}… (cắt bớt)", &message[..cut]),
+        None => message,
+    };
+    let target = format!("webview:{}", window.label());
+    log::log!(target: target.as_str(), level, "{message}");
+}
+
 /// Thư mục log khi chưa có `AppHandle` (tiến trình `--sony-probe`). Trùng với
 /// `app_log_dir()` của Tauri trên Windows.
 pub fn fallback_dir() -> Option<PathBuf> {

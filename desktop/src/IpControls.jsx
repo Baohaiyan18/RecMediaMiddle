@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './log.mjs'
 import {IpStick,IpSequence,IpZoomLoop,IpShake} from './IpMotion.jsx'
 import {zoomPlan,shakePlan} from './cue-ip.mjs'
 import ApcrMotion from './ApcrMotion.jsx'

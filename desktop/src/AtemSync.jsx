@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {invoke} from '@tauri-apps/api/core'
+import { invoke } from './log.mjs'
 import {listen} from '@tauri-apps/api/event'
 import {syncRoutes,supports,toCamera,coalesce,fields} from './atem-sync.mjs'
 
